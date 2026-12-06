@@ -1,0 +1,27 @@
+# Build
+target/
+*.class
+*.jar
+!.mvn/wrapper/maven-wrapper.jar
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.project
+.classpath
+*.swp
+
+# OS
+.DS_Store
+
+# Local config and secrets
+.env
+.env.*
+*.local.yml
+.claude/settings.local.json
+
+# Logs
+logs/
+*.log

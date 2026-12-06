@@ -1,0 +1,123 @@
+# AGENTS.md — Crateo backend
+
+Instructions for AI coding assistants (Claude Code, GitHub Copilot, Gemini, Windsurf, Cursor, Codex) and for new developers. Read this first, then the docs it points to.
+
+## What Crateo is
+A supply chain and inventory platform for Nigerian distributors and wholesalers: products and units of measure, multi-location stock with an audited ledger, purchase orders, sales orders and invoices, payments and customer balances, low-stock alerts and reports. One backend serves a responsive web app (React) and a mobile app (React Native, Android + iOS).
+
+## Source documents (read before designing or coding a feature)
+All docs live in `../../docs/` (that is, `crateo/docs`, two levels up from this `mono-backend/` folder). The Markdown files are the ones to read; the PDFs are the same content for people.
+
+| File | Read it when | What's in it |
+|---|---|---|
+| `../../docs/Crateo-MVP-PRD.md` | Building any feature | Scope M1–M10, user stories, acceptance criteria, edge cases, roles/permissions matrix, data model, correctness rules, non-functional requirements, release plan |
+| `../../docs/Crateo-Backend-System-Design.md` | Touching structure, data, messaging, security, infra | The 9 modules and what each owns, api/core split and adapter pattern, MySQL schema-per-module, UUIDv7, tenancy, Elasticsearch pipeline, Debezium outbox, event catalogue, invoice saga, security/tokens, Socket.IO, deployment, testing |
+| `../../docs/Crateo-Project-Brief.md` | Product or priority questions | Market realities, business model, competitors, full tech stack, timeline, **decisions log**, open questions |
+| `../../docs/crateo-system-architecture.svg` | Orientation | System components and their 12 numbered interactions |
+
+If code and docs disagree, the docs win until a decision changes them; flag the conflict instead of silently picking one. Live versions of the PRD and design are Claude docs (links in the Brief); the files here are exports from 28 Nov 2026.
+
+## Current status
+**No business code yet.** The build, dependencies, local infrastructure (`compose.yaml`) and this guidance exist. Week 1 work (30 Nov – 4 Dec 2026) is the foundation; see "First tasks" below. Web MVP code-complete target: **30 Dec 2026**.
+
+## Tech stack (pinned)
+- Java **21**, Maven multi-module, **Spring Boot 4.1.1** (Spring Framework 7, Spring Security 7, Hibernate 7).
+- MySQL 8 (schema + user per module), Liquibase (`liquibase-core`, one `SpringLiquibase` bean per module).
+- Kafka (Amazon MSK in prod) fed by **Debezium** reading each module's `outbox_event` table. No RabbitMQ.
+- Elasticsearch (Elastic Cloud in prod) for Order, Inventory, Transaction only.
+- Redis (ElastiCache in prod) — cache, rate limits, token revocation, Socket.IO store. Never a source of truth.
+- Socket.IO via `com.corundumstudio.socketio:netty-socketio` 2.0.14, inside NotificationModule.
+- UUIDv7 IDs via `com.github.f4b6a3:uuid-creator`; Argon2 passwords need `bcprov-jdk18on`.
+- OpenAPI via springdoc 3.x; tests with JUnit, Testcontainers 2, ArchUnit.
+- Hosting: AWS (ECS Fargate, RDS MySQL, MSK + MSK Connect, ElastiCache, S3, SES, Secrets Manager).
+
+### Spring Boot 4 gotchas (don't copy Boot 3 snippets blindly)
+- Starters are modular. Use `spring-boot-starter-webmvc` (not `-web`), `spring-boot-starter-security-oauth2-resource-server` (not `oauth2-resource-server`), `spring-boot-starter-kafka`, `spring-boot-starter-opentelemetry`. Each technology has its own test starter (e.g. `spring-boot-starter-webmvc-test`, `spring-boot-starter-security-test`).
+- Testcontainers 2 artifacts are prefixed: `org.testcontainers:testcontainers-mysql`, `testcontainers-kafka`, `testcontainers-elasticsearch`, `testcontainers-junit-jupiter`; MySQL container class is `org.testcontainers.mysql.MySQLContainer`.
+- Boot 4 uses Jackson 3 by default (`tools.jackson.*` packages; annotations stay in `com.fasterxml.jackson.annotation`). Check imports.
+- Liquibase auto-configuration is deliberately **not** on the classpath (we use plain `liquibase-core`); every module wires its own `SpringLiquibase`.
+
+## Repository layout
+```text
+mono-backend/
+├─ pom.xml                         parent: Boot 4.1.1, versions, module list
+├─ platform/
+│  ├─ platform-contracts/          framework-free shared types: Money, Ids (UUIDv7), TenantId, error codes, EventEnvelope
+│  ├─ platform-core/               web/error model, tenant context, idempotency, outbox writer, Kafka consumer support,
+│  │                               Redis, tracing, per-module DataSource + Liquibase helpers
+│  └─ platform-security/           the ONE SecurityFilterChain, JWT validation, permission vocabulary
+├─ modules/<module>/
+│  ├─ <module>-api/                PUBLIC: ports (interfaces), command/query DTOs (records), events, error codes
+│  └─ <module>-core/               PRIVATE: domain, JPA entities, services, REST controllers, local adapters,
+│                                  Kafka consumers, Liquibase changelog, ES indexer (if any)
+├─ crateo-app/                     the only deployable: CrateoApplication, application.yml, cross-module tests
+├─ infra/                          local MySQL init + Debezium connector config
+└─ compose.yaml                    local MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit
+```
+Modules: `auth`, `customer`, `order`, `inventory`, `transaction`, `report`, `ai`, `notification`, `verification`.
+
+Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in `-core`, `com.crateo.platform.{contracts,core,security}..` in platform. `CrateoApplication` sits in `com.crateo` and scans everything.
+
+## Architecture rules (non-negotiable)
+1. **No module sees inside another.** A `-core` may depend on its own `-api`, other modules' `-api`, and `platform-*`. Never on another module's `-core`. Allowed `-api` dependencies are declared in each `-core/pom.xml`; adding one is an architecture decision, not a quick fix:
+
+   | Core | May call these APIs |
+   |---|---|
+   | auth | customer, inventory, verification |
+   | customer | — |
+   | order | inventory, customer, transaction |
+   | inventory | — |
+   | transaction | order, customer |
+   | report | order, inventory, transaction, customer |
+   | ai | — |
+   | notification | auth, customer, order, inventory, transaction (events) |
+   | verification | notification |
+
+2. **Ports and adapters.** Cross-module calls go through an interface in the callee's `-api` (e.g. `InventoryCommandApi`). Today a local adapter in the callee's `-core` implements it, selected by `crateo.modules.<m>.mode=local`; after a split, an HTTP adapter in `<m>-client` implements the same interface. Callers never know which.
+3. **Treat every cross-module call as remote.** DTOs only (records of IDs, primitives, `Instant`, enums, `Money`), never entities. Every command carries an `idempotencyKey` and returns the first result on repeat. Queries are paged. Additive changes only; breaking changes get a new port version.
+4. **No shared data.** Each module has its own MySQL schema and DB user (`crateo_<module>`), own Elasticsearch indices (`crateo-<module>-*`), own Redis prefix (`crateo:<module>:*`). No cross-schema joins or foreign keys; reference other modules by ID only.
+5. **No transaction spans two modules.** Each module has its own `DataSource`, `EntityManagerFactory` and transaction manager (`<module>TransactionManager`). Cross-module workflows are sagas of local transactions with idempotent steps and a recovery job (see the invoice saga in the design doc).
+6. **Events go out through the outbox only.** Write the business change and an `outbox_event` row in the same local transaction. Debezium publishes it to Kafka. Application code never calls `KafkaTemplate.send` for domain events.
+7. **Consumers are idempotent.** Record `(event_id, consumer)` in the consumer module's `processed_event` table in the same transaction as the side effect.
+8. **Topic and event naming.** Topics `crateo.<module>.<event>.v<n>` (e.g. `crateo.order.invoice-issued.v1`), key = aggregate ID (stock: `locationId:productId`). Event classes live in the producer's `-api`.
+9. **Search is a derived copy.** The owning module indexes from its own Kafka events with `version_type=external` and updates `search_indexed_version`. Anything that must be exact (available stock, invoice balance, report totals) reads MySQL through the module's API, never Elasticsearch.
+10. **One security configuration.** Only `platform-security` defines the `SecurityFilterChain`. AuthModule issues RS256 JWTs (15-min access, rotating 30-day refresh); every module validates locally via JWKS. Permission checks use the shared vocabulary, e.g. `@PreAuthorize("@authz.can('STOCK_ADJUST', #cmd.locationId())")`.
+11. **Tenancy everywhere.** `business_id` on every tenant table (first column of composite indexes); Hibernate `@TenantId` fed from `TenantContext`; no native query may skip the tenant filter. MySQL has no row-level security, so the tenant-isolation test suite is mandatory.
+12. **REST routes are prefixed by module:** `/api/v1/<module>/**`, so a gateway can route a split-out module later.
+
+## Correctness rules for money and stock
+- **No floats, ever.** Money = `BIGINT` kobo + `CHAR(3)` currency (`Money` record with `long minor`). Quantities = `BIGINT` in base units. Average cost = `DECIMAL(18,4)` / `BigDecimal`, `RoundingMode.HALF_EVEN`. Never `double`/`float`.
+- **The stock ledger is append-only.** On-hand changes only by posting a `stock_movement`; corrections are reversing movements. Balance update and movement insert happen in one transaction, with `SELECT … FOR UPDATE` (or optimistic `version`) on the balance row.
+- **Invoice numbers are gapless** per business: assigned only at issue, from a counter row locked in the issuing transaction. Issued invoices are immutable; mistakes are voided (number kept) and reissued.
+- **VAT** is 7.5% standard / zero-rated / exempt per line, rounded to the kobo with banker's rounding.
+- **IDs** are UUIDv7 (`Ids.newId()`), stored as `BINARY(16)`; never `UUID.randomUUID()` for primary keys.
+- **Time** is stored in UTC (`DATETIME(6)`, `Instant`) and displayed in Africa/Lagos.
+- Every create/update/void/reversal is attributable (actor, time) via the ledger or `audit_event`.
+
+## Conventions
+- Records for DTOs, commands, queries and events. No Lombok unless the team decides otherwise.
+- Validate inputs with Jakarta Validation at the API boundary; errors as RFC 9457 `ProblemDetail` with stable error codes.
+- Liquibase changelogs at `<module>-core/src/main/resources/db/changelog/<module>/db.changelog-master.yaml`; never edit a merged changeset.
+- Configuration via `application.yml` + environment variables; no secrets in the repo.
+- Every feature ships with tests: unit tests for rules (costing, VAT, conversions), module tests with Testcontainers, contract tests per `-api` port, and the tenant-isolation suite.
+
+## First tasks (week 1 foundation)
+1. `platform-contracts`: `Money`, `Ids` (UUIDv7), `TenantId`, `EventEnvelope`, error codes.
+2. `platform-core`: per-module DataSource/JPA/transaction-manager/`SpringLiquibase` wiring; `TenantContext`; idempotency store; outbox writer; `processed_event` consumer support; `ProblemDetail` handler.
+3. `platform-security`: the `SecurityFilterChain`, JWT resource server config, `authz` bean.
+4. Replace the temporary bootstrap data source in `application.yml` with the per-module ones.
+5. ArchUnit tests in `crateo-app/src/test` enforcing rules 1, 4 and 6 above.
+6. AuthModule and CustomerModule basics (sign-up, invites, business profile), then follow the PRD build plan.
+
+## Local development
+```bash
+docker compose up -d                                   # MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit
+curl -X POST -H "Content-Type: application/json" \
+  --data @infra/debezium/crateo-outbox-connector.json http://localhost:8083/connectors
+mvn -q -DskipTests verify                              # build all modules
+mvn -pl crateo-app spring-boot:run                     # run the app on :8080
+```
+Mailpit UI: http://localhost:8025. Socket.IO port: 9099 (configurable).
+
+## Open decisions (ask before assuming)
+Negative stock allowed or blocked; email+password vs phone+OTP sign-in; returns/credit notes in MVP; per-customer price lists; AWS region; ECS vs EKS; MSK provisioned vs serverless; one Debezium connector vs one per module. NIN validation is parked — don't build it.

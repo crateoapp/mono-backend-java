@@ -1,0 +1,50 @@
+package com.crateo.platform.contracts.error;
+
+import static com.crateo.platform.contracts.Constants.COMMON_MODULE;
+import static com.crateo.platform.contracts.Constants.HTTP_BAD_REQUEST;
+import static com.crateo.platform.contracts.Constants.HTTP_CONFLICT;
+import static com.crateo.platform.contracts.Constants.HTTP_FORBIDDEN;
+import static com.crateo.platform.contracts.Constants.HTTP_INTERNAL_SERVER_ERROR;
+import static com.crateo.platform.contracts.Constants.HTTP_NOT_FOUND;
+import static com.crateo.platform.contracts.Constants.HTTP_SERVICE_UNAVAILABLE;
+import static com.crateo.platform.contracts.Constants.HTTP_TOO_MANY_REQUESTS;
+import static com.crateo.platform.contracts.Constants.HTTP_UNAUTHORIZED;
+import static com.crateo.platform.contracts.Constants.HTTP_UNPROCESSABLE_CONTENT;
+
+/**
+ * Platform-wide error codes, reported as {@code COMMON_<NAME>} (e.g. {@code COMMON_VALIDATION_FAILED}).
+ */
+public enum CommonErrorCode implements ErrorCode {
+
+    VALIDATION_FAILED(HTTP_BAD_REQUEST),
+    UNAUTHENTICATED(HTTP_UNAUTHORIZED),
+    FORBIDDEN(HTTP_FORBIDDEN),
+    NOT_FOUND(HTTP_NOT_FOUND),
+    CONFLICT(HTTP_CONFLICT),
+    IDEMPOTENCY_KEY_REUSED(HTTP_CONFLICT),
+    CURRENCY_MISMATCH(HTTP_UNPROCESSABLE_CONTENT),
+    RATE_LIMITED(HTTP_TOO_MANY_REQUESTS),
+    INTERNAL_ERROR(HTTP_INTERNAL_SERVER_ERROR),
+    MODULE_UNAVAILABLE(HTTP_SERVICE_UNAVAILABLE);
+
+    private final int httpStatus;
+
+    /**
+     * Creates a common error code bound to {@code httpStatus}.
+     *
+     * @param httpStatus the HTTP status reported for this code
+     */
+    CommonErrorCode(int httpStatus) {
+        this.httpStatus = httpStatus;
+    }
+
+    @Override
+    public String module() {
+        return COMMON_MODULE;
+    }
+
+    @Override
+    public int httpStatus() {
+        return httpStatus;
+    }
+}

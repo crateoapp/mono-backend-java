@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.crateo</groupId>
+        <artifactId>crateo-backend</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>crateo-app</artifactId>
+    <name>Crateo :: App</name>
+    <description>The single deployable: wires all modules, holds application configuration and cross-module tests.</description>
+
+    <dependencies>
+        <!-- Every module's core is wired into the one deployable -->
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>auth-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>customer-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>order-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>inventory-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>transaction-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>report-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>ai-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>notification-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>verification-core</artifactId>
+        </dependency>
+        <!-- OpenAPI spec + Swagger UI; the web and mobile API clients are generated from it -->
+        <dependency>
+            <groupId>org.springdoc</groupId>
+            <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+        </dependency>
+        <!-- Tests: Spring Boot 4 test starters, Testcontainers 2 (artifacts are prefixed testcontainers-), ArchUnit -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-testcontainers</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-elasticsearch</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Module-boundary rules, run as plain JUnit tests -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>crateo-app</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

@@ -1,0 +1,64 @@
+# Crateo application configuration.
+# Local defaults match compose.yaml; every value can be overridden with an environment variable.
+# Secrets are never committed: production values come from AWS Secrets Manager via the environment.
+
+spring:
+  application:
+    name: crateo
+  threads:
+    virtual:
+      enabled: true
+
+  # TEMPORARY bootstrap data source so the app can start before any module code exists.
+  # It connects without a default schema and with no privileges on module schemas.
+  # Replace it in week 1 with one DataSource + EntityManagerFactory + TransactionManager
+  # + SpringLiquibase per module (crateo_auth, crateo_customer, ...). See AGENTS.md.
+  datasource:
+    url: ${CRATEO_DB_URL:jdbc:mysql://localhost:3306/?serverTimezone=UTC}
+    username: ${CRATEO_DB_BOOTSTRAP_USER:crateo_bootstrap}
+    password: ${CRATEO_DB_BOOTSTRAP_PASSWORD:crateo_bootstrap_local}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none # Liquibase owns every schema
+
+  kafka:
+    bootstrap-servers: ${CRATEO_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      enable-auto-commit: false
+      auto-offset-reset: earliest
+
+  data:
+    redis:
+      host: ${CRATEO_REDIS_HOST:localhost}
+      port: ${CRATEO_REDIS_PORT:6379}
+
+  elasticsearch:
+    uris: ${CRATEO_ELASTICSEARCH_URIS:http://localhost:9200}
+
+  mail:
+    host: ${CRATEO_MAIL_HOST:localhost}
+    port: ${CRATEO_MAIL_PORT:1025}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+# Crateo-specific settings (bound by platform-core once it exists).
+crateo:
+  # Each module runs in-process ("local") today. Switching one to "remote" makes callers use its
+  # HTTP adapter from <module>-client instead, without changing their code.
+  modules:
+    auth: { mode: local }
+    customer: { mode: local }
+    order: { mode: local }
+    inventory: { mode: local }
+    transaction: { mode: local }
+    report: { mode: local }
+    ai: { mode: local }
+    notification: { mode: local }
+    verification: { mode: local }
+  socketio:
+    port: ${CRATEO_SOCKETIO_PORT:9099}
