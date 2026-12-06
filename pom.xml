@@ -31,7 +31,7 @@
         <!-- Versions not managed by Spring Boot -->
         <uuid-creator.version>6.1.1</uuid-creator.version>
         <netty-socketio.version>2.0.14</netty-socketio.version>
-        <springdoc.version>3.1.1</springdoc.version>
+        <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
