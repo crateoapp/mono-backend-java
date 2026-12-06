@@ -1,5 +1,7 @@
 package com.crateo.platform.contracts.error;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
@@ -22,7 +24,7 @@ public class CrateoException extends RuntimeException {
      * @param errorCode the stable error code
      * @param detail    the human-readable detail
      */
-    public CrateoException(ErrorCode errorCode, String detail) {
+    public CrateoException(@NotNull ErrorCode errorCode, @NotBlank String detail) {
         this(errorCode, detail, null);
     }
 
@@ -34,7 +36,7 @@ public class CrateoException extends RuntimeException {
      * @param detail    the human-readable detail
      * @param cause     the original exception, or {@code null} when there is none
      */
-    public CrateoException(ErrorCode errorCode, String detail, @Nullable Throwable cause) {
+    public CrateoException(@NotNull ErrorCode errorCode, @NotBlank String detail, @Nullable Throwable cause) {
         super(detail, cause);
         this.errorCode = errorCode;
     }

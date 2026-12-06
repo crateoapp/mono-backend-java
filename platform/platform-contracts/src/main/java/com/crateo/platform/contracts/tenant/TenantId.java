@@ -6,6 +6,8 @@ import static com.crateo.platform.contracts.Constants.MSG_INVALID_UUID;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
@@ -13,7 +15,7 @@ import java.util.UUID;
  *
  * @param value the business ID
  */
-public record TenantId(UUID value) {
+public record TenantId(@NotNull UUID value) {
 
     /**
      * Validates the record: {@code value} must not be null.
@@ -31,7 +33,7 @@ public record TenantId(UUID value) {
      * @return the {@code TenantId}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is null
      */
-    public static TenantId of(UUID value) {
+    public static TenantId of(@NotNull UUID value) {
         return new TenantId(value);
     }
 
@@ -43,7 +45,7 @@ public record TenantId(UUID value) {
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is blank or not a
      *                         UUID, keeping the parse error as the cause
      */
-    public static TenantId parse(String value) {
+    public static TenantId parse(@NotBlank String value) {
         Guards.requireNotBlank(value, FIELD_BUSINESS_ID);
         try {
             return new TenantId(UUID.fromString(value.trim()));

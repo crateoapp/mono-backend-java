@@ -1,5 +1,6 @@
 package com.crateo.platform.contracts.error;
 
+import jakarta.validation.constraints.NotBlank;
 import org.jspecify.annotations.Nullable;
 
 import java.io.Serial;
@@ -20,7 +21,7 @@ public class ModuleCallException extends CrateoException {
      * @param detail the human-readable detail
      * @param cause  the original exception, or {@code null} when there is none
      */
-    public ModuleCallException(String detail, @Nullable Throwable cause) {
+    public ModuleCallException(@NotBlank String detail, @Nullable Throwable cause) {
         super(CommonErrorCode.MODULE_UNAVAILABLE, detail, cause);
     }
 }

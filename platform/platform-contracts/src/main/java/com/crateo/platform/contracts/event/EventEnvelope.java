@@ -16,6 +16,9 @@ import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -38,17 +41,18 @@ import org.jspecify.annotations.Nullable;
  * @param <P>              the payload type
  */
 public record EventEnvelope<P>(
-        UUID eventId,
-        String eventType,
-        int eventVersion,
-        Instant occurredAt,
-        UUID businessId,
-        String aggregateType,
-        String aggregateId,
-        long aggregateVersion,
+        @NotNull UUID eventId,
+        @NotBlank String eventType,
+        @Min(MIN_EVENT_VERSION) int eventVersion,
+        @NotNull Instant occurredAt,
+        @NotNull UUID businessId,
+        @NotBlank String aggregateType,
+        @NotBlank String aggregateId,
+        @Min(MIN_AGGREGATE_VERSION) long aggregateVersion,
         @Nullable UUID actorUserId,
         @Nullable String traceId,
-        P payload) {
+        @NotNull P payload
+) {
 
     /**
      * Validates every required component; {@code actorUserId} and {@code traceId} may be null.
@@ -86,12 +90,13 @@ public record EventEnvelope<P>(
      *                         is null, or the resulting envelope is invalid
      */
     public static <E extends DomainEvent> EventEnvelope<E> wrap(
-            E payload,
-            TenantId tenant,
-            long aggregateVersion,
-            Instant occurredAt,
+            @NotNull E payload,
+            @NotNull TenantId tenant,
+            @Min(MIN_AGGREGATE_VERSION) long aggregateVersion,
+            @NotNull Instant occurredAt,
             @Nullable UUID actorUserId,
-            @Nullable String traceId) {
+            @Nullable String traceId
+    ) {
         Guards.requireNonNull(payload, FIELD_PAYLOAD);
         Guards.requireNonNull(tenant, FIELD_BUSINESS_ID);
         return new EventEnvelope<>(
@@ -105,6 +110,7 @@ public record EventEnvelope<P>(
                 aggregateVersion,
                 actorUserId,
                 traceId,
-                payload);
+                payload
+        );
     }
 }
