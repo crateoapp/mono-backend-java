@@ -1,0 +1,18 @@
+# Test changelog for module "beta" (ModulePersistenceIntegrationTest only).
+databaseChangeLog:
+  - changeSet:
+      id: beta-001-create-marker
+      author: crateo-tests
+      changes:
+        - createTable:
+            tableName: beta_marker
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+      rollback:
+        - dropTable:
+            tableName: beta_marker

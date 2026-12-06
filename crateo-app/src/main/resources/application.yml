@@ -39,6 +39,11 @@ management:
     web:
       exposure:
         include: health,info
+  otlp:
+    metrics:
+      export:
+        # No OpenTelemetry collector runs locally; set CRATEO_OTLP_METRICS_ENABLED=true when you run one.
+        enabled: ${CRATEO_OTLP_METRICS_ENABLED:false}
 
 # Crateo-specific settings (bound by platform-core once it exists).
 crateo:

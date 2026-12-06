@@ -8,6 +8,7 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import org.springframework.core.annotation.AliasFor;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -28,4 +29,17 @@ public @interface AuthTransactional {
      */
     @AliasFor(annotation = Transactional.class, attribute = "readOnly")
     boolean readOnly() default false;
+
+    /**
+     * The isolation level for this transaction. {@code Isolation.DEFAULT} keeps the pool's {@code READ_COMMITTED},
+     * which suits almost every case. It applies only when this annotation starts the transaction: a method that joins
+     * an existing transaction runs at that transaction's level. Hibernate's dialect sets the level on the connection
+     * at the start and resets it before the connection returns to the pool. To guard one row (stock balance, invoice
+     * counter), lock it with {@code SELECT ... FOR UPDATE} or {@code @Version} instead of raising the level:
+     * {@code REPEATABLE_READ} brings back MySQL's gap locks and {@code SERIALIZABLE} makes every read a locking read.
+     *
+     * @return the isolation level
+     */
+    @AliasFor(annotation = Transactional.class, attribute = "isolation")
+    Isolation isolation() default Isolation.DEFAULT;
 }
