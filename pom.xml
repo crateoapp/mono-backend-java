@@ -38,6 +38,10 @@
         <!-- Build plugins not managed by Spring Boot -->
         <jacoco.version>0.8.16</jacoco.version>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+        <!-- Every module reads coverage from crateo-app's aggregate report, which includes all modules' tests -->
+        <!-- CI tooling (e.g. the coverage-gate script) is not application code: still analysed, but not counted for coverage -->
+        <sonar.coverage.exclusions>**/.github/**</sonar.coverage.exclusions>
+        <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/crateo-app/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
 
         <!--
             Security overrides for transitive dependencies (6 Dec 2026). Spring Boot 4.2.0 still ships vulnerable versions
