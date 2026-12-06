@@ -2,7 +2,7 @@
 
 Spring Boot 4 modular monolith for Crateo, a supply chain and inventory platform for distributors. Nine business modules (Auth, Customer, Order, Inventory, Transaction, Report, AI, Notification, Verification) run in one deployable, and each can be split into its own service later.
 
-**Status:** project skeleton. Build and dependencies are in place; no business code yet.
+**Status:** foundation in progress. `platform-contracts` (Money, UUIDv7 IDs, TenantId, error codes, event envelope, cursor pagination, idempotency keys) is in place; `platform-core`, `platform-security` and the business modules are next.
 
 ## Prerequisites
 - JDK 21
@@ -40,8 +40,4 @@ Optional: add the Maven wrapper with `mvn wrapper:wrapper` so everyone builds wi
 | `infra/` | Local MySQL and Debezium setup |
 
 ## Documentation
-- Product requirements: `../../docs/Crateo-MVP-PRD.md`
-- Backend system design: `../../docs/Crateo-Backend-System-Design.md`
-- Project brief and decisions log: `../../docs/Crateo-Project-Brief.md`
-- Architecture diagram: `../../docs/crateo-system-architecture.svg`
 - Rules for contributors and AI assistants: [AGENTS.md](AGENTS.md)

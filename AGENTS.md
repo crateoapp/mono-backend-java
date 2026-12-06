@@ -21,7 +21,7 @@ If code and docs disagree, the docs win until a decision changes them; flag the 
 **No business code yet.** The build, dependencies, local infrastructure (`compose.yaml`) and this guidance exist. Week 1 work (30 Nov – 4 Dec 2026) is the foundation; see "First tasks" below. Web MVP code-complete target: **30 Dec 2026**.
 
 ## Tech stack (pinned)
-- Java **21**, Maven multi-module, **Spring Boot 4.1.1** (Spring Framework 7, Spring Security 7, Hibernate 7).
+- Java **21**, Maven multi-module, **Spring Boot 4.1.3** (Spring Framework 7, Spring Security 7, Hibernate 7).
 - MySQL 8 (schema + user per module), Liquibase (`liquibase-core`, one `SpringLiquibase` bean per module).
 - Kafka (Amazon MSK in prod) fed by **Debezium** reading each module's `outbox_event` table. No RabbitMQ.
 - Elasticsearch (Elastic Cloud in prod) for Order, Inventory, Transaction only.
@@ -40,7 +40,7 @@ If code and docs disagree, the docs win until a decision changes them; flag the 
 ## Repository layout
 ```text
 mono-backend/
-├─ pom.xml                         parent: Boot 4.1.1, versions, module list
+├─ pom.xml                         parent: Boot 4.1.3, versions, module list
 ├─ platform/
 │  ├─ platform-contracts/          framework-free shared types: Money, Ids (UUIDv7), TenantId, error codes, EventEnvelope
 │  ├─ platform-core/               web/error model, tenant context, idempotency, outbox writer, Kafka consumer support,
