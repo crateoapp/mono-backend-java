@@ -35,6 +35,10 @@
         <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.87</bouncycastle.version>
 
+        <!-- Build plugins not managed by Spring Boot -->
+        <jacoco.version>0.8.16</jacoco.version>
+        <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
+
         <!--
             Security overrides for transitive dependencies (6 Dec 2026). Spring Boot 4.2.0 still ships vulnerable versions
             of these. Remove each override once the Spring Boot version we use ships an equal or newer version.
@@ -271,4 +275,46 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- SonarQube scanner, pinned so `mvn ... sonar-maven-plugin:sonar` never resolves an unvetted latest -->
+                <plugin>
+                    <groupId>org.sonarsource.scanner.maven</groupId>
+                    <artifactId>sonar-maven-plugin</artifactId>
+                    <version>${sonar-maven-plugin.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <!--
+                Test coverage for SonarQube. prepare-agent sets surefire's argLine to attach the JaCoCo agent; report
+                writes target/site/jacoco/jacoco.xml per module at verify, which the scanner picks up by default.
+                Modules without tests skip the report. If a module ever sets surefire's argLine, it must keep
+                @{argLine} in it or coverage silently drops to zero.
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
 </project>
