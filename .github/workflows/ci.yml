@@ -39,5 +39,5 @@ jobs:
           COVERAGE_MIN_BRANCH: '95'
         run: >
           python3 .github/scripts/check_coverage.py
-          crateo-app/target/site/jacoco-aggregate/jacoco.xml
+          crateo-app/target/site/jacoco-aggregate/jacoco.csv
           "$COVERAGE_MIN_LINE" "$COVERAGE_MIN_BRANCH"
