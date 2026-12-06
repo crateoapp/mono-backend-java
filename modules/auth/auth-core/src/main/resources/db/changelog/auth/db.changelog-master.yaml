@@ -1,0 +1,4 @@
+# Liquibase master changelog for the auth module (schema crateo_auth, user crateo_auth).
+# Rules: every schema change gets an explicit rollback; never edit a changeset once it is merged (add a new one);
+# large-table indexes and NOT NULL backfills must not lock the table. See AGENTS.md.
+databaseChangeLog: []

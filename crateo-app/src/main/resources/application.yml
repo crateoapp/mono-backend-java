@@ -9,18 +9,9 @@ spring:
     virtual:
       enabled: true
 
-  # TEMPORARY bootstrap data source so the app can start before any module code exists.
-  # It connects without a default schema and with no privileges on module schemas.
-  # Replace it in week 1 with one DataSource + EntityManagerFactory + TransactionManager
-  # + SpringLiquibase per module (crateo_auth, crateo_customer, ...). See AGENTS.md.
-  datasource:
-    url: ${CRATEO_DB_URL:jdbc:mysql://localhost:3306/?serverTimezone=UTC}
-    username: ${CRATEO_DB_BOOTSTRAP_USER:crateo_bootstrap}
-    password: ${CRATEO_DB_BOOTSTRAP_PASSWORD:crateo_bootstrap_local}
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: none # Liquibase owns every schema
+  # No spring.datasource / spring.jpa here: each module has its own pool, EntityManagerFactory, transaction manager
+  # and Liquibase run, configured under crateo.db below (platform-core ModulePersistenceFactory). Boot's JPA
+  # autoconfiguration steps aside, so there is no open-session-in-view interceptor either.
 
   kafka:
     bootstrap-servers: ${CRATEO_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
@@ -63,5 +54,57 @@ crateo:
     ai: { mode: local }
     notification: { mode: local }
     verification: { mode: local }
+
+  # One MySQL server, one schema + user per module (see infra/mysql/init). Pools stay small: 9 x 5 = 45 connections.
+  # Local passwords match the init script; production values come from the environment (AWS Secrets Manager).
+  db:
+    host: ${CRATEO_DB_HOST:localhost}
+    port: ${CRATEO_DB_PORT:3306}
+    url-parameters: ${CRATEO_DB_URL_PARAMETERS:connectionTimeZone=UTC&rewriteBatchedStatements=true}
+    # Shared by every module's pool. connection-timeout is short so an exhausted pool fails fast (503) instead of
+    # piling up waiting requests; max-lifetime stays well under MySQL's wait_timeout (8h). Leak detection logs a stack
+    # trace for any connection held longer than the threshold; 0s turns it off.
+    pool:
+      connection-timeout: ${CRATEO_DB_CONNECTION_TIMEOUT:5s}
+      idle-timeout: ${CRATEO_DB_IDLE_TIMEOUT:10m}
+      max-lifetime: ${CRATEO_DB_MAX_LIFETIME:30m}
+      leak-detection-threshold: ${CRATEO_DB_LEAK_DETECTION_THRESHOLD:10s}
+    modules:
+      auth:
+        schema: crateo_auth
+        username: ${CRATEO_DB_AUTH_USER:crateo_auth}
+        password: ${CRATEO_DB_AUTH_PASSWORD:crateo_auth_local}
+      customer:
+        schema: crateo_customer
+        username: ${CRATEO_DB_CUSTOMER_USER:crateo_customer}
+        password: ${CRATEO_DB_CUSTOMER_PASSWORD:crateo_customer_local}
+      order:
+        schema: crateo_order
+        username: ${CRATEO_DB_ORDER_USER:crateo_order}
+        password: ${CRATEO_DB_ORDER_PASSWORD:crateo_order_local}
+      inventory:
+        schema: crateo_inventory
+        username: ${CRATEO_DB_INVENTORY_USER:crateo_inventory}
+        password: ${CRATEO_DB_INVENTORY_PASSWORD:crateo_inventory_local}
+      transaction:
+        schema: crateo_txn
+        username: ${CRATEO_DB_TRANSACTION_USER:crateo_txn}
+        password: ${CRATEO_DB_TRANSACTION_PASSWORD:crateo_txn_local}
+      report:
+        schema: crateo_report
+        username: ${CRATEO_DB_REPORT_USER:crateo_report}
+        password: ${CRATEO_DB_REPORT_PASSWORD:crateo_report_local}
+      ai:
+        schema: crateo_ai
+        username: ${CRATEO_DB_AI_USER:crateo_ai}
+        password: ${CRATEO_DB_AI_PASSWORD:crateo_ai_local}
+      notification:
+        schema: crateo_notification
+        username: ${CRATEO_DB_NOTIFICATION_USER:crateo_notification}
+        password: ${CRATEO_DB_NOTIFICATION_PASSWORD:crateo_notification_local}
+      verification:
+        schema: crateo_verification
+        username: ${CRATEO_DB_VERIFICATION_USER:crateo_verification}
+        password: ${CRATEO_DB_VERIFICATION_PASSWORD:crateo_verification_local}
   socketio:
     port: ${CRATEO_SOCKETIO_PORT:9099}

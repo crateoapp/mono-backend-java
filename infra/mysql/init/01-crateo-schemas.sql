@@ -1,5 +1,5 @@
 -- Local development only. Creates one schema and one user per module (each user can reach only
--- its own schema), the Debezium CDC user, and the temporary bootstrap user used by application.yml.
+-- its own schema) and the Debezium CDC user. application.yml (crateo.db.modules) uses these users.
 -- Passwords are local defaults; production credentials live in AWS Secrets Manager.
 
 CREATE DATABASE IF NOT EXISTS crateo_auth          CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
@@ -35,8 +35,5 @@ GRANT ALL PRIVILEGES ON crateo_verification.* TO 'crateo_verification'@'%';
 -- Debezium: reads the binlog for the outbox tables only.
 CREATE USER IF NOT EXISTS 'debezium'@'%' IDENTIFIED BY 'debezium_local';
 GRANT SELECT, RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.* TO 'debezium'@'%';
-
--- Temporary bootstrap user: lets the app start before per-module data sources exist. No schema privileges.
-CREATE USER IF NOT EXISTS 'crateo_bootstrap'@'%' IDENTIFIED BY 'crateo_bootstrap_local';
 
 FLUSH PRIVILEGES;

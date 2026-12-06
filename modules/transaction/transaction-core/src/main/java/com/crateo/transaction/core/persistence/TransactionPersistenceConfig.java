@@ -1,0 +1,92 @@
+package com.crateo.transaction.core.persistence;
+
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_CORE_PACKAGE;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_DATA_SOURCE;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_ENTITY_MANAGER_FACTORY;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_LIQUIBASE;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_MODULE;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_TRANSACTION_MANAGER;
+
+import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.zaxxer.hikari.HikariDataSource;
+import jakarta.persistence.EntityManagerFactory;
+import javax.sql.DataSource;
+import liquibase.integration.spring.SpringLiquibase;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
+import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+
+/**
+ * The transaction module's database wiring, all built by {@code ModulePersistenceFactory}: a pool on
+ * {@code crateo_txn}, its Liquibase run, an {@code EntityManagerFactory} that only sees this module's entities,
+ * and the {@code transactionTransactionManager} that {@code @TransactionTransactional} uses. Repositories under
+ * {@code com.crateo.transaction.core} are bound to these beans.
+ */
+@Configuration(proxyBeanMethods = false)
+@EnableJpaRepositories(
+        basePackages = TRANSACTION_CORE_PACKAGE,
+        entityManagerFactoryRef = TRANSACTION_ENTITY_MANAGER_FACTORY,
+        transactionManagerRef = TRANSACTION_TRANSACTION_MANAGER)
+public class TransactionPersistenceConfig {
+
+    private final ModulePersistenceFactory persistence;
+
+    /**
+     * Creates the configuration.
+     *
+     * @param persistence the shared factory that builds each module's persistence beans
+     */
+    public TransactionPersistenceConfig(ModulePersistenceFactory persistence) {
+        this.persistence = persistence;
+    }
+
+    /**
+     * Creates the transaction module's connection pool.
+     *
+     * @return the pool on {@code crateo_txn}
+     */
+    @Bean(name = TRANSACTION_DATA_SOURCE)
+    HikariDataSource transactionDataSource() {
+        return persistence.dataSource(TRANSACTION_MODULE);
+    }
+
+    /**
+     * Creates the transaction module's Liquibase run, which applies its changelog at startup.
+     *
+     * @param dataSource the transaction pool
+     * @return the Liquibase bean
+     */
+    @Bean(name = TRANSACTION_LIQUIBASE)
+    SpringLiquibase transactionLiquibase(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
+        return persistence.liquibase(TRANSACTION_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the transaction module's {@code EntityManagerFactory}, after Liquibase has migrated the schema.
+     *
+     * @param dataSource the transaction pool
+     * @return the factory bean
+     */
+    @Bean(name = TRANSACTION_ENTITY_MANAGER_FACTORY)
+    @DependsOn(TRANSACTION_LIQUIBASE)
+    LocalContainerEntityManagerFactoryBean transactionEntityManagerFactory(
+            @Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
+        return persistence.entityManagerFactory(TRANSACTION_MODULE, dataSource, TRANSACTION_CORE_PACKAGE);
+    }
+
+    /**
+     * Creates the transaction module's transaction manager.
+     *
+     * @param entityManagerFactory the transaction {@code EntityManagerFactory}
+     * @return the transaction manager used by {@code @TransactionTransactional}
+     */
+    @Bean(name = TRANSACTION_TRANSACTION_MANAGER)
+    JpaTransactionManager transactionTransactionManager(
+            @Qualifier(TRANSACTION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
+        return persistence.transactionManager(entityManagerFactory);
+    }
+}
