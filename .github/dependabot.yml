@@ -1,4 +1,7 @@
 # Opens pull requests for outdated or vulnerable dependencies. Free for private repositories.
+# cooldown: wait 7 days after a version is published before proposing it, so a compromised or broken
+# release is usually caught and pulled first. It applies to version updates only; Dependabot security
+# updates (fixes for known CVEs) are still raised immediately.
 version: 2
 updates:
   - package-ecosystem: maven
@@ -6,6 +9,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10
     groups:
       maven-patch:
@@ -20,6 +25,8 @@ updates:
     schedule:
       interval: weekly
       day: monday
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
