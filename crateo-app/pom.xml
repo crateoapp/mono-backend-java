@@ -53,6 +53,58 @@
             <groupId>com.crateo</groupId>
             <artifactId>verification-core</artifactId>
         </dependency>
+        <!--
+            Already on the classpath through the cores; declared directly (default scope, so runtime is unchanged) only
+            because JaCoCo's report-aggregate reads direct dependencies, and their coverage belongs in the one report.
+        -->
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-contracts</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>auth-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>customer-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>order-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>inventory-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>transaction-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>report-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>ai-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>notification-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>verification-api</artifactId>
+        </dependency>
         <!-- OpenAPI spec + Swagger UI; the web and mobile API clients are generated from it -->
         <dependency>
             <groupId>org.springdoc</groupId>
@@ -108,6 +160,27 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!--
+                One coverage report for the whole reactor: merges every module's jacoco.exec with this module's, so
+                code covered only by the app-level tests here (e.g. each module's PersistenceConfig) counts for the
+                module it lives in. SonarQube and the CI coverage gate both read this report.
+            -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>report-aggregate</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>report-aggregate</goal>
+                        </goals>
+                        <configuration>
+                            <includeCurrentProject>true</includeCurrentProject>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

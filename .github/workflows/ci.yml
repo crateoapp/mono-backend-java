@@ -30,3 +30,14 @@ jobs:
       # Testcontainers works on ubuntu-latest out of the box (Docker is preinstalled).
       - name: Build and test
         run: mvn -B -ntp verify
+
+      # Fails the job (and so blocks the merge, once "Build and test" is a required check) when overall coverage in
+      # the reactor-wide JaCoCo report drops below these minimums. Raise them as coverage grows; never lower them.
+      - name: Coverage gate
+        env:
+          COVERAGE_MIN_LINE: '95'
+          COVERAGE_MIN_BRANCH: '95'
+        run: >
+          python3 .github/scripts/check_coverage.py
+          crateo-app/target/site/jacoco-aggregate/jacoco.csv
+          "$COVERAGE_MIN_LINE" "$COVERAGE_MIN_BRANCH"
