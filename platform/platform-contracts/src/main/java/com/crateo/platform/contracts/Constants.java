@@ -40,8 +40,12 @@ public final class Constants {
     /** Topic name template: {@code crateo.<module>.<event>.v<n>}. */
     public static final String TOPIC_FORMAT = "crateo.%s.%s.v%d";
 
-    /** Lower-case kebab-case, used for the module and event parts of a topic name. */
-    public static final Pattern KEBAB_CASE = Pattern.compile("[a-z][a-z0-9]*(-[a-z0-9]+)*");
+    /**
+     * Lower-case kebab-case, used for the module and event parts of a topic name. Possessive quantifiers
+     * ({@code *+}, {@code ++}) stop backtracking, so long inputs cannot overflow the stack; they match the
+     * same strings because {@code [a-z0-9]} never matches {@code -}.
+     */
+    public static final Pattern KEBAB_CASE = Pattern.compile("[a-z][a-z0-9]*+(?:-[a-z0-9]++)*+");
 
     /** Lowest valid event schema version. */
     public static final int MIN_EVENT_VERSION = 1;
