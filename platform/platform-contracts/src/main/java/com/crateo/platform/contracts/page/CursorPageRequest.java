@@ -9,6 +9,9 @@ import static com.crateo.platform.contracts.Constants.MIN_PAGE_SIZE;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.Objects;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -21,7 +24,13 @@ import org.jspecify.annotations.Nullable;
  * @param cursor the cursor from the previous page's {@code nextCursor}, or {@code null} for the first page
  * @param size   the page size, between {@code MIN_PAGE_SIZE} and {@code MAX_PAGE_SIZE}
  */
-public record CursorPageRequest(@Nullable String cursor, int size) {
+public record CursorPageRequest(
+        @Nullable @Size(max = MAX_CURSOR_LENGTH)
+        String cursor,
+
+        @Min(MIN_PAGE_SIZE) @Max(MAX_PAGE_SIZE)
+        int size
+) {
 
     /**
      * Validates the record. A blank {@code cursor} (e.g. an empty {@code ?cursor=} query parameter) is
@@ -56,7 +65,7 @@ public record CursorPageRequest(@Nullable String cursor, int size) {
      * @return a first-page request
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code size} is out of range
      */
-    public static CursorPageRequest first(int size) {
+    public static CursorPageRequest first(@Min(MIN_PAGE_SIZE) @Max(MAX_PAGE_SIZE) int size) {
         return new CursorPageRequest(null, size);
     }
 
@@ -69,7 +78,9 @@ public record CursorPageRequest(@Nullable String cursor, int size) {
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code size} is out of range or
      *                         {@code cursor} is too long
      */
-    public static CursorPageRequest after(@Nullable String cursor, int size) {
+    public static CursorPageRequest after(
+            @Nullable @Size(max = MAX_CURSOR_LENGTH) String cursor,
+            @Min(MIN_PAGE_SIZE) @Max(MAX_PAGE_SIZE) int size) {
         return new CursorPageRequest(cursor, size);
     }
 

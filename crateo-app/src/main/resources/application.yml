@@ -40,6 +40,9 @@ spring:
     host: ${CRATEO_MAIL_HOST:localhost}
     port: ${CRATEO_MAIL_PORT:1025}
 
+server:
+  port: ${CRATEO_SERVER_PORT:8090}
+
 management:
   endpoints:
     web:

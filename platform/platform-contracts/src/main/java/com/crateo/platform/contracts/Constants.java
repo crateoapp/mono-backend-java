@@ -17,6 +17,9 @@ public final class Constants {
     /** Scale of a minor-unit amount (whole kobo). */
     public static final int MINOR_UNIT_SCALE = 0;
 
+    /** Shape of an ISO 4217 code for {@code @Pattern}; {@code Money} also checks the code is a known currency. */
+    public static final String CURRENCY_CODE_REGEX = "[A-Z]{3}";
+
     /* ---------- Error codes ---------- */
 
     /** Module prefix of the platform-wide error codes. */
@@ -43,9 +46,12 @@ public final class Constants {
     /**
      * Lower-case kebab-case, used for the module and event parts of a topic name. Possessive quantifiers
      * ({@code *+}, {@code ++}) stop backtracking, so long inputs cannot overflow the stack; they match the
-     * same strings because {@code [a-z0-9]} never matches {@code -}.
+     * same strings because {@code [a-z0-9]} never matches {@code -}. A string so {@code @Pattern} can use it.
      */
-    public static final Pattern KEBAB_CASE = Pattern.compile("[a-z][a-z0-9]*+(?:-[a-z0-9]++)*+");
+    public static final String KEBAB_CASE_REGEX = "[a-z][a-z0-9]*+(?:-[a-z0-9]++)*+";
+
+    /** Compiled {@code KEBAB_CASE_REGEX}, for {@code Guards.requireMatches}. */
+    public static final Pattern KEBAB_CASE = Pattern.compile(KEBAB_CASE_REGEX);
 
     /** Lowest valid event schema version. */
     public static final int MIN_EVENT_VERSION = 1;
@@ -65,7 +71,10 @@ public final class Constants {
     public static final int MAX_IDEMPOTENCY_KEY_LENGTH = 128;
 
     /** Allowed idempotency key characters: letters, digits and {@code . _ : -} (covers UUIDs and {@code locationId:productId}). */
-    public static final Pattern IDEMPOTENCY_KEY_PATTERN = Pattern.compile("[A-Za-z0-9._:-]+");
+    public static final String IDEMPOTENCY_KEY_REGEX = "[A-Za-z0-9._:-]+";
+
+    /** Compiled {@code IDEMPOTENCY_KEY_REGEX}, for {@code Guards.requireMatches}. */
+    public static final Pattern IDEMPOTENCY_KEY_PATTERN = Pattern.compile(IDEMPOTENCY_KEY_REGEX);
 
     /* ---------- Field names used in validation messages ---------- */
 

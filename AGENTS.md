@@ -115,8 +115,9 @@ docker compose up -d                                   # MySQL, Kafka, Debezium 
 curl -X POST -H "Content-Type: application/json" \
   --data @infra/debezium/crateo-outbox-connector.json http://localhost:8083/connectors
 mvn -q -DskipTests verify                              # build all modules
-mvn -pl crateo-app spring-boot:run                     # run the app on :8080
+mvn -pl crateo-app spring-boot:run                     # run the app on :8090
 ```
+Using containers you already run instead of `compose.yaml`: run `infra/mysql/init/01-crateo-schemas.sql` once as root on that MySQL, put host overrides in the gitignored `crateo-app/src/main/resources/application-local.yml`, start with `SPRING_PROFILES_ACTIVE=local`, and keep connector variants in gitignored `infra/debezium/*.local.json`. Never commit another stack's credentials.
 Mailpit UI: http://localhost:8025. Socket.IO port: 9099 (configurable).
 
 ## Open decisions (ask before assuming)

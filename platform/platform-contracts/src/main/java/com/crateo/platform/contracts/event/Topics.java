@@ -4,11 +4,15 @@ import static com.crateo.platform.contracts.Constants.FIELD_EVENT;
 import static com.crateo.platform.contracts.Constants.FIELD_EVENT_VERSION;
 import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
 import static com.crateo.platform.contracts.Constants.KEBAB_CASE;
+import static com.crateo.platform.contracts.Constants.KEBAB_CASE_REGEX;
 import static com.crateo.platform.contracts.Constants.MIN_EVENT_VERSION;
 import static com.crateo.platform.contracts.Constants.TOPIC_FORMAT;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 /**
  * Builds Kafka topic names in the one allowed format: {@code crateo.<module>.<event>.v<n>}.
@@ -32,7 +36,11 @@ public final class Topics {
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} or {@code event}
      *                         is blank or not kebab-case, or {@code version} is below {@code 1}
      */
-    public static String name(String module, String event, int version) {
+    public static String name(
+            @NotBlank @Pattern(regexp = KEBAB_CASE_REGEX) String module,
+            @NotBlank @Pattern(regexp = KEBAB_CASE_REGEX) String event,
+            @Min(MIN_EVENT_VERSION) int version
+    ) {
         Guards.requireNotBlank(module, FIELD_MODULE);
         Guards.requireNotBlank(event, FIELD_EVENT);
         Guards.requireMatches(module, KEBAB_CASE, FIELD_MODULE);

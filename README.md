@@ -24,7 +24,16 @@ mvn -q -DskipTests verify
 # 4. Run
 mvn -pl crateo-app spring-boot:run
 ```
-Health check: http://localhost:8080/actuator/health · Email inbox (Mailpit): http://localhost:8025
+Health check: http://localhost:8090/actuator/health · Email inbox (Mailpit): http://localhost:8025
+
+The app port can be overridden with `CRATEO_SERVER_PORT`.
+
+### Using existing local infrastructure
+If you already run MySQL, Kafka, Redis or Debezium in Docker, you can use them instead of `compose.yaml`:
+1. Create Crateo's schemas and users once, as root: `docker exec -i <mysql-container> sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD"' < infra/mysql/init/01-crateo-schemas.sql`
+2. Put host overrides (e.g. `spring.kafka.bootstrap-servers`) in `crateo-app/src/main/resources/application-local.yml` (gitignored) and run with `SPRING_PROFILES_ACTIVE=local`.
+3. Copy the Debezium connector to `infra/debezium/crateo-outbox-connector.local.json` (gitignored) and change its Kafka hosts to yours.
+4. Start only what you're missing, e.g. `docker compose up -d mailpit`.
 
 Optional: add the Maven wrapper with `mvn wrapper:wrapper` so everyone builds with the same Maven version.
 

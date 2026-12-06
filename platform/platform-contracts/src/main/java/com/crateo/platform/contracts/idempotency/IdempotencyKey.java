@@ -2,10 +2,15 @@ package com.crateo.platform.contracts.idempotency;
 
 import static com.crateo.platform.contracts.Constants.FIELD_IDEMPOTENCY_KEY;
 import static com.crateo.platform.contracts.Constants.IDEMPOTENCY_KEY_PATTERN;
+import static com.crateo.platform.contracts.Constants.IDEMPOTENCY_KEY_REGEX;
 import static com.crateo.platform.contracts.Constants.MAX_IDEMPOTENCY_KEY_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
 /**
@@ -15,7 +20,11 @@ import java.util.UUID;
  *
  * @param value the key
  */
-public record IdempotencyKey(String value) {
+public record IdempotencyKey(
+        @NotBlank @Size(max = MAX_IDEMPOTENCY_KEY_LENGTH)
+        @Pattern(regexp = IDEMPOTENCY_KEY_REGEX)
+        String value
+) {
 
     /**
      * Validates the record.
@@ -36,7 +45,11 @@ public record IdempotencyKey(String value) {
      * @return the {@code IdempotencyKey}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is invalid
      */
-    public static IdempotencyKey of(String value) {
+    public static IdempotencyKey of(
+            @NotBlank @Size(max = MAX_IDEMPOTENCY_KEY_LENGTH)
+            @Pattern(regexp = IDEMPOTENCY_KEY_REGEX)
+            String value
+    ) {
         return new IdempotencyKey(value);
     }
 
@@ -47,7 +60,7 @@ public record IdempotencyKey(String value) {
      * @return the {@code IdempotencyKey}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code id} is null
      */
-    public static IdempotencyKey of(UUID id) {
+    public static IdempotencyKey of(@NotNull UUID id) {
         Guards.requireNonNull(id, FIELD_IDEMPOTENCY_KEY);
         return new IdempotencyKey(id.toString());
     }

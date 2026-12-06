@@ -1,5 +1,6 @@
 package com.crateo.platform.contracts.money;
 
+import static com.crateo.platform.contracts.Constants.CURRENCY_CODE_REGEX;
 import static com.crateo.platform.contracts.Constants.FIELD_CURRENCY;
 import static com.crateo.platform.contracts.Constants.FIELD_FACTOR;
 import static com.crateo.platform.contracts.Constants.FIELD_OTHER;
@@ -11,6 +12,9 @@ import static com.crateo.platform.contracts.Constants.MSG_UNKNOWN_CURRENCY;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.util.Currency;
 
@@ -22,7 +26,12 @@ import java.util.Currency;
  * @param minor    the amount in minor units; may be negative (e.g. a reversal)
  * @param currency the upper-case ISO 4217 code, e.g. {@code NGN}
  */
-public record Money(long minor, String currency) {
+public record Money(
+    long minor,
+
+    @NotBlank @Pattern(regexp = CURRENCY_CODE_REGEX)
+    String currency
+) {
 
     /**
      * Validates the record: {@code currency} must be a known upper-case ISO 4217 code.
@@ -42,7 +51,7 @@ public record Money(long minor, String currency) {
      * @return the new {@code Money}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code currency} is blank or unknown
      */
-    public static Money of(long minor, String currency) {
+    public static Money of(long minor, @NotBlank @Pattern(regexp = CURRENCY_CODE_REGEX) String currency) {
         return new Money(minor, currency);
     }
 
@@ -53,7 +62,7 @@ public record Money(long minor, String currency) {
      * @return zero in {@code currency}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code currency} is blank or unknown
      */
-    public static Money zero(String currency) {
+    public static Money zero(@NotBlank @Pattern(regexp = CURRENCY_CODE_REGEX) String currency) {
         return new Money(0L, currency);
     }
 
@@ -65,7 +74,7 @@ public record Money(long minor, String currency) {
      * @throws CrateoException with {@code COMMON_CURRENCY_MISMATCH} when the currencies differ
      * @throws ArithmeticException when the sum overflows a {@code long}
      */
-    public Money plus(Money other) {
+    public Money plus(@NotNull Money other) {
         requireSameCurrency(other);
         return new Money(Math.addExact(minor, other.minor), currency);
     }
@@ -78,7 +87,7 @@ public record Money(long minor, String currency) {
      * @throws CrateoException with {@code COMMON_CURRENCY_MISMATCH} when the currencies differ
      * @throws ArithmeticException when the difference overflows a {@code long}
      */
-    public Money minus(Money other) {
+    public Money minus(@NotNull Money other) {
         requireSameCurrency(other);
         return new Money(Math.subtractExact(minor, other.minor), currency);
     }
@@ -113,7 +122,7 @@ public record Money(long minor, String currency) {
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code factor} is null
      * @throws ArithmeticException when the rounded product does not fit in a {@code long}
      */
-    public Money times(BigDecimal factor) {
+    public Money times(@NotNull BigDecimal factor) {
         Guards.requireNonNull(factor, FIELD_FACTOR);
         long product = BigDecimal.valueOf(minor)
                 .multiply(factor)
@@ -156,7 +165,7 @@ public record Money(long minor, String currency) {
      * @return {@code true} when this amount is strictly greater
      * @throws CrateoException with {@code COMMON_CURRENCY_MISMATCH} when the currencies differ
      */
-    public boolean isGreaterThan(Money other) {
+    public boolean isGreaterThan(@NotNull Money other) {
         requireSameCurrency(other);
         return minor > other.minor;
     }
