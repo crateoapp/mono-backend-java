@@ -1,0 +1,377 @@
+package com.crateo.platform.core.web;
+
+import static com.crateo.platform.contracts.Constants.MSG_BLANK;
+import static com.crateo.platform.core.CoreConstants.DETAIL_INTERNAL_ERROR;
+import static com.crateo.platform.core.CoreConstants.DETAIL_INVALID_REQUEST;
+import static com.crateo.platform.core.CoreConstants.DETAIL_UNREADABLE_BODY;
+import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.contracts.error.CommonErrorCode;
+import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.contracts.error.ModuleCallException;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Valid;
+import jakarta.validation.Validator;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import org.apache.commons.lang3.StringUtils;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Tests {@code ProblemDetailsHandler} through Spring MVC with a test-only controller that triggers each failure.
+ * Every response must be an RFC 9457 problem with a stable {@code code} and the request path as {@code instance},
+ * and must never echo rejected values or internal messages.
+ */
+class ProblemDetailsHandlerTest {
+
+    private static final String CRATEO_PATH = "/test/crateo";
+    private static final String MODULE_DOWN_PATH = "/test/module-down";
+    private static final String BODY_PATH = "/test/body";
+    private static final String PARAM_PATH = "/test/param";
+    private static final String GUARDED_PATH = "/test/guarded";
+    private static final String VIOLATION_PATH = "/test/violation";
+    private static final String UNEXPECTED_PATH = "/test/unexpected";
+    private static final String SIZE_PARAM = "size";
+    private static final String INVALID_SIZE = "0";
+    private static final String FIELD_NAME = "name";
+    private static final String FIELD_QUANTITY = "quantity";
+    private static final String FIELD_VALUE = "value";
+    private static final String SECRET_NAME = "secret-customer-name";
+    private static final String CONFLICT_DETAIL = "Product SKU-1 already exists";
+    private static final String MODULE_DOWN_DETAIL = "Inventory is unavailable";
+    private static final String INTERNAL_MESSAGE = "connection string jdbc:mysql://internal-host";
+    private static final String INVALID_BODY = "{\"name\":\"   \",\"quantity\":0}";
+    private static final String SECRET_BODY = "{\"name\":\"" + SECRET_NAME + "\",\"quantity\":0}";
+    private static final String MALFORMED_BODY = "{\"name\":";
+    private static final String BLANK_GUARDED_BODY = "{\"value\":\"   \"}";
+    private static final String PLAIN_TEXT = "plain text";
+    private static final int MIN_QUANTITY = 1;
+    private static final int MIN_SIZE = 1;
+    private static final int INVALID_QUANTITY = 0;
+
+    private static final String JSON_STATUS = "$.status";
+    private static final String JSON_CODE = "$.code";
+    private static final String JSON_DETAIL = "$.detail";
+    private static final String JSON_INSTANCE = "$.instance";
+    private static final String JSON_ERROR_FIELDS = "$.errors[*].field";
+    private static final String JSON_FIRST_ERROR_FIELD = "$.errors[0].field";
+
+    private static LocalValidatorFactoryBean validator;
+    private static MockMvc mvc;
+
+    /**
+     * Builds Spring MVC around the test controller with the handler as its only advice and Bean Validation enabled.
+     */
+    @BeforeAll
+    static void setUp() {
+        validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+        mvc = MockMvcBuilders.standaloneSetup(new TestController(validator))
+                .setControllerAdvice(new ProblemDetailsHandler())
+                .setValidator(validator)
+                .build();
+    }
+
+    /**
+     * Closes the validator factory.
+     */
+    @AfterAll
+    static void tearDown() {
+        validator.close();
+    }
+
+    /**
+     * Verifies a {@code CrateoException} keeps its own status, {@code code} and detail, with the request path as
+     * {@code instance}.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void crateoExceptionKeepsItsCode() throws Exception {
+        expectProblem(mvc.perform(get(CRATEO_PATH)), CommonErrorCode.CONFLICT, CONFLICT_DETAIL, CRATEO_PATH);
+    }
+
+    /**
+     * Verifies a {@code ModuleCallException} is reported as {@code COMMON_MODULE_UNAVAILABLE}.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void moduleCallExceptionIsModuleUnavailable() throws Exception {
+        expectProblem(mvc.perform(get(MODULE_DOWN_PATH)), CommonErrorCode.MODULE_UNAVAILABLE, MODULE_DOWN_DETAIL,
+                MODULE_DOWN_PATH);
+    }
+
+    /**
+     * Verifies an invalid {@code @Valid} body lists every invalid field under {@code errors}.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void invalidBodyListsFieldErrors() throws Exception {
+        expectProblem(postJson(BODY_PATH, INVALID_BODY), CommonErrorCode.VALIDATION_FAILED, DETAIL_INVALID_REQUEST,
+                BODY_PATH)
+                .andExpect(jsonPath(JSON_ERROR_FIELDS, containsInAnyOrder(FIELD_NAME, FIELD_QUANTITY)));
+    }
+
+    /**
+     * Verifies the rejected value never appears in a validation response, since it may be personal data.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void validationResponseNeverEchoesRejectedValue() throws Exception {
+        postJson(BODY_PATH, SECRET_BODY)
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(not(containsString(SECRET_NAME))));
+    }
+
+    /**
+     * Verifies an invalid controller parameter is reported against the parameter's name.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void invalidParameterIsNamed() throws Exception {
+        expectProblem(mvc.perform(get(PARAM_PATH).param(SIZE_PARAM, INVALID_SIZE)), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_INVALID_REQUEST, PARAM_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(SIZE_PARAM));
+    }
+
+    /**
+     * Verifies a contract type's guard that rejects a value during JSON reading is reported with its own message,
+     * not a generic parse error.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void guardFailureInsideBodyIsReportedAsIs() throws Exception {
+        expectProblem(postJson(GUARDED_PATH, BLANK_GUARDED_BODY), CommonErrorCode.VALIDATION_FAILED,
+                String.format(MSG_BLANK, FIELD_VALUE), GUARDED_PATH);
+    }
+
+    /**
+     * Verifies malformed JSON gets a fixed detail, never the parser's message (the case that crashed when the null
+     * fallback was missing).
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void malformedBodyGetsFixedDetail() throws Exception {
+        expectProblem(postJson(BODY_PATH, MALFORMED_BODY), CommonErrorCode.VALIDATION_FAILED, DETAIL_UNREADABLE_BODY,
+                BODY_PATH);
+    }
+
+    /**
+     * Verifies a {@code ConstraintViolationException} from a validated service lists the violated properties.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void constraintViolationListsProperties() throws Exception {
+        expectProblem(mvc.perform(get(VIOLATION_PATH)), CommonErrorCode.VALIDATION_FAILED, DETAIL_INVALID_REQUEST,
+                VIOLATION_PATH)
+                .andExpect(jsonPath(JSON_ERROR_FIELDS, containsInAnyOrder(FIELD_NAME, FIELD_QUANTITY)));
+    }
+
+    /**
+     * Verifies an unexpected exception becomes {@code COMMON_INTERNAL_ERROR} with a fixed detail, never its message.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unexpectedExceptionHidesItsMessage() throws Exception {
+        expectProblem(mvc.perform(get(UNEXPECTED_PATH)), CommonErrorCode.INTERNAL_ERROR, DETAIL_INTERNAL_ERROR,
+                UNEXPECTED_PATH)
+                .andExpect(content().string(not(containsString(INTERNAL_MESSAGE))));
+    }
+
+    /**
+     * Verifies Spring's own 405 gets a {@code code} and keeps its {@code Allow} header.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void methodNotAllowedGetsCodeAndAllowHeader() throws Exception {
+        mvc.perform(delete(CRATEO_PATH))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string(HttpHeaders.ALLOW, HttpMethod.GET.name()))
+                .andExpect(jsonPath(JSON_CODE).value(CommonErrorCode.METHOD_NOT_ALLOWED.code()))
+                .andExpect(jsonPath(JSON_INSTANCE).value(CRATEO_PATH));
+    }
+
+    /**
+     * Verifies Spring's own 415 gets the {@code COMMON_UNSUPPORTED_MEDIA_TYPE} code.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unsupportedMediaTypeGetsCode() throws Exception {
+        mvc.perform(post(BODY_PATH).contentType(MediaType.TEXT_PLAIN).content(PLAIN_TEXT))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath(JSON_CODE).value(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE.code()));
+    }
+
+    /**
+     * Sends {@code json} to {@code path}.
+     *
+     * @param path the request path
+     * @param json the body
+     * @return the result
+     * @throws Exception when the request fails
+     */
+    private static ResultActions postJson(String path, String json) throws Exception {
+        return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    /**
+     * Asserts the response is the problem for {@code errorCode} with {@code detail} at {@code path}.
+     *
+     * @param result    the response
+     * @param errorCode the expected code and status
+     * @param detail    the expected detail
+     * @param path      the expected {@code instance}
+     * @return the result, for further assertions
+     * @throws Exception when reading the response fails
+     */
+    private static ResultActions expectProblem(ResultActions result, CommonErrorCode errorCode, String detail,
+                                               String path) throws Exception {
+        return result
+                .andExpect(status().is(errorCode.httpStatus()))
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath(JSON_STATUS).value(errorCode.httpStatus()))
+                .andExpect(jsonPath(JSON_CODE).value(errorCode.code()))
+                .andExpect(jsonPath(JSON_DETAIL).value(detail))
+                .andExpect(jsonPath(JSON_INSTANCE).value(path));
+    }
+
+    /**
+     * A request body with constraints, for the {@code @Valid} and constraint-violation cases.
+     *
+     * @param name     must not be blank
+     * @param quantity must be at least one
+     */
+    record Body(@NotBlank String name, @Min(MIN_QUANTITY) int quantity) {
+    }
+
+    /**
+     * A contract-style type whose own guard rejects a blank value while JSON is being read.
+     *
+     * @param value must not be blank
+     */
+    record Guarded(String value) {
+
+        /**
+         * Rejects a blank {@code value} with {@code COMMON_VALIDATION_FAILED}, as contract types do.
+         *
+         * @param value the value
+         */
+        Guarded {
+            Guards.requireNotBlank(value, FIELD_VALUE);
+        }
+    }
+
+    /**
+     * Test-only endpoints, one per failure.
+     */
+    @RestController
+    static class TestController {
+
+        private final Validator validator;
+
+        /**
+         * Creates the controller.
+         *
+         * @param validator used to produce a real {@code ConstraintViolationException}
+         */
+        TestController(Validator validator) {
+            this.validator = validator;
+        }
+
+        /**
+         * Throws a {@code CrateoException}.
+         */
+        @GetMapping(CRATEO_PATH)
+        void crateo() {
+            throw new CrateoException(CommonErrorCode.CONFLICT, CONFLICT_DETAIL);
+        }
+
+        /**
+         * Throws a {@code ModuleCallException}.
+         */
+        @GetMapping(MODULE_DOWN_PATH)
+        void moduleDown() {
+            throw new ModuleCallException(MODULE_DOWN_DETAIL, null);
+        }
+
+        /**
+         * Accepts a validated body.
+         *
+         * @param body the body
+         */
+        @PostMapping(BODY_PATH)
+        void body(@Valid @RequestBody Body body) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts a constrained parameter.
+         *
+         * @param size must be at least one
+         */
+        @GetMapping(PARAM_PATH)
+        void param(@RequestParam @Min(MIN_SIZE) int size) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts a body whose type guards itself.
+         *
+         * @param guarded the body
+         */
+        @PostMapping(GUARDED_PATH)
+        void guarded(@RequestBody Guarded guarded) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Throws the {@code ConstraintViolationException} a validated service would.
+         */
+        @GetMapping(VIOLATION_PATH)
+        void violation() {
+            throw new ConstraintViolationException(validator.validate(new Body(StringUtils.EMPTY, INVALID_QUANTITY)));
+        }
+
+        /**
+         * Throws an exception no handler claims, with an internal message.
+         */
+        @GetMapping(UNEXPECTED_PATH)
+        void unexpected() {
+            throw new IllegalStateException(INTERNAL_MESSAGE);
+        }
+    }
+}

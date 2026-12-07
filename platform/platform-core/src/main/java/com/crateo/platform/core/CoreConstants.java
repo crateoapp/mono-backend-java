@@ -44,6 +44,7 @@ public final class CoreConstants {
     public static final String MDC_TRACE_ID = "traceId";
     /** Client-visible details. Fixed text, so parser or framework internals are never echoed to clients. */
     public static final String DETAIL_INVALID_REQUEST = "The request has invalid values; see errors";
+    public static final String DETAIL_UNREADABLE_BODY = "The request body is missing or is not valid JSON";
     public static final String DETAIL_INTERNAL_ERROR = "An unexpected error occurred";
     /** Used when a constraint has no message, so a field error always says something. */
     public static final String MSG_INVALID_VALUE = "is invalid";

@@ -2,6 +2,7 @@ package com.crateo.platform.core.web;
 
 import static com.crateo.platform.core.CoreConstants.DETAIL_INTERNAL_ERROR;
 import static com.crateo.platform.core.CoreConstants.DETAIL_INVALID_REQUEST;
+import static com.crateo.platform.core.CoreConstants.DETAIL_UNREADABLE_BODY;
 import static com.crateo.platform.core.CoreConstants.FIELD_UNNAMED;
 import static com.crateo.platform.core.CoreConstants.MSG_INVALID_VALUE;
 import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
@@ -16,6 +17,7 @@ import jakarta.validation.Path;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
@@ -140,8 +142,9 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
             HttpMessageNotReadableException exception, HttpHeaders headers, HttpStatusCode status,
             WebRequest request) {
-        CrateoException rejected = ExceptionUtils.throwableOfType(exception, CrateoException.class);
-        ProblemDetail problem = Problems.of(rejected.errorCode(), rejected.getMessage());
+        ProblemDetail problem = rejectedByGuard(exception)
+                .map(rejected -> Problems.of(rejected.errorCode(), rejected.getMessage()))
+                .orElseGet(() -> Problems.of(CommonErrorCode.VALIDATION_FAILED, DETAIL_UNREADABLE_BODY));
         return handleExceptionInternal(exception, problem, headers, status, request);
     }
 
@@ -159,6 +162,22 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
         Problems.complete(problem, requestPath(request));
         logFailure(problem, exception);
         return ResponseEntity.status(statusCode).headers(headers).body(problem);
+    }
+
+    /**
+     * Returns the {@code CrateoException} a contract type's guard threw while the body was being read, if any. Searches
+     * the whole cause chain ({@code ExceptionUtils.getThrowableList} is safe against circular chains). Returns an
+     * {@code Optional} rather than a nullable value because commons-lang3 is unannotated and the IDE misjudges its
+     * nullness; plain malformed JSON gives an empty result.
+     *
+     * @param exception the unreadable-body exception
+     * @return the guard's exception, or empty when the body was simply malformed
+     */
+    private static Optional<CrateoException> rejectedByGuard(HttpMessageNotReadableException exception) {
+        return ExceptionUtils.getThrowableList(exception).stream()
+                .filter(CrateoException.class::isInstance)
+                .map(CrateoException.class::cast)
+                .findFirst();
     }
 
     /**
@@ -210,9 +229,13 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     private static FieldViolation toViolation(ConstraintViolation<?> violation) {
         String field = FIELD_UNNAMED;
         for (Path.Node node : violation.getPropertyPath()) {
-            field = StringUtils.defaultIfBlank(node.getName(), field);
+            String name = node.getName();
+            if (StringUtils.isNotBlank(name)) {
+                field = name;
+            }
         }
-        return new FieldViolation(field, StringUtils.defaultIfBlank(violation.getMessage(), MSG_INVALID_VALUE));
+        String message = violation.getMessage();
+        return new FieldViolation(field, StringUtils.isBlank(message) ? MSG_INVALID_VALUE : message);
     }
 
     /**
@@ -232,10 +255,8 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
      * @return the message
      */
     private static String messageOf(MessageSourceResolvable error) {
-        if(StringUtils.isBlank(error.getDefaultMessage())) {
-            return MSG_INVALID_VALUE;
-        }
-        return error.getDefaultMessage();
+        String message = error.getDefaultMessage();
+        return StringUtils.isBlank(message) ? MSG_INVALID_VALUE : message;
     }
 
     /**
@@ -260,7 +281,11 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
         if (HttpStatusCode.valueOf(problem.getStatus()).is5xxServerError()) {
             log.error("Request failed with {}", code, exception);
         } else {
-            log.debug("Request rejected with {} ({})", code, exception.getClass().getSimpleName());
+            log.atDebug()
+                    .setMessage("Request rejected with {} ({})")
+                    .addArgument(code)
+                    .addArgument(() -> exception.getClass().getSimpleName())
+                    .log();
         }
     }
 }
