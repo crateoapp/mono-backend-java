@@ -3,6 +3,7 @@ package com.crateo.platform.core.persistence;
 import static com.crateo.platform.core.CoreConstants.JDBC_URL_FORMAT;
 import static com.crateo.platform.core.CoreConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
 import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
+import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_PASSWORD;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_SCHEMA;
@@ -34,6 +35,7 @@ import java.util.Map;
 import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.orm.jpa.EntityManagerFactoryUtils;
@@ -51,6 +53,7 @@ import org.testcontainers.mysql.MySQLContainer;
  * separation, per-schema Liquibase runs, the snake_case mapping, module-scoped transactions and per-transaction
  * isolation levels.
  */
+@Tag(INTEGRATION)
 @Testcontainers
 class ModulePersistenceIntegrationTest {
 
