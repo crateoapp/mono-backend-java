@@ -36,6 +36,20 @@ public final class CoreConstants {
     public static final String UTC = "UTC";
     public static final int JDBC_BATCH_SIZE = 50;
 
+    /* ---------- Problem details (RFC 9457 error responses) ---------- */
+    public static final String PROBLEM_CODE = "code";
+    public static final String PROBLEM_TRACE_ID = "traceId";
+    public static final String PROBLEM_ERRORS = "errors";
+    /** MDC key Spring Boot's tracing uses for the current trace ID. */
+    public static final String MDC_TRACE_ID = "traceId";
+    /** Client-visible details. Fixed text, so parser or framework internals are never echoed to clients. */
+    public static final String DETAIL_INVALID_REQUEST = "The request has invalid values; see errors";
+    public static final String DETAIL_INTERNAL_ERROR = "An unexpected error occurred";
+    /** Used when a constraint has no message, so a field error always says something. */
+    public static final String MSG_INVALID_VALUE = "is invalid";
+    /** Field name reported when an error names no field or parameter. */
+    public static final String FIELD_UNNAMED = "request";
+
     /* ---------- Messages (String.format) ---------- */
     public static final String MSG_MISSING_MODULE_DB = "No database settings for module %s: add %s.modules.%s";
     public static final String FIELD_MODULE = "module";
