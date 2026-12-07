@@ -20,6 +20,8 @@ import com.crateo.verification.core.VerificationConstants;
 import com.crateo.verification.core.persistence.VerificationTransactional;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.NonNull;
+
 import java.lang.annotation.Annotation;
 import java.util.List;
 
@@ -34,7 +36,7 @@ import java.util.List;
  * @param transactionManager       the bean name of the module's transaction manager
  * @param transactionalAnnotation  the module's {@code @<Module>Transactional} annotation
  */
-record ModuleWiring(
+public record ModuleWiring(
         @NotBlank String module,
         @NotBlank String dataSource,
         @NotBlank String liquibase,
@@ -44,7 +46,7 @@ record ModuleWiring(
 ) {
 
     /** All nine modules, in the order AGENTS.md lists them. */
-    static final List<ModuleWiring> ALL = List.of(
+    public static final List<ModuleWiring> ALL = List.of(
             new ModuleWiring(AuthConstants.AUTH_MODULE, AuthConstants.AUTH_DATA_SOURCE, AuthConstants.AUTH_LIQUIBASE,
                     AuthConstants.AUTH_ENTITY_MANAGER_FACTORY, AuthConstants.AUTH_TRANSACTION_MANAGER,
                     AuthTransactional.class),
@@ -78,6 +80,7 @@ record ModuleWiring(
      *
      * @return the {@code module}
      */
+    @NonNull
     @Override
     public String toString() {
         return module;
