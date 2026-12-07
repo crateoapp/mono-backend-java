@@ -1,5 +1,6 @@
 package com.crateo.persistence;
 
+import static com.crateo.AppTestConstants.INTEGRATION;
 import static com.crateo.platform.core.CoreConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,6 +19,7 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.Objects;
 import liquibase.integration.spring.SpringLiquibase;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
@@ -50,6 +52,7 @@ import org.testcontainers.utility.MountableFile;
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Import(ModulePersistenceWiringTest.ProbeConfig.class)
+@Tag(INTEGRATION)
 @Testcontainers
 class ModulePersistenceWiringTest {
 
