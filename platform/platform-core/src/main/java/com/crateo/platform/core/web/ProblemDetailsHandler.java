@@ -193,14 +193,14 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Converts a binding error to a violation: a field error keeps its field path, any other error is reported
-     * against its object name.
+     * Converts a binding error to a violation: a {@code FieldError} keeps its field path, any other error (e.g. a
+     * class-level constraint) is reported against its object name.
      *
      * @param error the binding error
      * @return the violation
      */
-    private static FieldViolation toViolation(MessageSourceResolvable error) {
-        String field = error instanceof FieldError fieldError ? fieldError.getField() : objectName(error);
+    private static FieldViolation toViolation(ObjectError error) {
+        String field = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
         return new FieldViolation(field, messageOf(error));
     }
 
@@ -236,16 +236,6 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
         }
         String message = violation.getMessage();
         return new FieldViolation(field, StringUtils.isBlank(message) ? MSG_INVALID_VALUE : message);
-    }
-
-    /**
-     * Returns the object name of a non-field binding error, or {@code FIELD_UNNAMED} when it has none.
-     *
-     * @param error the binding error
-     * @return the object name
-     */
-    private static String objectName(MessageSourceResolvable error) {
-        return error instanceof ObjectError objectError ? objectError.getObjectName() : FIELD_UNNAMED;
     }
 
     /**
