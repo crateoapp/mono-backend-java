@@ -42,6 +42,13 @@
         <!-- CI tooling (e.g. the coverage-gate script) is not application code: still analysed, but not counted for coverage -->
         <sonar.coverage.exclusions>**/.github/**</sonar.coverage.exclusions>
         <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/crateo-app/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
+        <!--
+            JUnit tags Surefire skips. Tests tagged "integration" start Docker containers (MySQL, a full app boot), so a
+            plain local `mvn test`/`verify` skips them. CI and the sonarscan alias pass -Dtest.excludedGroups= (empty)
+            to run everything, so coverage and the coverage gate always include them. Run them locally on demand with
+            -Dtest.excludedGroups= as well.
+        -->
+        <test.excludedGroups>integration</test.excludedGroups>
 
         <!--
             Security overrides for transitive dependencies (6 Dec 2026). Spring Boot 4.2.0 still ships vulnerable versions
@@ -288,6 +295,14 @@
                     <groupId>org.sonarsource.scanner.maven</groupId>
                     <artifactId>sonar-maven-plugin</artifactId>
                     <version>${sonar-maven-plugin.version}</version>
+                </plugin>
+                <!-- Version from Spring Boot; only the tag filter is set here (see test.excludedGroups) -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-surefire-plugin</artifactId>
+                    <configuration>
+                        <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>

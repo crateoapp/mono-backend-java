@@ -6,11 +6,14 @@ import static com.crateo.platform.contracts.Constants.HTTP_BAD_REQUEST;
 import static com.crateo.platform.contracts.Constants.HTTP_CONFLICT;
 import static com.crateo.platform.contracts.Constants.HTTP_FORBIDDEN;
 import static com.crateo.platform.contracts.Constants.HTTP_INTERNAL_SERVER_ERROR;
+import static com.crateo.platform.contracts.Constants.HTTP_METHOD_NOT_ALLOWED;
+import static com.crateo.platform.contracts.Constants.HTTP_NOT_ACCEPTABLE;
 import static com.crateo.platform.contracts.Constants.HTTP_NOT_FOUND;
 import static com.crateo.platform.contracts.Constants.HTTP_SERVICE_UNAVAILABLE;
 import static com.crateo.platform.contracts.Constants.HTTP_TOO_MANY_REQUESTS;
 import static com.crateo.platform.contracts.Constants.HTTP_UNAUTHORIZED;
 import static com.crateo.platform.contracts.Constants.HTTP_UNPROCESSABLE_CONTENT;
+import static com.crateo.platform.contracts.Constants.HTTP_UNSUPPORTED_MEDIA_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.stream.Stream;
@@ -92,6 +95,9 @@ class ErrorCodeTest {
                 Arguments.of(CommonErrorCode.UNAUTHENTICATED, HTTP_UNAUTHORIZED),
                 Arguments.of(CommonErrorCode.FORBIDDEN, HTTP_FORBIDDEN),
                 Arguments.of(CommonErrorCode.NOT_FOUND, HTTP_NOT_FOUND),
+                Arguments.of(CommonErrorCode.METHOD_NOT_ALLOWED, HTTP_METHOD_NOT_ALLOWED),
+                Arguments.of(CommonErrorCode.NOT_ACCEPTABLE, HTTP_NOT_ACCEPTABLE),
+                Arguments.of(CommonErrorCode.UNSUPPORTED_MEDIA_TYPE, HTTP_UNSUPPORTED_MEDIA_TYPE),
                 Arguments.of(CommonErrorCode.CONFLICT, HTTP_CONFLICT),
                 Arguments.of(CommonErrorCode.IDEMPOTENCY_KEY_REUSED, HTTP_CONFLICT),
                 Arguments.of(CommonErrorCode.CURRENCY_MISMATCH, HTTP_UNPROCESSABLE_CONTENT),

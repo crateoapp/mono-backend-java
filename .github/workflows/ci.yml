@@ -29,7 +29,9 @@ jobs:
 
       # Testcontainers works on ubuntu-latest out of the box (Docker is preinstalled).
       - name: Build and test
-        run: mvn -B -ntp verify
+        # Empty test.excludedGroups = run every test, including the Docker-backed "integration" ones a plain local
+        # build skips (see the parent pom.xml). Keep it: the coverage gate below needs them.
+        run: mvn -B -ntp verify -Dtest.excludedGroups=
 
       # Fails the job (and so blocks the merge, once "Build and test" is a required check) when overall coverage in
       # the reactor-wide JaCoCo report drops below these minimums. Raise them as coverage grows; never lower them.
