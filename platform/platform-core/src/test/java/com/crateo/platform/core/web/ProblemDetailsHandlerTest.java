@@ -4,9 +4,16 @@ import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.core.CoreConstants.DETAIL_INTERNAL_ERROR;
 import static com.crateo.platform.core.CoreConstants.DETAIL_INVALID_REQUEST;
 import static com.crateo.platform.core.CoreConstants.DETAIL_UNREADABLE_BODY;
+import static com.crateo.platform.core.CoreConstants.FIELD_UNNAMED;
+import static com.crateo.platform.core.CoreConstants.MSG_INVALID_VALUE;
+import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.CoreConstants.PROBLEM_ERRORS;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -19,27 +26,42 @@ import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.error.ModuleCallException;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Path;
 import jakarta.validation.Valid;
 import jakarta.validation.Validator;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.BeanPropertyBindingResult;
+import org.springframework.validation.FieldError;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.ServletWebRequest;
 
 /**
  * Tests {@code ProblemDetailsHandler} through Spring MVC with a test-only controller that triggers each failure.
@@ -55,8 +77,15 @@ class ProblemDetailsHandlerTest {
     private static final String GUARDED_PATH = "/test/guarded";
     private static final String VIOLATION_PATH = "/test/violation";
     private static final String UNEXPECTED_PATH = "/test/unexpected";
+    private static final String BODY_AND_PARAM_PATH = "/test/body-and-param";
     private static final String SIZE_PARAM = "size";
     private static final String INVALID_SIZE = "0";
+    private static final String VALID_SIZE = "1";
+    private static final String BODY_METHOD = "body";
+    private static final String OBJECT_NAME = "body";
+    private static final String GLOBAL_ERROR_CODE = "inconsistent";
+    private static final String GLOBAL_ERROR_MESSAGE = "name and quantity do not match";
+    private static final String FIELD_ERROR_MESSAGE = "must not be blank";
     private static final String FIELD_NAME = "name";
     private static final String FIELD_QUANTITY = "quantity";
     private static final String FIELD_VALUE = "value";
@@ -163,6 +192,71 @@ class ProblemDetailsHandlerTest {
     }
 
     /**
+     * Verifies that when method validation covers an invalid {@code @Valid} body (because another parameter has a
+     * constraint), each invalid field of the body is listed by its field name, not the parameter name.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void invalidBodyUnderMethodValidationListsFieldErrors() throws Exception {
+        ResultActions result = mvc.perform(post(BODY_AND_PARAM_PATH).param(SIZE_PARAM, VALID_SIZE)
+                .contentType(MediaType.APPLICATION_JSON).content(INVALID_BODY));
+
+        expectProblem(result, CommonErrorCode.VALIDATION_FAILED, DETAIL_INVALID_REQUEST, BODY_AND_PARAM_PATH)
+                .andExpect(jsonPath(JSON_ERROR_FIELDS, containsInAnyOrder(FIELD_NAME, FIELD_QUANTITY)));
+    }
+
+    /**
+     * Verifies an error on the whole body rather than one field (e.g. a class-level constraint) is reported against
+     * the body's object name, with its message.
+     *
+     * @throws Exception when the test method cannot be found
+     */
+    @Test
+    void globalBodyErrorIsReportedAgainstObjectName() throws Exception {
+        BeanPropertyBindingResult errors = bindingResult();
+        errors.reject(GLOBAL_ERROR_CODE, GLOBAL_ERROR_MESSAGE);
+
+        assertThat(violationsOf(invalidBody(errors)))
+                .containsExactly(new FieldViolation(OBJECT_NAME, GLOBAL_ERROR_MESSAGE));
+    }
+
+    /**
+     * Verifies a field error without a message gets the fixed {@code MSG_INVALID_VALUE} instead of an empty one.
+     *
+     * @throws Exception when the test method cannot be found
+     */
+    @Test
+    void fieldErrorWithoutMessageGetsFixedMessage() throws Exception {
+        BeanPropertyBindingResult errors = bindingResult();
+        errors.addError(new FieldError(OBJECT_NAME, FIELD_NAME, null));
+
+        assertThat(violationsOf(invalidBody(errors)))
+                .containsExactly(new FieldViolation(FIELD_NAME, MSG_INVALID_VALUE));
+    }
+
+    /**
+     * Verifies a constraint violation whose property path has no named node (e.g. a class-level constraint) is
+     * reported against {@code FIELD_UNNAMED}.
+     */
+    @Test
+    void violationWithoutNamedPathIsUnnamed() {
+        ResponseEntity<ProblemDetail> response = handleViolation(violation(null, FIELD_ERROR_MESSAGE));
+
+        assertThat(violationsOf(response)).containsExactly(new FieldViolation(FIELD_UNNAMED, FIELD_ERROR_MESSAGE));
+    }
+
+    /**
+     * Verifies a constraint violation with a blank message gets the fixed {@code MSG_INVALID_VALUE}.
+     */
+    @Test
+    void violationWithBlankMessageGetsFixedMessage() {
+        ResponseEntity<ProblemDetail> response = handleViolation(violation(FIELD_NAME, StringUtils.SPACE));
+
+        assertThat(violationsOf(response)).containsExactly(new FieldViolation(FIELD_NAME, MSG_INVALID_VALUE));
+    }
+
+    /**
      * Verifies a contract type's guard that rejects a value during JSON reading is reported with its own message,
      * not a generic parse error.
      *
@@ -246,6 +340,80 @@ class ProblemDetailsHandlerTest {
      */
     private static ResultActions postJson(String path, String json) throws Exception {
         return mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json));
+    }
+
+    /**
+     * Creates an empty binding result for a {@code Body} named {@code OBJECT_NAME}.
+     *
+     * @return the binding result
+     */
+    private static BeanPropertyBindingResult bindingResult() {
+        return new BeanPropertyBindingResult(new Body(FIELD_NAME, MIN_QUANTITY), OBJECT_NAME);
+    }
+
+    /**
+     * Passes a {@code MethodArgumentNotValidException} with {@code errors} for the test controller's body parameter
+     * straight to the handler, for errors a real request cannot produce.
+     *
+     * @param errors the binding errors
+     * @return the handler's response
+     * @throws NoSuchMethodException when the test controller's body method is missing
+     */
+    private static @Nullable ResponseEntity<Object> invalidBody(BeanPropertyBindingResult errors)
+            throws NoSuchMethodException {
+        MethodParameter parameter = new MethodParameter(
+                TestController.class.getDeclaredMethod(BODY_METHOD, Body.class), 0);
+        ServletWebRequest request = new ServletWebRequest(new MockHttpServletRequest(HttpMethod.POST.name(), BODY_PATH));
+        return new ProblemDetailsHandler().handleMethodArgumentNotValid(
+                new MethodArgumentNotValidException(parameter, errors), new HttpHeaders(), HttpStatus.BAD_REQUEST,
+                request);
+    }
+
+    /**
+     * Passes a {@code ConstraintViolationException} holding {@code violation} straight to the handler.
+     *
+     * @param violation the violation
+     * @return the handler's response
+     */
+    private static ResponseEntity<ProblemDetail> handleViolation(ConstraintViolation<Object> violation) {
+        return new ProblemDetailsHandler().handleConstraintViolation(
+                new ConstraintViolationException(Set.of(violation)),
+                new MockHttpServletRequest(HttpMethod.GET.name(), VIOLATION_PATH));
+    }
+
+    /**
+     * Mocks a constraint violation whose property path is one node named {@code name}, with {@code message}.
+     *
+     * @param name    the node name; {@code null} for an unnamed node
+     * @param message the violation message
+     * @return the violation
+     */
+    @SuppressWarnings("unchecked")
+    private static ConstraintViolation<Object> violation(@Nullable String name, String message) {
+        Path.Node node = mock(Path.Node.class);
+        when(node.getName()).thenReturn(name);
+        Path path = mock(Path.class);
+        when(path.iterator()).thenAnswer(invocation -> List.of(node).iterator());
+        ConstraintViolation<Object> violation = mock(ConstraintViolation.class);
+        when(violation.getPropertyPath()).thenReturn(path);
+        when(violation.getMessage()).thenReturn(message);
+        return violation;
+    }
+
+    /**
+     * Returns the {@code errors} of the problem in {@code response}, asserting the body is a validation problem.
+     *
+     * @param response the handler's response
+     * @return the listed violations
+     */
+    private static List<Object> violationsOf(@Nullable ResponseEntity<?> response) {
+        assertThat(response).isNotNull();
+        ProblemDetail problem = (ProblemDetail) response.getBody();
+        assertThat(problem).isNotNull();
+        assertThat(problem.getProperties()).containsEntry(PROBLEM_CODE, CommonErrorCode.VALIDATION_FAILED.code());
+        Object errors = Objects.requireNonNull(problem.getProperties()).get(PROBLEM_ERRORS);
+        assertThat(errors).isInstanceOf(List.class);
+        return List.copyOf((List<?>) Objects.requireNonNull(errors));
     }
 
     /**
@@ -345,6 +513,18 @@ class ProblemDetailsHandlerTest {
          */
         @GetMapping(PARAM_PATH)
         void param(@RequestParam @Min(MIN_SIZE) int size) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts a validated body next to a constrained parameter, so Spring validates the body through method
+         * validation instead of the argument resolver.
+         *
+         * @param body the body
+         * @param size must be at least one
+         */
+        @PostMapping(BODY_AND_PARAM_PATH)
+        void bodyAndParam(@Valid @RequestBody Body body, @RequestParam @Min(MIN_SIZE) int size) {
             /* Never reached with invalid input. */
         }
 

@@ -2,11 +2,13 @@ package com.crateo.platform.core.web;
 
 import static com.crateo.platform.core.CoreConstants.MDC_TRACE_ID;
 import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.CoreConstants.PROBLEM_ERRORS;
 import static com.crateo.platform.core.CoreConstants.PROBLEM_TRACE_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import java.net.URI;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -104,6 +106,22 @@ class ProblemsTest {
         Problems.complete(problem, PATH);
 
         assertThat(problem.getProperties()).containsEntry(PROBLEM_CODE, CommonErrorCode.METHOD_NOT_ALLOWED.code());
+    }
+
+    /**
+     * Verifies {@code complete} adds the {@code code} for the status when the problem already has other properties
+     * but no {@code code}.
+     */
+    @Test
+    void completeAddsCodeWhenOtherPropertiesExist() {
+        ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.CONFLICT);
+        problem.setProperty(PROBLEM_ERRORS, List.of());
+
+        Problems.complete(problem, PATH);
+
+        assertThat(problem.getProperties())
+                .containsEntry(PROBLEM_CODE, CommonErrorCode.CONFLICT.code())
+                .containsKey(PROBLEM_ERRORS);
     }
 
     /**
