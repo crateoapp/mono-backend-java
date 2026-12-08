@@ -1,5 +1,7 @@
 package com.crateo.platform.core;
 
+import java.util.UUID;
+
 /**
  * Constants for {@code platform-core}. Shared contract constants (error codes, page sizes, field names) live in
  * {@code com.crateo.platform.contracts.Constants}; this class holds only what the Spring-side platform needs.
@@ -50,6 +52,22 @@ public final class CoreConstants {
     public static final String MSG_INVALID_VALUE = "is invalid";
     /** Field name reported when an error names no field or parameter. */
     public static final String FIELD_UNNAMED = "request";
+
+    /* ---------- Tenancy ---------- */
+    /**
+     * The tenant identifier Hibernate sees inside a system scope. It is the root tenant, so no tenant filter applies.
+     * Never a real business ID (UUIDv7 IDs are never all zeros).
+     */
+    public static final UUID SYSTEM_TENANT_ID = new UUID(0L, 0L);
+    public static final String MSG_NO_TENANT =
+            "No tenant is set: run this code inside TenantContext.runAs or TenantContext.runAsSystem";
+    public static final String MSG_SYSTEM_SCOPE_HAS_NO_TENANT =
+            "Running as system, which has no tenant: run tenant work inside TenantContext.runAs";
+    public static final String MSG_TENANT_SWITCH = "Already running as %s; cannot switch to %s";
+    public static final String SCOPE_SYSTEM = "system";
+    public static final String SCOPE_TENANT_FORMAT = "tenant %s";
+    public static final String FIELD_TENANT = "tenant";
+    public static final String FIELD_WORK = "work";
 
     /* ---------- Messages (String.format) ---------- */
     public static final String MSG_MISSING_MODULE_DB = "No database settings for module %s: add %s.modules.%s";
