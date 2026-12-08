@@ -12,6 +12,8 @@ import static org.mockito.Mockito.mock;
 
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.actor.CurrentActor;
+import com.crateo.platform.core.outbox.OutboxTestFixtures.StockCounted;
+import java.util.UUID;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -40,8 +42,9 @@ class OutboxFactoryTest {
     @Test
     void outboxWriterIsBoundToModule() {
         OutboxWriter writer = factory.outboxWriter(MODULE, dataSource);
+        StockCounted event = event();
 
-        assertThatThrownBy(() -> writer.write(event(), AGGREGATE_VERSION))
+        assertThatThrownBy(() -> writer.write(event, AGGREGATE_VERSION))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
     }
@@ -52,8 +55,9 @@ class OutboxFactoryTest {
     @Test
     void processedEventsIsBoundToModule() {
         ProcessedEvents processedEvents = factory.processedEvents(MODULE, dataSource);
+        UUID eventId = Ids.newId();
 
-        assertThatThrownBy(() -> processedEvents.markProcessed(CONSUMER, Ids.newId()))
+        assertThatThrownBy(() -> processedEvents.markProcessed(CONSUMER, eventId))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
     }

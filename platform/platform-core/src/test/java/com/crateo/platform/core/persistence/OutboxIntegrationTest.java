@@ -199,8 +199,10 @@ class OutboxIntegrationTest {
      */
     @Test
     void writeOutsideTransactionIsRefused() {
-        assertThatThrownBy(() -> TenantContext.runAs(TenantId.of(Ids.newId()),
-                () -> writer.write(newEvent(), AGGREGATE_VERSION)))
+        TenantId tenant = TenantId.of(Ids.newId());
+        ThingHappened event = newEvent();
+
+        assertThatThrownBy(() -> TenantContext.runAs(tenant, () -> writer.write(event, AGGREGATE_VERSION)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
     }

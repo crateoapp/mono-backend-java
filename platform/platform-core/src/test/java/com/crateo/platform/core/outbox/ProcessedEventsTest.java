@@ -93,7 +93,9 @@ class ProcessedEventsTest {
      */
     @Test
     void refusesMarkerWithoutTransaction() {
-        assertThatThrownBy(() -> processedEvents.markProcessed(CONSUMER, Ids.newId()))
+        UUID eventId = Ids.newId();
+
+        assertThatThrownBy(() -> processedEvents.markProcessed(CONSUMER, eventId))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
         assertThat(jdbc.updates()).isEmpty();
