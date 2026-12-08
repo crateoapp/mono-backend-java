@@ -1,6 +1,6 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.MSG_INVALID_CRON;
+import static com.crateo.platform.core.job.JobConstants.MSG_INVALID_CRON;
 
 import jakarta.validation.Constraint;
 import jakarta.validation.Payload;

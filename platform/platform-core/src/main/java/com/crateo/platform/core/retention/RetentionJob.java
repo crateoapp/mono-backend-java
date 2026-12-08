@@ -1,8 +1,8 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_CLEANERS;
-import static com.crateo.platform.core.CoreConstants.FIELD_PROPERTIES;
-import static com.crateo.platform.core.CoreConstants.RETENTION_JOB_NAME;
+import static com.crateo.platform.core.retention.RetentionConstants.FIELD_CLEANERS;
+import static com.crateo.platform.core.retention.RetentionConstants.FIELD_PROPERTIES;
+import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_JOB_NAME;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

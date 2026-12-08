@@ -1,8 +1,8 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.MAX_JOB_LOCK_RETRY_DELAY;
-import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_ATTEMPTS;
-import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_RETRY_MULTIPLIER;
+import static com.crateo.platform.core.job.JobConstants.MAX_JOB_LOCK_RETRY_DELAY;
+import static com.crateo.platform.core.job.JobConstants.MIN_JOB_LOCK_ATTEMPTS;
+import static com.crateo.platform.core.job.JobConstants.MIN_JOB_LOCK_RETRY_MULTIPLIER;
 import static com.crateo.platform.core.job.TestJob.MULTIPLIER;
 import static com.crateo.platform.core.job.TestJob.TTL;
 import static org.assertj.core.api.Assertions.assertThat;

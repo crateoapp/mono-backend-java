@@ -1,16 +1,16 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_IDEMPOTENCY_RECORD_RETENTION;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_OUTBOX_EVENT_RETENTION;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_PROCESSED_EVENT_RETENTION;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_BATCH_SIZE;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_CRON;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_LOCK_ATTEMPTS;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_LOCK_RETRY_DELAY;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_LOCK_RETRY_MULTIPLIER;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_LOCK_TTL;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_MAX_BATCHES;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_ZONE;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_IDEMPOTENCY_RECORD_RETENTION;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_OUTBOX_EVENT_RETENTION;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_PROCESSED_EVENT_RETENTION;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_BATCH_SIZE;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_CRON;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_LOCK_ATTEMPTS;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_LOCK_RETRY_DELAY;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_LOCK_RETRY_MULTIPLIER;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_LOCK_TTL;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
 
 import java.time.Duration;
 import org.springframework.boot.convert.DurationStyle;

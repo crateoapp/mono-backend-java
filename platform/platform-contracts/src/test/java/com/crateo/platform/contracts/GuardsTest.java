@@ -1,7 +1,6 @@
 package com.crateo.platform.contracts;
 
 import static com.crateo.platform.contracts.Constants.FIELD_VALUE;
-import static com.crateo.platform.contracts.Constants.KEBAB_CASE;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
@@ -9,6 +8,7 @@ import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
+import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import org.junit.jupiter.api.Test;

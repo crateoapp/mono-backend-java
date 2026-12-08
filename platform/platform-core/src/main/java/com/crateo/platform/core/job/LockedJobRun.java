@@ -1,7 +1,7 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.FIRST_LOCK_ATTEMPT;
-import static com.crateo.platform.core.CoreConstants.MAX_JOB_LOCK_RETRY_DELAY;
+import static com.crateo.platform.core.job.JobConstants.FIRST_LOCK_ATTEMPT;
+import static com.crateo.platform.core.job.JobConstants.MAX_JOB_LOCK_RETRY_DELAY;
 
 import java.time.Duration;
 import java.util.Optional;
@@ -57,15 +57,18 @@ final class LockedJobRun implements Runnable {
     }
 
     /**
-     * Takes the job's lock, logging why when it can't: held by another instance, Redis still failing after the last
-     * attempt, or interrupted while waiting to retry. An interrupt is restored on the thread.
+     * Takes the job's lock, logging the key and TTL at {@code DEBUG} when it does, and why when it can't: held by
+     * another instance, Redis still failing after the last attempt, or interrupted while waiting to retry. An
+     * interrupt is restored on the thread.
      *
      * @return this run's lock token, or empty when the run is skipped
      */
     private Optional<String> acquire() {
         try {
             Optional<String> token = acquireWithRetries();
-            if (token.isEmpty()) {
+            if (token.isPresent()) {
+                log.debug("Took lock {} for job {} for up to {}", key, name, ttl);
+            } else {
                 log.info("Skipped job {}: another instance is running it", name);
             }
             return token;
@@ -149,14 +152,16 @@ final class LockedJobRun implements Runnable {
     }
 
     /**
-     * Releases the lock. A lock that no longer holds {@code token} means the run outlasted {@code ttl}; a Redis
-     * failure is logged, and the lock frees itself when {@code ttl} ends.
+     * Releases the lock, logging it at {@code DEBUG}. A lock that no longer holds {@code token} means the run outlasted
+     * {@code ttl}; a Redis failure is logged, and the lock frees itself when {@code ttl} ends.
      *
      * @param token this run's lock token
      */
     private void release(String token) {
         try {
-            if (!lock.release(key, token)) {
+            if (lock.release(key, token)) {
+                log.debug("Released lock {} of job {}", key, name);
+            } else {
                 log.warn("Job {} outlasted its lock TTL of {}; another instance may have run it too", name, ttl);
             }
         } catch (DataAccessException e) {

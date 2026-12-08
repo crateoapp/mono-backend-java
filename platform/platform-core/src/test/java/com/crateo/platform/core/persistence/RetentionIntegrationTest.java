@@ -1,11 +1,11 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_CRON;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_ZONE;
 import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.moduleSettings;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_CRON;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.core.retention.RetainedTable;
@@ -175,6 +175,22 @@ class RetentionIntegrationTest {
 
         assertThat(count(COUNT_OUTBOX_SQL)).isEqualTo(ONE_ROW);
         assertThat(jdbc.queryForObject(OLDEST_OUTBOX_SQL, LocalDateTime.class)).isEqualTo(utc(NEWEST_EXPIRED));
+    }
+
+    /**
+     * Verifies a run with nothing expired deletes nothing, on a quiet night, logged at {@code DEBUG} only.
+     */
+    @Test
+    void deletesNothingWhenNothingExpired() {
+        insertAged(INSERT_OUTBOX_SQL, A_SECOND);
+        insertAged(INSERT_PROCESSED_SQL, A_SECOND);
+        insertAged(INSERT_IDEMPOTENCY_SQL, A_SECOND);
+
+        cleaner(EnumSet.allOf(RetainedTable.class), BATCH_SIZE, MAX_BATCHES).purge();
+
+        assertThat(count(COUNT_OUTBOX_SQL)).isEqualTo(ONE_ROW);
+        assertThat(count(COUNT_PROCESSED_SQL)).isEqualTo(ONE_ROW);
+        assertThat(count(COUNT_IDEMPOTENCY_SQL)).isEqualTo(ONE_ROW);
     }
 
     /**

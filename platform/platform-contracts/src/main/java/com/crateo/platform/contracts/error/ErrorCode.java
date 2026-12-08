@@ -1,6 +1,6 @@
 package com.crateo.platform.contracts.error;
 
-import static com.crateo.platform.contracts.Constants.ERROR_CODE_SEPARATOR;
+import static com.crateo.platform.contracts.error.ErrorConstants.ERROR_CODE_SEPARATOR;
 
 /**
  * A stable, client-visible error code. Each module's {@code -api} declares an enum implementing this

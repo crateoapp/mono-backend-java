@@ -1,14 +1,14 @@
 package com.crateo.platform.contracts.money;
 
-import static com.crateo.platform.contracts.Constants.FIELD_CURRENCY;
-import static com.crateo.platform.contracts.Constants.FIELD_FACTOR;
-import static com.crateo.platform.contracts.Constants.FIELD_OTHER;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
-import static com.crateo.platform.contracts.Constants.MSG_CURRENCY_MISMATCH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
-import static com.crateo.platform.contracts.Constants.MSG_UNKNOWN_CURRENCY;
 import static com.crateo.platform.contracts.CrateoAssertions.assertCrateoFailure;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
+import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
+import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_FACTOR;
+import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_OTHER;
+import static com.crateo.platform.contracts.money.MoneyConstants.MSG_CURRENCY_MISMATCH;
+import static com.crateo.platform.contracts.money.MoneyConstants.MSG_UNKNOWN_CURRENCY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 

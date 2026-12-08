@@ -1,6 +1,6 @@
 package com.crateo.platform.core.tenant;
 
-import static com.crateo.platform.core.CoreConstants.SYSTEM_TENANT_ID;
+import static com.crateo.platform.core.tenant.TenantConstants.SYSTEM_TENANT_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;

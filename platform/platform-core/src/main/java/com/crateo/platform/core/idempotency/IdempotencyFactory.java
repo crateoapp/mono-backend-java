@@ -4,7 +4,7 @@ import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
 import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.FIELD_REQUEST_HASHER;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST_HASHER;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

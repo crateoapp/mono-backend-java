@@ -1,9 +1,9 @@
 package com.crateo.platform.core.persistence;
 
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
-import static com.crateo.platform.core.CoreConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.MSG_MISSING_MODULE_DB;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_MISSING_MODULE_DB;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_SCHEMA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.UNKNOWN_MODULE;

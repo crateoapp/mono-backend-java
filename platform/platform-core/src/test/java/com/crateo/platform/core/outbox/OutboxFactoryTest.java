@@ -1,11 +1,11 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CLOCK;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.MODULE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.actorProvider;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.event;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

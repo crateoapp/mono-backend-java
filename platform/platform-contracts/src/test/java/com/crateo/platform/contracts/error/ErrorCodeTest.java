@@ -1,19 +1,19 @@
 package com.crateo.platform.contracts.error;
 
-import static com.crateo.platform.contracts.Constants.COMMON_MODULE;
-import static com.crateo.platform.contracts.Constants.ERROR_CODE_SEPARATOR;
-import static com.crateo.platform.contracts.Constants.HTTP_BAD_REQUEST;
-import static com.crateo.platform.contracts.Constants.HTTP_CONFLICT;
-import static com.crateo.platform.contracts.Constants.HTTP_FORBIDDEN;
-import static com.crateo.platform.contracts.Constants.HTTP_INTERNAL_SERVER_ERROR;
-import static com.crateo.platform.contracts.Constants.HTTP_METHOD_NOT_ALLOWED;
-import static com.crateo.platform.contracts.Constants.HTTP_NOT_ACCEPTABLE;
-import static com.crateo.platform.contracts.Constants.HTTP_NOT_FOUND;
-import static com.crateo.platform.contracts.Constants.HTTP_SERVICE_UNAVAILABLE;
-import static com.crateo.platform.contracts.Constants.HTTP_TOO_MANY_REQUESTS;
-import static com.crateo.platform.contracts.Constants.HTTP_UNAUTHORIZED;
-import static com.crateo.platform.contracts.Constants.HTTP_UNPROCESSABLE_CONTENT;
-import static com.crateo.platform.contracts.Constants.HTTP_UNSUPPORTED_MEDIA_TYPE;
+import static com.crateo.platform.contracts.error.ErrorConstants.COMMON_MODULE;
+import static com.crateo.platform.contracts.error.ErrorConstants.ERROR_CODE_SEPARATOR;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_BAD_REQUEST;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_CONFLICT;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_FORBIDDEN;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_INTERNAL_SERVER_ERROR;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_METHOD_NOT_ALLOWED;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_NOT_ACCEPTABLE;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_NOT_FOUND;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_SERVICE_UNAVAILABLE;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_TOO_MANY_REQUESTS;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_UNAUTHORIZED;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_UNPROCESSABLE_CONTENT;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_UNSUPPORTED_MEDIA_TYPE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.stream.Stream;

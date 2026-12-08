@@ -1,12 +1,12 @@
 package com.crateo.platform.contracts.idempotency;
 
-import static com.crateo.platform.contracts.Constants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.platform.contracts.Constants.MAX_IDEMPOTENCY_KEY_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.MAX_IDEMPOTENCY_KEY_LENGTH;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;

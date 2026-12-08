@@ -1,9 +1,8 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
-import static com.crateo.platform.core.CoreConstants.MAX_OPERATION_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MSG_NO_MODULE_TRANSACTION;
-import static com.crateo.platform.core.CoreConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.MAX_OPERATION_LENGTH;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.BLANK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.CLOCK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.KEY;
@@ -11,6 +10,7 @@ import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.MODUL
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.OPERATION;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.request;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.result;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;

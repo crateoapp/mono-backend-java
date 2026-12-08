@@ -1,9 +1,9 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_CONNECTION_TIMEOUT;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_IDLE_TIMEOUT;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_LEAK_DETECTION_THRESHOLD;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_LIFETIME;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_CONNECTION_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_IDLE_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_LEAK_DETECTION_THRESHOLD;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_LIFETIME;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;

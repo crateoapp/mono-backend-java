@@ -1,12 +1,12 @@
 package com.crateo.platform.core.web;
 
-import static com.crateo.platform.core.CoreConstants.DETAIL_INTERNAL_ERROR;
-import static com.crateo.platform.core.CoreConstants.DETAIL_INVALID_REQUEST;
-import static com.crateo.platform.core.CoreConstants.DETAIL_UNREADABLE_BODY;
-import static com.crateo.platform.core.CoreConstants.FIELD_UNNAMED;
-import static com.crateo.platform.core.CoreConstants.MSG_INVALID_VALUE;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_ERRORS;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INTERNAL_ERROR;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INVALID_REQUEST;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_UNREADABLE_BODY;
+import static com.crateo.platform.core.web.ProblemConstants.FIELD_UNNAMED;
+import static com.crateo.platform.core.web.ProblemConstants.MSG_INVALID_VALUE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;

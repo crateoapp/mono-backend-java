@@ -1,8 +1,8 @@
 package com.crateo.platform.contracts.page;
 
-import static com.crateo.platform.contracts.Constants.FIELD_ITEMS;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_ITEMS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 

@@ -1,12 +1,12 @@
 package com.crateo.platform.contracts.event;
 
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_VERSION;
-import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
-import static com.crateo.platform.contracts.Constants.KEBAB_CASE;
-import static com.crateo.platform.contracts.Constants.KEBAB_CASE_REGEX;
-import static com.crateo.platform.contracts.Constants.MIN_EVENT_VERSION;
-import static com.crateo.platform.contracts.Constants.TOPIC_FORMAT;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_MODULE;
+import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE;
+import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE_REGEX;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.TOPIC_FORMAT;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

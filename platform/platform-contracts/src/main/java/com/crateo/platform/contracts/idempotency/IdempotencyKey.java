@@ -1,9 +1,9 @@
 package com.crateo.platform.contracts.idempotency;
 
-import static com.crateo.platform.contracts.Constants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.platform.contracts.Constants.IDEMPOTENCY_KEY_PATTERN;
-import static com.crateo.platform.contracts.Constants.IDEMPOTENCY_KEY_REGEX;
-import static com.crateo.platform.contracts.Constants.MAX_IDEMPOTENCY_KEY_LENGTH;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.IDEMPOTENCY_KEY_PATTERN;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.IDEMPOTENCY_KEY_REGEX;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.MAX_IDEMPOTENCY_KEY_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

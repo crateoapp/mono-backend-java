@@ -1,6 +1,7 @@
 package com.crateo.platform.core.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -58,7 +59,8 @@ class RetentionConfigurationTest {
      */
     @Test
     void jobWithoutRetainedTablesDoesNothing() {
-        runner.run(context -> context.getBean(RetentionJob.class).run());
+        runner.run(context -> assertThatNoException()
+                .isThrownBy(context.getBean(RetentionJob.class)::run));
     }
 
     /**
