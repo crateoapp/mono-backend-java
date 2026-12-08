@@ -97,20 +97,22 @@ final class LockedJobRun implements Runnable {
                 log.warn("Could not take the lock of job {} (attempt {} of {}), retrying in {}: {}", name, attempt,
                         attempts, delay, e.getMessage());
                 Thread.sleep(delay);
-                delay = nextDelay(delay);
+                delay = nextDelay(delay, retryMultiplier);
             }
         }
         return lock.tryAcquire(key, ttl);
     }
 
     /**
-     * Returns the wait before the retry after {@code delay}'s.
+     * Returns the wait before the retry after {@code delay}'s. Package-private and static so the cap can be tested
+     * without waiting for it.
      *
-     * @param delay the last wait
-     * @return {@code delay} times {@code retryMultiplier}, at most {@code MAX_JOB_LOCK_RETRY_DELAY}
+     * @param delay      the last wait
+     * @param multiplier what {@code delay} is multiplied by
+     * @return {@code delay} times {@code multiplier}, at most {@code MAX_JOB_LOCK_RETRY_DELAY}
      */
-    private Duration nextDelay(Duration delay) {
-        Duration next = Duration.ofNanos(Math.round(delay.toNanos() * retryMultiplier));
+    static Duration nextDelay(Duration delay, double multiplier) {
+        Duration next = Duration.ofNanos(Math.round(delay.toNanos() * multiplier));
         return next.compareTo(MAX_JOB_LOCK_RETRY_DELAY) > 0 ? MAX_JOB_LOCK_RETRY_DELAY : next;
     }
 

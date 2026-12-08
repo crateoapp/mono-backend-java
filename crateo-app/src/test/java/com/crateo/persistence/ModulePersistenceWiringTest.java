@@ -15,6 +15,9 @@ import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.CrateoDatabaseProperties;
 import com.crateo.platform.core.persistence.ModuleDatabaseProperties;
+import com.crateo.platform.core.retention.RetainedTable;
+import com.crateo.platform.core.retention.RetentionJob;
+import com.crateo.platform.core.retention.RetentionProperties;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -25,6 +28,12 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -42,7 +51,11 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.AnnotatedElementUtils;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -60,7 +73,8 @@ import org.testcontainers.utility.MountableFile;
  * ({@code infra/mysql/init/01-crateo-schemas.sql}) and checks every module's persistence wiring: its own pool, schema
  * and user, its own Liquibase run, an {@code EntityManagerFactory} and transaction manager that belong together, and
  * a {@code @<Module>Transactional} that names that transaction manager. Also proves a plain {@code @Transactional}
- * fails rather than silently using one module's database.
+ * fails rather than silently using one module's database, and that the retention job is scheduled and cleans every
+ * module's own retained tables.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Import(ModulePersistenceWiringTest.ProbeConfig.class)
@@ -95,6 +109,18 @@ class ModulePersistenceWiringTest {
     private static final String CONSUMER = "wiring.probe";
     private static final long AGGREGATE_VERSION = 0L;
     private static final List<ModuleWiring> MODULES = ModuleWiring.ALL;
+    private static final Duration AN_HOUR = Duration.ofHours(1);
+    private static final int ONE_ROW = 1;
+    private static final String COUNT_ROWS_SQL_FORMAT = "SELECT COUNT(*) FROM %s";
+    private static final String DELETE_ROWS_SQL_FORMAT = "DELETE FROM %s";
+    private static final String INSERT_OUTBOX_SQL = "INSERT INTO outbox_event (event_id, business_id, aggregate_type,"
+            + " aggregate_id, event_type, topic, payload, created_at) VALUES (UUID_TO_BIN(UUID()), UUID_TO_BIN(UUID()),"
+            + " 'WiringProbed', 'probe-1', 'WiringProbed', 'crateo.wiring.wiring-probed.v1', '{}', ?)";
+    private static final String INSERT_PROCESSED_SQL = "INSERT INTO processed_event (event_id, consumer, processed_at)"
+            + " VALUES (UUID_TO_BIN(UUID()), 'wiring.probe', ?)";
+    private static final String INSERT_IDEMPOTENCY_SQL = "INSERT INTO idempotency_record (business_id, operation,"
+            + " idempotency_key, request_hash, response, created_at) VALUES (UUID_TO_BIN(UUID()), 'wiring.probe',"
+            + " UUID(), UNHEX(SHA2('request', 256)), NULL, ?)";
 
     @Container
     private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE)
@@ -337,6 +363,64 @@ class ModulePersistenceWiringTest {
     }
 
     /**
+     * Verifies the retention job is scheduled on {@code crateo.retention.cron} by {@code CronJobRegistry}.
+     */
+    @Test
+    void retentionJobIsScheduled() {
+        String cron = context.getBean(RetentionProperties.class).cron();
+
+        assertThat(context.getBeansOfType(ScheduledTaskHolder.class).values().stream()
+                .flatMap(holder -> holder.getScheduledTasks().stream())
+                .map(ScheduledTask::getTask)
+                .filter(CronTask.class::isInstance)
+                .map(task -> ((CronTask) task).getExpression()))
+                .contains(cron);
+    }
+
+    /**
+     * Verifies one run of the application's retention job cleans every module's own retained tables: in each table a
+     * module has, the expired row goes and the recent one stays. Proves the job found every module's components and
+     * grouped them onto the right pools. Empties the tables afterwards.
+     */
+    @Test
+    void retentionJobCleansEveryModulesTables() {
+        RetentionProperties retention = context.getBean(RetentionProperties.class);
+        Instant now = context.getBean(Clock.class).instant();
+        List<RetainedRow> rows = MODULES.stream().flatMap(wiring -> retainedRows(wiring).stream()).toList();
+        try {
+            rows.forEach(row -> row.insert(now, retention));
+
+            context.getBean(RetentionJob.class).run();
+
+            assertThat(rows).allSatisfy(row -> assertThat(row.remaining()).as(row.toString()).isEqualTo(ONE_ROW));
+        } finally {
+            rows.forEach(RetainedRow::empty);
+        }
+    }
+
+    /**
+     * Returns the retained tables {@code wiring}'s module has, each on the module's pool.
+     *
+     * @param wiring the module
+     * @return its tables
+     */
+    private List<RetainedRow> retainedRows(ModuleWiring wiring) {
+        JdbcTemplate jdbc = new JdbcTemplate(context.getBean(wiring.dataSource(), HikariDataSource.class));
+        List<RetainedRow> rows = new ArrayList<>();
+        if (Objects.nonNull(wiring.outboxWriter())) {
+            rows.add(new RetainedRow(wiring.module(), RetainedTable.OUTBOX_EVENT, jdbc, INSERT_OUTBOX_SQL));
+        }
+        if (Objects.nonNull(wiring.processedEvents())) {
+            rows.add(new RetainedRow(wiring.module(), RetainedTable.PROCESSED_EVENT, jdbc, INSERT_PROCESSED_SQL));
+        }
+        if (Objects.nonNull(wiring.commandIdempotency())) {
+            rows.add(new RetainedRow(wiring.module(), RetainedTable.IDEMPOTENCY_RECORD, jdbc,
+                    INSERT_IDEMPOTENCY_SQL));
+        }
+        return rows;
+    }
+
+    /**
      * Verifies a plain {@code @Transactional} fails on its first call, because no transaction manager is primary.
      */
     @Test
@@ -412,6 +496,55 @@ class ModulePersistenceWiringTest {
         @Bean
         PlainTransactionalProbe plainTransactionalProbe() {
             return new PlainTransactionalProbe();
+        }
+    }
+
+    /**
+     * One retained table of one module, with the insert that writes a row at a given time.
+     *
+     * @param module    the module
+     * @param table     the table
+     * @param jdbc      runs statements on the module's pool, each committed on its own
+     * @param insertSql the table's insert, taking the row's time
+     */
+    record RetainedRow(String module, RetainedTable table, JdbcTemplate jdbc, String insertSql) {
+
+        /**
+         * Inserts an expired row, an hour past the table's retention, and a recent one, an hour old.
+         *
+         * @param now       the job's clock reading
+         * @param retention the bound retention settings
+         */
+        void insert(Instant now, RetentionProperties retention) {
+            jdbc.update(insertSql, utc(now.minus(retention.retentionOf(table)).minus(AN_HOUR)));
+            jdbc.update(insertSql, utc(now.minus(AN_HOUR)));
+        }
+
+        /**
+         * Returns how many rows the table has.
+         *
+         * @return the count
+         */
+        int remaining() {
+            return Objects.requireNonNull(
+                    jdbc.queryForObject(String.format(COUNT_ROWS_SQL_FORMAT, table.tableName()), Integer.class));
+        }
+
+        /**
+         * Deletes every row, so no other test sees them.
+         */
+        void empty() {
+            jdbc.update(String.format(DELETE_ROWS_SQL_FORMAT, table.tableName()));
+        }
+
+        /**
+         * Converts {@code instant} to the UTC wall-clock time stored in {@code DATETIME(6)}.
+         *
+         * @param instant the instant
+         * @return the UTC time
+         */
+        private static LocalDateTime utc(Instant instant) {
+            return LocalDateTime.ofInstant(instant, ZoneOffset.UTC);
         }
     }
 

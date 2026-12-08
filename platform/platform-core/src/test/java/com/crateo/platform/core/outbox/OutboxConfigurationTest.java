@@ -8,6 +8,8 @@ import static org.mockito.Mockito.mock;
 
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.config.ClockConfiguration;
+import com.crateo.platform.core.retention.RetainedRecords;
+import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.ConstraintViolationException;
 import javax.sql.DataSource;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -46,6 +48,30 @@ class OutboxConfigurationTest {
             assertThat(AopUtils.isCglibProxy(context.getBean(OutboxWriter.class))).isTrue();
             assertThat(AopUtils.isCglibProxy(context.getBean(ProcessedEvents.class))).isTrue();
         });
+    }
+
+    /**
+     * Verifies the proxied beans return their real module, pool and table, which the retention job reads. A
+     * {@code final} accessor would run on the proxy's own empty fields and return {@code null}.
+     */
+    @Test
+    void retainedRecordsPassThroughProxy() {
+        runner.run(context -> {
+            assertRetained(context.getBean(OutboxWriter.class), RetainedTable.OUTBOX_EVENT);
+            assertRetained(context.getBean(ProcessedEvents.class), RetainedTable.PROCESSED_EVENT);
+        });
+    }
+
+    /**
+     * Asserts {@code records} returns the module, a pool and {@code table}.
+     *
+     * @param records the proxied bean
+     * @param table   its table
+     */
+    private static void assertRetained(RetainedRecords records, RetainedTable table) {
+        assertThat(records.module()).isEqualTo(MODULE);
+        assertThat(records.dataSource()).isNotNull();
+        assertThat(records.retainedTable()).isEqualTo(table);
     }
 
     /**
