@@ -22,8 +22,8 @@ import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.TOPIC;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.actorProvider;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.event;
-import static com.crateo.platform.core.outbox.OutboxTestFixtures.expectValidationFailure;
-import static com.crateo.platform.core.outbox.OutboxTestFixtures.inTransactionOf;
+import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
+import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -32,7 +32,8 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.core.outbox.OutboxTestFixtures.StockCounted;
-import com.crateo.platform.core.outbox.RecordingJdbcTemplate.Update;
+import com.crateo.platform.core.testsupport.RecordingJdbcTemplate;
+import com.crateo.platform.core.testsupport.RecordingJdbcTemplate.Update;
 import com.crateo.platform.core.persistence.UuidBytes;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.time.LocalDateTime;
@@ -58,8 +59,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests {@code OutboxWriter} without a database: the row it inserts and the envelope JSON, the optional actor and
- * trace ID, the transaction and tenant checks, and argument validation. A {@code RecordingJdbcTemplate} stands in for
- * the database; {@code inTransactionOf} sets the thread up as the module's transaction manager would.
+ * trace ID, the transaction and tenant checks, and argument validation. The writer uses a real
+ * {@code OutboxEventRepository} over a {@code RecordingJdbcTemplate} in place of the database; {@code inTransactionOf}
+ * sets the thread up as the module's transaction manager would.
  */
 class OutboxWriterTest {
 
@@ -327,16 +329,16 @@ class OutboxWriterTest {
      */
     static Stream<ThrowingCallable> invalidConstructions() {
         DataSource dataSource = mock(DataSource.class);
-        RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
+        OutboxEventRepository repository = new OutboxEventRepository(new RecordingJdbcTemplate());
         JsonMapper jsonMapper = JsonMapper.builder().build();
         ObjectProvider<CurrentActor> actor = actorProvider(null);
         return Stream.of(
-                () -> new OutboxWriter(BLANK, dataSource, jdbc, jsonMapper, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, null, jdbc, jsonMapper, CLOCK, actor),
+                () -> new OutboxWriter(BLANK, dataSource, repository, jsonMapper, CLOCK, actor),
+                () -> new OutboxWriter(MODULE, null, repository, jsonMapper, CLOCK, actor),
                 () -> new OutboxWriter(MODULE, dataSource, null, jsonMapper, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, dataSource, jdbc, null, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, dataSource, jdbc, jsonMapper, null, actor),
-                () -> new OutboxWriter(MODULE, dataSource, jdbc, jsonMapper, CLOCK, null));
+                () -> new OutboxWriter(MODULE, dataSource, repository, null, CLOCK, actor),
+                () -> new OutboxWriter(MODULE, dataSource, repository, jsonMapper, null, actor),
+                () -> new OutboxWriter(MODULE, dataSource, repository, jsonMapper, CLOCK, null));
     }
 
     /**
@@ -356,7 +358,8 @@ class OutboxWriterTest {
      * @return the writer
      */
     private OutboxWriter writer(@Nullable CurrentActor actor) {
-        return new OutboxWriter(MODULE, dataSource, jdbc, jsonMapper, CLOCK, actorProvider(actor));
+        return new OutboxWriter(MODULE, dataSource, new OutboxEventRepository(jdbc), jsonMapper, CLOCK,
+                actorProvider(actor));
     }
 
     /**

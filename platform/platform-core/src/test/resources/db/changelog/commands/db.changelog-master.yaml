@@ -1,0 +1,4 @@
+# Test changelog for module "commands" (IdempotencyIntegrationTest only): a module that takes commands.
+databaseChangeLog:
+  - include:
+      file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml

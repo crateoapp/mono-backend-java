@@ -10,20 +10,10 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Exposes the shared {@code OutboxFactory} that producing and consuming modules use to build their outbox writer and
- * record of processed events, and the UTC {@code Clock} they stamp times with.
+ * record of processed events. The {@code Clock} comes from {@code ClockConfiguration}.
  */
 @Configuration(proxyBeanMethods = false)
 public class OutboxConfiguration {
-
-    /**
-     * Creates the system clock in UTC; tests replace it with a fixed one.
-     *
-     * @return the clock
-     */
-    @Bean
-    Clock clock() {
-        return Clock.systemUTC();
-    }
 
     /**
      * Creates the shared {@code OutboxFactory}.

@@ -8,7 +8,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.crateo.platform.contracts.event.DomainEvent;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.CrateoDatabaseProperties;
@@ -86,6 +88,8 @@ class ModulePersistenceWiringTest {
             "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?";
     private static final String OUTBOX_TABLE = "outbox_event";
     private static final String PROCESSED_TABLE = "processed_event";
+    private static final String IDEMPOTENCY_TABLE = "idempotency_record";
+    private static final String OPERATION = "wiring.probe";
     private static final String TABLE_PRESENT = "1";
     private static final String TABLE_ABSENT = "0";
     private static final String CONSUMER = "wiring.probe";
@@ -283,6 +287,53 @@ class ModulePersistenceWiringTest {
         Boolean first = inRolledBackTransaction(wiring, () -> processedEvents.markProcessed(CONSUMER, Ids.newId()));
 
         assertThat(first).isTrue();
+    }
+
+    /**
+     * Verifies there is one {@code CommandIdempotency} per module that takes commands, and no others.
+     */
+    @Test
+    void commandIdempotencyBeansMatchCommandModules() {
+        assertThat(context.getBeansOfType(CommandIdempotency.class).keySet()).containsExactlyInAnyOrderElementsOf(
+                MODULES.stream().map(ModuleWiring::commandIdempotency).filter(Objects::nonNull).toList());
+    }
+
+    /**
+     * Verifies the module's schema has {@code idempotency_record} exactly when it takes commands.
+     *
+     * @param wiring the module under test
+     * @throws SQLException when a query fails
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void idempotencyTableMatchesRole(ModuleWiring wiring) throws SQLException {
+        HikariDataSource dataSource = context.getBean(wiring.dataSource(), HikariDataSource.class);
+
+        assertThat(tableCount(dataSource, IDEMPOTENCY_TABLE))
+                .isEqualTo(Objects.nonNull(wiring.commandIdempotency()) ? TABLE_PRESENT : TABLE_ABSENT);
+    }
+
+    /**
+     * Verifies a module's command idempotency joins a transaction of the module's own transaction manager: the first
+     * call inside it runs the work and returns its result (rolled back afterwards).
+     *
+     * @param wiring the module under test
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void commandIdempotencyJoinsOwnTransaction(ModuleWiring wiring) {
+        String idempotencyName = wiring.commandIdempotency();
+        if (Objects.isNull(idempotencyName)) {
+            return;
+        }
+        CommandIdempotency idempotency = context.getBean(idempotencyName, CommandIdempotency.class);
+        String request = wiring.module();
+
+        String result = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
+                () -> idempotency.call(OPERATION, IdempotencyKey.of(Ids.newId()), request, String.class,
+                        () -> request)));
+
+        assertThat(result).isEqualTo(request);
     }
 
     /**

@@ -15,6 +15,7 @@ public final class TransactionConstants {
     public static final String TRANSACTION_TRANSACTION_MANAGER = "transactionTransactionManager";
     public static final String TRANSACTION_OUTBOX_WRITER = "transactionOutboxWriter";
     public static final String TRANSACTION_PROCESSED_EVENTS = "transactionProcessedEvents";
+    public static final String TRANSACTION_COMMAND_IDEMPOTENCY = "transactionCommandIdempotency";
 
     /**
      * Not instantiable.

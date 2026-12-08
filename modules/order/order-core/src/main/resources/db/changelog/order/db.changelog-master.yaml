@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/platform/outbox/db.changelog-outbox.yaml
   - include:
       file: db/changelog/platform/processed-event/db.changelog-processed-event.yaml
+  - include:
+      file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml

@@ -14,6 +14,7 @@ public final class AuthConstants {
     public static final String AUTH_ENTITY_MANAGER_FACTORY = "authEntityManagerFactory";
     public static final String AUTH_TRANSACTION_MANAGER = "authTransactionManager";
     public static final String AUTH_OUTBOX_WRITER = "authOutboxWriter";
+    public static final String AUTH_COMMAND_IDEMPOTENCY = "authCommandIdempotency";
 
     /**
      * Not instantiable.

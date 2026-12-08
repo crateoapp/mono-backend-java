@@ -63,7 +63,8 @@ public class OutboxFactory {
      */
     public OutboxWriter outboxWriter(@NotBlank String module, @NotNull DataSource dataSource) {
         requireModuleAndDataSource(module, dataSource);
-        return new OutboxWriter(module, dataSource, new JdbcTemplate(dataSource), jsonMapper, clock, currentActor);
+        return new OutboxWriter(module, dataSource, new OutboxEventRepository(new JdbcTemplate(dataSource)),
+                jsonMapper, clock, currentActor);
     }
 
     /**
@@ -78,7 +79,8 @@ public class OutboxFactory {
      */
     public ProcessedEvents processedEvents(@NotBlank String module, @NotNull DataSource dataSource) {
         requireModuleAndDataSource(module, dataSource);
-        return new ProcessedEvents(module, dataSource, new JdbcTemplate(dataSource), clock);
+        return new ProcessedEvents(module, dataSource, new ProcessedEventRepository(new JdbcTemplate(dataSource)),
+                clock);
     }
 
     /**

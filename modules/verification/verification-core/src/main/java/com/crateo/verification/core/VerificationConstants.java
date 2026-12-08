@@ -13,6 +13,7 @@ public final class VerificationConstants {
     public static final String VERIFICATION_LIQUIBASE = "verificationLiquibase";
     public static final String VERIFICATION_ENTITY_MANAGER_FACTORY = "verificationEntityManagerFactory";
     public static final String VERIFICATION_TRANSACTION_MANAGER = "verificationTransactionManager";
+    public static final String VERIFICATION_COMMAND_IDEMPOTENCY = "verificationCommandIdempotency";
 
     /**
      * Not instantiable.

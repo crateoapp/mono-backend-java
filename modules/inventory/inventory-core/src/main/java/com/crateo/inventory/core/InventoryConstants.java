@@ -15,6 +15,7 @@ public final class InventoryConstants {
     public static final String INVENTORY_TRANSACTION_MANAGER = "inventoryTransactionManager";
     public static final String INVENTORY_OUTBOX_WRITER = "inventoryOutboxWriter";
     public static final String INVENTORY_PROCESSED_EVENTS = "inventoryProcessedEvents";
+    public static final String INVENTORY_COMMAND_IDEMPOTENCY = "inventoryCommandIdempotency";
 
     /**
      * Not instantiable.
