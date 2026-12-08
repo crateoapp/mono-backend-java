@@ -50,6 +50,10 @@ public final class SecurityConstants {
     public static final long MIN_REVOCATION_TIMEOUT_MILLIS = 1L;
     public static final String MSG_REVOCATION_TIMEOUT = "Redis did not answer within %s";
 
+    /* ---------- Authorization ---------- */
+    /** Name of the permission-check bean, as {@code @PreAuthorize} expressions call it: {@code @authz.can(...)}. */
+    public static final String AUTHZ_BEAN = "authz";
+
     /* ---------- CORS ---------- */
     public static final String CORS_PATHS = "/**";
     public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
@@ -72,6 +76,9 @@ public final class SecurityConstants {
     public static final String FIELD_AUTH_VERSION = "authVersion";
     public static final String FIELD_REDIS = "redis";
     public static final String FIELD_TIMEOUT = "timeout";
+    public static final String FIELD_PERMISSION = "permission";
+    public static final String FIELD_ROLE = "role";
+    public static final String FIELD_LOCATION_IDS = "locationIds";
     public static final String FIELD_PUBLIC_PATHS = "publicPaths";
     public static final String FIELD_HEADER_RESOLVER = "headerResolver";
     public static final String FIELD_EXCEPTION_RESOLVER = "exceptionResolver";

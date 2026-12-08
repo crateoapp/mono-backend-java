@@ -8,6 +8,8 @@ import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.AbstractOAuth2TokenAuthenticationToken;
 
@@ -27,6 +29,18 @@ public class CrateoAuthentication extends AbstractOAuth2TokenAuthenticationToken
     public CrateoAuthentication(@NotNull Jwt jwt, @NotNull CrateoPrincipal principal) {
         super(requireJwt(jwt), requirePrincipal(principal), jwt, List.of());
         setAuthenticated(true);
+    }
+
+    /**
+     * Returns the user signed in on the current request, from the {@code SecurityContextHolder}.
+     *
+     * @return the principal, or empty when the request was not authenticated by an access token (a public path, a
+     *         Kafka consumer, a scheduled job)
+     */
+    public static Optional<CrateoPrincipal> currentPrincipal() {
+        return SecurityContextHolder.getContext().getAuthentication() instanceof CrateoAuthentication authentication
+                ? Optional.of(authentication.crateoPrincipal())
+                : Optional.empty();
     }
 
     /**

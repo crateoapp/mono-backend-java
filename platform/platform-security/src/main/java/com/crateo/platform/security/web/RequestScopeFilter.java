@@ -13,8 +13,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.Serial;
+import java.util.Optional;
 import org.slf4j.MDC;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -42,11 +42,12 @@ public class RequestScopeFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!(SecurityContextHolder.getContext().getAuthentication() instanceof CrateoAuthentication authentication)) {
+        Optional<CrateoPrincipal> signedIn = CrateoAuthentication.currentPrincipal();
+        if (signedIn.isEmpty()) {
             chain.doFilter(request, response);
             return;
         }
-        CrateoPrincipal principal = authentication.crateoPrincipal();
+        CrateoPrincipal principal = signedIn.get();
         String businessId = principal.tenant().value().toString();
         try (MDC.MDCCloseable ignoredBusiness = MDC.putCloseable(MDC_BUSINESS_ID, businessId);
              MDC.MDCCloseable ignoredUser = MDC.putCloseable(MDC_USER_ID, principal.userId().toString())
