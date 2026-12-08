@@ -6,10 +6,8 @@ import static com.crateo.platform.contracts.Constants.FIELD_EVENT_TYPE;
 import static com.crateo.platform.contracts.Constants.MIN_AGGREGATE_VERSION;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
 import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
-import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_EVENT;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
 import static com.crateo.platform.core.CoreConstants.FIELD_TOPIC;
 import static com.crateo.platform.core.CoreConstants.MAX_AGGREGATE_ID_LENGTH;
@@ -25,6 +23,8 @@ import com.crateo.platform.contracts.event.EventEnvelope;
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.core.retention.AbstractRetainedRecords;
+import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -49,10 +49,8 @@ import tools.jackson.databind.json.JsonMapper;
  * enforce them.
  */
 @Validated
-public class OutboxWriter {
+public class OutboxWriter extends AbstractRetainedRecords {
 
-    private final String module;
-    private final DataSource dataSource;
     private final OutboxEventRepository outboxEventRepository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
@@ -74,14 +72,11 @@ public class OutboxWriter {
                  @NotNull OutboxEventRepository outboxEventRepository,
                  @NotNull JsonMapper jsonMapper, @NotNull Clock clock,
                  @NotNull ObjectProvider<CurrentActor> currentActor) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
+        super(module, dataSource, RetainedTable.OUTBOX_EVENT);
         Guards.requireNonNull(outboxEventRepository, FIELD_REPOSITORY);
         Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
         Guards.requireNonNull(clock, FIELD_CLOCK);
         Guards.requireNonNull(currentActor, FIELD_CURRENT_ACTOR);
-        this.module = module;
-        this.dataSource = dataSource;
         this.outboxEventRepository = outboxEventRepository;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
@@ -104,7 +99,7 @@ public class OutboxWriter {
     public UUID write(@NotNull DomainEvent event, @Min(MIN_AGGREGATE_VERSION) long aggregateVersion) {
         Guards.requireNonNull(event, FIELD_EVENT);
         requireFitsColumns(event);
-        ModuleTransactions.requireActive(module, dataSource);
+        ModuleTransactions.requireActive(module(), dataSource());
         EventEnvelope<DomainEvent> envelope = EventEnvelope.wrap(event, TenantContext.current(), aggregateVersion,
                 clock.instant(), actorUserId().orElse(null), traceId().orElse(null));
         outboxEventRepository.insert(event.topic(), envelope, jsonMapper.writeValueAsString(envelope));

@@ -3,14 +3,14 @@ package com.crateo.platform.core.outbox;
 import static com.crateo.platform.contracts.Constants.FIELD_EVENT_ID;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
 import static com.crateo.platform.core.CoreConstants.FIELD_CONSUMER;
-import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
 import static com.crateo.platform.core.CoreConstants.MAX_CONSUMER_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.persistence.ModuleTransactions;
+import com.crateo.platform.core.retention.AbstractRetainedRecords;
+import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -34,12 +34,10 @@ import org.springframework.validation.annotation.Validated;
  * enforce them.
  */
 @Validated
-public class ProcessedEvents {
+public class ProcessedEvents extends AbstractRetainedRecords {
 
     private static final Logger log = LoggerFactory.getLogger(ProcessedEvents.class);
 
-    private final String module;
-    private final DataSource dataSource;
     private final ProcessedEventRepository processedEventRepository;
     private final Clock clock;
 
@@ -55,12 +53,9 @@ public class ProcessedEvents {
      */
     ProcessedEvents(@NotBlank String module, @NotNull DataSource dataSource,
                     @NotNull ProcessedEventRepository processedEventRepository, @NotNull Clock clock) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
+        super(module, dataSource, RetainedTable.PROCESSED_EVENT);
         Guards.requireNonNull(processedEventRepository, FIELD_REPOSITORY);
         Guards.requireNonNull(clock, FIELD_CLOCK);
-        this.module = module;
-        this.dataSource = dataSource;
         this.processedEventRepository = processedEventRepository;
         this.clock = clock;
     }
@@ -82,10 +77,10 @@ public class ProcessedEvents {
         Guards.requireNotBlank(consumer, FIELD_CONSUMER);
         Guards.requireMaxLength(consumer, MAX_CONSUMER_LENGTH, FIELD_CONSUMER);
         Guards.requireNonNull(eventId, FIELD_EVENT_ID);
-        ModuleTransactions.requireActive(module, dataSource);
+        ModuleTransactions.requireActive(module(), dataSource());
         boolean inserted = processedEventRepository.insert(eventId, consumer, clock.instant());
         if (!inserted) {
-            log.debug("Skipping event {} already processed by {} in {}", eventId, consumer, module);
+            log.debug("Skipping event {} already processed by {} in {}", eventId, consumer, module());
         }
         return inserted;
     }

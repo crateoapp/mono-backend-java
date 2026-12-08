@@ -2,9 +2,7 @@ package com.crateo.platform.core.idempotency;
 
 import static com.crateo.platform.contracts.Constants.FIELD_IDEMPOTENCY_KEY;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.CoreConstants.FIELD_OPERATION;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
 import static com.crateo.platform.core.CoreConstants.FIELD_REQUEST;
@@ -21,6 +19,8 @@ import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.core.retention.AbstractRetainedRecords;
+import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -51,12 +51,10 @@ import tools.jackson.databind.json.JsonMapper;
  * enforce them.
  */
 @Validated
-public class CommandIdempotency {
+public class CommandIdempotency extends AbstractRetainedRecords {
 
     private static final Logger log = LoggerFactory.getLogger(CommandIdempotency.class);
 
-    private final String module;
-    private final DataSource dataSource;
     private final JsonMapper jsonMapper;
     private final RequestHasher requestHasher;
     private final Clock clock;
@@ -77,14 +75,11 @@ public class CommandIdempotency {
     CommandIdempotency(@NotBlank String module, @NotNull DataSource dataSource,
                        @NotNull IdempotencyRecordRepository idempotencyRecordRepository,
                        @NotNull JsonMapper jsonMapper, @NotNull RequestHasher requestHasher, @NotNull Clock clock) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
+        super(module, dataSource, RetainedTable.IDEMPOTENCY_RECORD);
         Guards.requireNonNull(idempotencyRecordRepository, FIELD_REPOSITORY);
         Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
         Guards.requireNonNull(requestHasher, FIELD_REQUEST_HASHER);
         Guards.requireNonNull(clock, FIELD_CLOCK);
-        this.module = module;
-        this.dataSource = dataSource;
         this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.jsonMapper = jsonMapper;
         this.requestHasher = requestHasher;
@@ -178,7 +173,7 @@ public class CommandIdempotency {
      */
     private <R extends @Nullable Object> R execute(String operation, IdempotencyKey key, Object request,
                                                    Supplier<R> work, BiFunction<RecordId, StoredRecord, R> onRepeat) {
-        ModuleTransactions.requireActive(module, dataSource);
+        ModuleTransactions.requireActive(module(), dataSource());
         RecordId id = new RecordId(TenantContext.current(), operation, key);
         byte[] requestHash = requestHasher.hash(request);
         if (claim(id, requestHash)) {
@@ -199,7 +194,7 @@ public class CommandIdempotency {
     private boolean claim(RecordId id, byte[] requestHash) {
         boolean claimed = idempotencyRecordRepository.claim(id, requestHash, clock.instant());
         if (!claimed) {
-            log.debug("Replaying {} for key {} in {}", id.operation(), id.key(), module);
+            log.debug("Replaying {} for key {} in {}", id.operation(), id.key(), module());
         }
         return claimed;
     }
