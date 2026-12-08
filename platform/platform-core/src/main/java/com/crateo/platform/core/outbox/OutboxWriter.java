@@ -1,20 +1,20 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_TYPE;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_TYPE;
-import static com.crateo.platform.contracts.Constants.MIN_AGGREGATE_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
-import static com.crateo.platform.core.CoreConstants.FIELD_EVENT;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
-import static com.crateo.platform.core.CoreConstants.FIELD_TOPIC;
-import static com.crateo.platform.core.CoreConstants.MAX_AGGREGATE_ID_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MAX_AGGREGATE_TYPE_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MAX_EVENT_TYPE_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MAX_TOPIC_LENGTH;
 import static com.crateo.platform.core.CoreConstants.MDC_TRACE_ID;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CURRENT_ACTOR;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_EVENT;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_TOPIC;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_AGGREGATE_ID_LENGTH;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_AGGREGATE_TYPE_LENGTH;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_EVENT_TYPE_LENGTH;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_TOPIC_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
@@ -33,6 +33,8 @@ import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.apache.commons.lang3.StringUtils;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.validation.annotation.Validated;
@@ -50,6 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Validated
 public class OutboxWriter extends AbstractRetainedRecords {
+
+    private static final Logger log = LoggerFactory.getLogger(OutboxWriter.class);
 
     private final OutboxEventRepository outboxEventRepository;
     private final JsonMapper jsonMapper;
@@ -103,6 +107,10 @@ public class OutboxWriter extends AbstractRetainedRecords {
         EventEnvelope<DomainEvent> envelope = EventEnvelope.wrap(event, TenantContext.current(), aggregateVersion,
                 clock.instant(), actorUserId().orElse(null), traceId().orElse(null));
         outboxEventRepository.insert(event.topic(), envelope, jsonMapper.writeValueAsString(envelope));
+        log.atDebug().setMessage("Wrote event {} ({}) for topic {} in {}")
+                .addArgument(envelope::eventId).addArgument(event::eventType).addArgument(event::topic)
+                .addArgument(this::module)
+                .log();
         return envelope.eventId();
     }
 

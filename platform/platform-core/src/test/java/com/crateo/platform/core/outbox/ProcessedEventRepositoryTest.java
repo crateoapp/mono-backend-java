@@ -1,6 +1,6 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.INSERT_PROCESSED_EVENT_SQL;
+import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;

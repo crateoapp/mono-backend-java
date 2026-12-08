@@ -18,6 +18,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -34,6 +36,8 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  */
 @SuppressWarnings("ClassCanBeRecord")
 public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthenticationToken> {
+
+    private static final Logger log = LoggerFactory.getLogger(CrateoJwtConverter.class);
 
     private final AuthVersionCheck authVersionCheck;
 
@@ -63,7 +67,9 @@ public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthentication
     }
 
     /**
-     * Builds the principal from the token's claims.
+     * Builds the principal from the token's claims. A missing or malformed claim is logged as a warning: the token
+     * passed its signature check, so broken claims point at how tokens are issued. The log names the claim problem,
+     * never the token.
      *
      * @param jwt the access token
      * @return the principal
@@ -74,6 +80,7 @@ public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthentication
             return new CrateoPrincipal(uuidClaim(jwt, JwtClaimNames.SUB),
                     TenantId.of(uuidClaim(jwt, CLAIM_BUSINESS_ID)), acl(jwt), authVersion(jwt));
         } catch (IllegalArgumentException | CrateoException e) {
+            log.atWarn().setMessage("Rejected a signed token with invalid claims: {}").addArgument(e::getMessage).log();
             throw new InvalidBearerTokenException(MSG_INVALID_CLAIMS, e);
         }
     }

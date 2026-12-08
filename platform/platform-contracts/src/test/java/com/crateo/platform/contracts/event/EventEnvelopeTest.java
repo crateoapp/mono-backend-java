@@ -1,20 +1,20 @@
 package com.crateo.platform.contracts.event;
 
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_TYPE;
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_VERSION;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_TYPE;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_VERSION;
-import static com.crateo.platform.contracts.Constants.FIELD_OCCURRED_AT;
-import static com.crateo.platform.contracts.Constants.FIELD_PAYLOAD;
-import static com.crateo.platform.contracts.Constants.MIN_AGGREGATE_VERSION;
-import static com.crateo.platform.contracts.Constants.MIN_EVENT_VERSION;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_OCCURRED_AT;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_PAYLOAD;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;

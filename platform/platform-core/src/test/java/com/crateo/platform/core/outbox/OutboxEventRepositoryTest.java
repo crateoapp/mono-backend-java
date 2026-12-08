@@ -1,6 +1,6 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.INSERT_OUTBOX_EVENT_SQL;
+import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_OUTBOX_EVENT_SQL;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.AGGREGATE_ID;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.AGGREGATE_TYPE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.EVENT_TYPE;

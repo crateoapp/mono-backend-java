@@ -1,9 +1,9 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_CRON;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_ZONE;
-import static com.crateo.platform.core.CoreConstants.JOB_LOCK_KEY_FORMAT;
-import static com.crateo.platform.core.CoreConstants.RETENTION_JOB_NAME;
+import static com.crateo.platform.core.job.JobConstants.JOB_LOCK_KEY_FORMAT;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_CRON;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
+import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_JOB_NAME;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_ATTEMPTS;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_RETRY_DELAY;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_RETRY_MULTIPLIER;

@@ -1,8 +1,8 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.RETENTION_ENABLED;
-import static com.crateo.platform.core.CoreConstants.RETENTION_PROPERTIES_PREFIX;
-import static com.crateo.platform.core.CoreConstants.TRUE;
+import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_ENABLED;
+import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_PROPERTIES_PREFIX;
+import static com.crateo.platform.core.retention.RetentionConstants.TRUE;
 
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
@@ -11,6 +11,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -30,6 +32,8 @@ import org.springframework.context.annotation.Configuration;
         matchIfMissing = true)
 @EnableConfigurationProperties(RetentionProperties.class)
 public class RetentionConfiguration {
+
+    private static final Logger log = LoggerFactory.getLogger(RetentionConfiguration.class);
 
     /**
      * Creates the job, with one cleaner per module that has a retained table, in module-name order.
@@ -53,7 +57,8 @@ public class RetentionConfiguration {
     }
 
     /**
-     * Builds one module's cleaner for the tables its components write.
+     * Builds one module's cleaner for the tables its components write, and logs them, so the startup log shows what
+     * the nightly run covers.
      *
      * @param moduleRecords the module's components, at least one; all share the module's pool
      * @param properties    the bound {@code crateo.retention} settings
@@ -65,6 +70,9 @@ public class RetentionConfiguration {
         RetainedRecords first = moduleRecords.getFirst();
         EnumSet<RetainedTable> tables = moduleRecords.stream().map(RetainedRecords::retainedTable)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(RetainedTable.class)));
-        return new RetentionCleaner(first.module(), first.dataSource(), tables, properties, clock);
+        String module = first.module();
+        RetentionCleaner cleaner = new RetentionCleaner(module, first.dataSource(), tables, properties, clock);
+        log.info("Retention will clean {} of module {}", tables, module);
+        return cleaner;
     }
 }

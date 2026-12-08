@@ -1,6 +1,6 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.MSG_NO_DIGEST;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_NO_DIGEST;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.BLANK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.LOCATION;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.PRODUCT;

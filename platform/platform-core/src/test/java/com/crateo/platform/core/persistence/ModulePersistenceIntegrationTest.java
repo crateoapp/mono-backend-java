@@ -1,9 +1,9 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.JDBC_URL_FORMAT;
-import static com.crateo.platform.core.CoreConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
-import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
 import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_PASSWORD;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_SCHEMA;
@@ -13,8 +13,8 @@ import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_SCHEMA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_USER;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ENTITY_PACKAGE;
-import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.NO_URL_PARAMETERS;
+import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.properties;
 import static org.assertj.core.api.Assertions.assertThat;

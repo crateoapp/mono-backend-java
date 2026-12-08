@@ -1,11 +1,11 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_LOCK_KEY;
-import static com.crateo.platform.core.CoreConstants.FIELD_LOCK_TOKEN;
-import static com.crateo.platform.core.CoreConstants.FIELD_LOCK_TTL;
-import static com.crateo.platform.core.CoreConstants.FIELD_REDIS;
-import static com.crateo.platform.core.CoreConstants.JOB_LOCK_RELEASED;
-import static com.crateo.platform.core.CoreConstants.RELEASE_JOB_LOCK_SCRIPT;
+import static com.crateo.platform.core.job.JobConstants.FIELD_LOCK_KEY;
+import static com.crateo.platform.core.job.JobConstants.FIELD_LOCK_TOKEN;
+import static com.crateo.platform.core.job.JobConstants.FIELD_LOCK_TTL;
+import static com.crateo.platform.core.job.JobConstants.FIELD_REDIS;
+import static com.crateo.platform.core.job.JobConstants.JOB_LOCK_RELEASED;
+import static com.crateo.platform.core.job.JobConstants.RELEASE_JOB_LOCK_SCRIPT;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

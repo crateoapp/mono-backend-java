@@ -1,6 +1,6 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.STORED_RECORD_FORMAT;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.STORED_RECORD_FORMAT;
 
 import jakarta.validation.constraints.NotNull;
 import java.util.Arrays;

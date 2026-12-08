@@ -1,16 +1,16 @@
 package com.crateo.platform.contracts.event;
 
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_TYPE;
-import static com.crateo.platform.contracts.Constants.FIELD_AGGREGATE_VERSION;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_TYPE;
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_VERSION;
-import static com.crateo.platform.contracts.Constants.FIELD_OCCURRED_AT;
-import static com.crateo.platform.contracts.Constants.FIELD_PAYLOAD;
-import static com.crateo.platform.contracts.Constants.MIN_AGGREGATE_VERSION;
-import static com.crateo.platform.contracts.Constants.MIN_EVENT_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_TYPE;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_OCCURRED_AT;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_PAYLOAD;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
+import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSION;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

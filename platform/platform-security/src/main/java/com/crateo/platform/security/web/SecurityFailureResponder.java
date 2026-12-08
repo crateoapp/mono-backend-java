@@ -10,6 +10,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,6 +33,8 @@ import org.springframework.web.servlet.ModelAndView;
  */
 @SuppressWarnings("ClassCanBeRecord")
 public class SecurityFailureResponder implements AuthenticationEntryPoint, AccessDeniedHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(SecurityFailureResponder.class);
 
     private final HandlerExceptionResolver exceptionResolver;
 
@@ -75,8 +79,9 @@ public class SecurityFailureResponder implements AuthenticationEntryPoint, Acces
     }
 
     /**
-     * Lets the exception resolver write the problem response; if no handler took the exception, sends a bare
-     * {@code fallbackStatus} so the request is never answered with an empty {@code 200}.
+     * Lets the exception resolver write the problem response; if no handler took the exception, logs a warning (the
+     * client gets no {@code ProblemDetail}, so {@code SecurityProblemDetailsHandler} is missing or broken) and sends a
+     * bare {@code fallbackStatus} so the request is never answered with an empty {@code 200}.
      *
      * @param request        the request
      * @param response       the response
@@ -88,6 +93,10 @@ public class SecurityFailureResponder implements AuthenticationEntryPoint, Acces
                          HttpStatus fallbackStatus) throws IOException {
         ModelAndView resolved = exceptionResolver.resolveException(request, response, null, exception);
         if (Objects.isNull(resolved)) {
+            log.atWarn().setMessage("No handler resolved {} for {} {}; sent a plain {}")
+                    .addArgument(() -> exception.getClass().getSimpleName()).addArgument(request::getMethod)
+                    .addArgument(request::getRequestURI).addArgument(fallbackStatus::value)
+                    .log();
             response.sendError(fallbackStatus.value());
         }
     }

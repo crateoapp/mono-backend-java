@@ -1,10 +1,10 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.contracts.Constants.FIELD_EVENT_ID;
+import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_ID;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_CONSUMER;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
-import static com.crateo.platform.core.CoreConstants.MAX_CONSUMER_LENGTH;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CONSUMER;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_CONSUMER_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

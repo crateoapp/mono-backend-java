@@ -1,11 +1,11 @@
 package com.crateo.platform.contracts.page;
 
-import static com.crateo.platform.contracts.Constants.DEFAULT_PAGE_SIZE;
-import static com.crateo.platform.contracts.Constants.FIELD_CURSOR;
-import static com.crateo.platform.contracts.Constants.FIELD_SIZE;
-import static com.crateo.platform.contracts.Constants.MAX_CURSOR_LENGTH;
-import static com.crateo.platform.contracts.Constants.MAX_PAGE_SIZE;
-import static com.crateo.platform.contracts.Constants.MIN_PAGE_SIZE;
+import static com.crateo.platform.contracts.page.PageConstants.DEFAULT_PAGE_SIZE;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_CURSOR;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_SIZE;
+import static com.crateo.platform.contracts.page.PageConstants.MAX_CURSOR_LENGTH;
+import static com.crateo.platform.contracts.page.PageConstants.MAX_PAGE_SIZE;
+import static com.crateo.platform.contracts.page.PageConstants.MIN_PAGE_SIZE;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

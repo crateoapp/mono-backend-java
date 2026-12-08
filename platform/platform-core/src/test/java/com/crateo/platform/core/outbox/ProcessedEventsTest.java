@@ -1,12 +1,12 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.INSERT_PROCESSED_EVENT_SQL;
-import static com.crateo.platform.core.CoreConstants.MAX_CONSUMER_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MSG_NO_MODULE_TRANSACTION;
+import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
+import static com.crateo.platform.core.outbox.OutboxConstants.MAX_CONSUMER_LENGTH;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CLOCK;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.MODULE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;

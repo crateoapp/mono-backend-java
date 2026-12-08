@@ -1,6 +1,6 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.JOB_LOCK_KEY_FORMAT;
+import static com.crateo.platform.core.job.JobConstants.JOB_LOCK_KEY_FORMAT;
 
 import java.time.Duration;
 import java.time.ZoneId;

@@ -2,7 +2,7 @@ package com.crateo.platform.core.retention;
 
 import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.FIELD_RETAINED_TABLE;
+import static com.crateo.platform.core.retention.RetentionConstants.FIELD_RETAINED_TABLE;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

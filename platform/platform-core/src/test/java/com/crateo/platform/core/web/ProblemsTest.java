@@ -1,9 +1,9 @@
 package com.crateo.platform.core.web;
 
 import static com.crateo.platform.core.CoreConstants.MDC_TRACE_ID;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_ERRORS;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_TRACE_ID;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_TRACE_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;

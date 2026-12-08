@@ -1,15 +1,15 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.FIELD_PACKAGE_TO_SCAN;
-import static com.crateo.platform.core.CoreConstants.HIBERNATE_SCHEMA_ACTION_NONE;
-import static com.crateo.platform.core.CoreConstants.JDBC_BATCH_SIZE;
-import static com.crateo.platform.core.CoreConstants.JDBC_URL_FORMAT;
-import static com.crateo.platform.core.CoreConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
-import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
-import static com.crateo.platform.core.CoreConstants.TRANSACTION_ISOLATION;
-import static com.crateo.platform.core.CoreConstants.UTC;
+import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_PACKAGE_TO_SCAN;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.TRANSACTION_ISOLATION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.UTC;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
@@ -30,6 +30,8 @@ import org.hibernate.cfg.MappingSettings;
 import org.hibernate.cfg.MultiTenancySettings;
 import org.hibernate.cfg.QuerySettings;
 import org.hibernate.cfg.SchemaToolingSettings;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -48,6 +50,8 @@ import org.springframework.validation.annotation.Validated;
  */
 @Validated
 public class ModulePersistenceFactory {
+
+    private static final Logger log = LoggerFactory.getLogger(ModulePersistenceFactory.class);
 
     private static final Map<String, Object> HIBERNATE_PROPERTIES = Map.of(
             SchemaToolingSettings.HBM2DDL_AUTO, HIBERNATE_SCHEMA_ACTION_NONE,
@@ -71,9 +75,9 @@ public class ModulePersistenceFactory {
     }
 
     /**
-     * Creates and starts the connection pool for {@code module}. Hikari validates the configuration and opens the pool
-     * in the constructor, so an invalid setting, a wrong password or an unreachable server fails this bean, and
-     * startup, immediately.
+     * Creates and starts the connection pool for {@code module}, then logs its schema, server and size (never its
+     * credentials). Hikari validates the configuration and opens the pool in the constructor, so an invalid setting, a
+     * wrong password or an unreachable server fails this bean, and startup, immediately.
      *
      * @param module the module name, e.g. {@code inventory}
      * @return the started pool; Spring closes it on shutdown
@@ -83,7 +87,12 @@ public class ModulePersistenceFactory {
      */
     public HikariDataSource dataSource(@NotBlank String module) {
         ModuleDatabaseProperties settings = properties.module(module);
-        return new HikariDataSource(hikariConfig(module, settings));
+        HikariDataSource pool = new HikariDataSource(hikariConfig(module, settings));
+        log.atInfo().setMessage("Created pool {} for module {} on {} at {}:{} (max {} connections)")
+                .addArgument(pool::getPoolName).addArgument(module).addArgument(settings::schema)
+                .addArgument(properties::host).addArgument(properties::port).addArgument(settings::maxPoolSize)
+                .log();
+        return pool;
     }
 
     /**

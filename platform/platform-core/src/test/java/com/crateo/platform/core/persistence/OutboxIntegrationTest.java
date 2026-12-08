@@ -1,7 +1,7 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ENTITY_PACKAGE;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ROOT_USER;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;

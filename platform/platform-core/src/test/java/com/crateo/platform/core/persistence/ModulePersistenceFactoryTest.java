@@ -1,14 +1,14 @@
 package com.crateo.platform.core.persistence;
 
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
-import static com.crateo.platform.core.CoreConstants.CHANGELOG_PATH_FORMAT;
-import static com.crateo.platform.core.CoreConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.FIELD_PACKAGE_TO_SCAN;
-import static com.crateo.platform.core.CoreConstants.HIBERNATE_SCHEMA_ACTION_NONE;
-import static com.crateo.platform.core.CoreConstants.JDBC_BATCH_SIZE;
-import static com.crateo.platform.core.CoreConstants.MSG_MISSING_MODULE_DB;
-import static com.crateo.platform.core.CoreConstants.UTC;
+import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_PACKAGE_TO_SCAN;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_MISSING_MODULE_DB;
+import static com.crateo.platform.core.persistence.PersistenceConstants.UTC;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BLANK;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ENTITY_PACKAGE;

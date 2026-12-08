@@ -1,6 +1,6 @@
 package com.crateo.platform.security.config;
 
-import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;

@@ -1,11 +1,11 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.COLUMN_CREATED_AT;
-import static com.crateo.platform.core.CoreConstants.COLUMN_PROCESSED_AT;
-import static com.crateo.platform.core.CoreConstants.DELETE_EXPIRED_SQL_FORMAT;
-import static com.crateo.platform.core.CoreConstants.TABLE_IDEMPOTENCY_RECORD;
-import static com.crateo.platform.core.CoreConstants.TABLE_OUTBOX_EVENT;
-import static com.crateo.platform.core.CoreConstants.TABLE_PROCESSED_EVENT;
+import static com.crateo.platform.core.retention.RetentionConstants.COLUMN_CREATED_AT;
+import static com.crateo.platform.core.retention.RetentionConstants.COLUMN_PROCESSED_AT;
+import static com.crateo.platform.core.retention.RetentionConstants.DELETE_EXPIRED_SQL_FORMAT;
+import static com.crateo.platform.core.retention.RetentionConstants.TABLE_IDEMPOTENCY_RECORD;
+import static com.crateo.platform.core.retention.RetentionConstants.TABLE_OUTBOX_EVENT;
+import static com.crateo.platform.core.retention.RetentionConstants.TABLE_PROCESSED_EVENT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
