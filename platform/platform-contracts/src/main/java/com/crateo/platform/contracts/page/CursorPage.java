@@ -1,6 +1,6 @@
 package com.crateo.platform.contracts.page;
 
-import static com.crateo.platform.contracts.Constants.FIELD_ITEMS;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_ITEMS;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

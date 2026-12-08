@@ -1,10 +1,10 @@
 package com.crateo.platform.core.outbox;
 
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
 import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CURRENT_ACTOR;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

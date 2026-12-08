@@ -1,6 +1,6 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreConstants.JOB_LOCK_RELEASED;
+import static com.crateo.platform.core.job.JobConstants.JOB_LOCK_RELEASED;
 import static com.crateo.platform.core.job.TestJob.TTL;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;

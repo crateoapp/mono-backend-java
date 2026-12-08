@@ -1,6 +1,6 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.UUID_BYTES;
+import static com.crateo.platform.core.persistence.PersistenceConstants.UUID_BYTES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

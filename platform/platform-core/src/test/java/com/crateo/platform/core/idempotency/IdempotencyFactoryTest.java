@@ -1,12 +1,12 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.BLANK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.CLOCK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.KEY;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.MODULE;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.OPERATION;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.request;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

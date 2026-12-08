@@ -1,6 +1,6 @@
 package com.crateo.platform.contracts.error;
 
-import static com.crateo.platform.contracts.Constants.HTTP_SERVICE_UNAVAILABLE;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_SERVICE_UNAVAILABLE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

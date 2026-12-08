@@ -1,11 +1,11 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.COLUMN_REQUEST_HASH;
-import static com.crateo.platform.core.CoreConstants.COLUMN_RESPONSE;
 import static com.crateo.platform.core.CoreConstants.FIELD_JDBC;
-import static com.crateo.platform.core.CoreConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
-import static com.crateo.platform.core.CoreConstants.SELECT_IDEMPOTENCY_RECORD_SQL;
-import static com.crateo.platform.core.CoreConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.COLUMN_REQUEST_HASH;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.COLUMN_RESPONSE;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.SELECT_IDEMPOTENCY_RECORD_SQL;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

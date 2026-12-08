@@ -1,7 +1,7 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_ID;
-import static com.crateo.platform.core.CoreConstants.UUID_BYTES;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.UUID_BYTES;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

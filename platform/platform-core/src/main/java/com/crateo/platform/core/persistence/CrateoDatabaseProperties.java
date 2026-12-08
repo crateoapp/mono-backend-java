@@ -1,10 +1,10 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.CoreConstants.MAX_PORT;
-import static com.crateo.platform.core.CoreConstants.MIN_PORT;
-import static com.crateo.platform.core.CoreConstants.MSG_MISSING_MODULE_DB;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MAX_PORT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MIN_PORT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_MISSING_MODULE_DB;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

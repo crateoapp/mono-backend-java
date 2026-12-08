@@ -1,12 +1,12 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MIN_IDLE;
-import static com.crateo.platform.core.CoreConstants.MASKED_SECRET;
-import static com.crateo.platform.core.CoreConstants.MAX_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.MIN_IDLE_CONNECTIONS;
-import static com.crateo.platform.core.CoreConstants.MIN_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.MODULE_DB_TO_STRING_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MIN_IDLE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MASKED_SECRET;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MIN_IDLE_CONNECTIONS;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MIN_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MODULE_DB_TO_STRING_FORMAT;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;

@@ -1,8 +1,8 @@
 package com.crateo.persistence;
 
 import static com.crateo.AppTestConstants.INTEGRATION;
-import static com.crateo.platform.core.CoreConstants.CHANGELOG_PATH_FORMAT;
-import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

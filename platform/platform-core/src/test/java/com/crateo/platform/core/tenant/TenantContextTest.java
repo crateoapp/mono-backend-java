@@ -1,10 +1,10 @@
 package com.crateo.platform.core.tenant;
 
-import static com.crateo.platform.core.CoreConstants.MSG_NO_TENANT;
-import static com.crateo.platform.core.CoreConstants.MSG_SYSTEM_SCOPE_HAS_NO_TENANT;
-import static com.crateo.platform.core.CoreConstants.MSG_TENANT_SWITCH;
-import static com.crateo.platform.core.CoreConstants.SCOPE_SYSTEM;
-import static com.crateo.platform.core.CoreConstants.SCOPE_TENANT_FORMAT;
+import static com.crateo.platform.core.tenant.TenantConstants.MSG_NO_TENANT;
+import static com.crateo.platform.core.tenant.TenantConstants.MSG_SYSTEM_SCOPE_HAS_NO_TENANT;
+import static com.crateo.platform.core.tenant.TenantConstants.MSG_TENANT_SWITCH;
+import static com.crateo.platform.core.tenant.TenantConstants.SCOPE_SYSTEM;
+import static com.crateo.platform.core.tenant.TenantConstants.SCOPE_TENANT_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

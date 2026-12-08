@@ -1,7 +1,7 @@
 package com.crateo.platform.core.outbox;
 
 import static com.crateo.platform.core.CoreConstants.FIELD_JDBC;
-import static com.crateo.platform.core.CoreConstants.INSERT_OUTBOX_EVENT_SQL;
+import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_OUTBOX_EVENT_SQL;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

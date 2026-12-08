@@ -1,6 +1,6 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
+import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CURRENT_ACTOR;
 
 import com.crateo.platform.contracts.event.DomainEvent;
 import com.crateo.platform.core.actor.CurrentActor;

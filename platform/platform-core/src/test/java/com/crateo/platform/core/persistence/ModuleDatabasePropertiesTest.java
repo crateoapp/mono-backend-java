@@ -1,9 +1,9 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MIN_IDLE;
-import static com.crateo.platform.core.CoreConstants.MASKED_SECRET;
-import static com.crateo.platform.core.CoreConstants.MODULE_DB_TO_STRING_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MIN_IDLE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MASKED_SECRET;
+import static com.crateo.platform.core.persistence.PersistenceConstants.MODULE_DB_TO_STRING_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_PASSWORD;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_SCHEMA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA_USER;

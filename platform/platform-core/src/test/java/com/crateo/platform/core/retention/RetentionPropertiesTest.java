@@ -1,7 +1,7 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_CRON;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_RETENTION_ZONE;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_CRON;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.IDEMPOTENCY_RECORD_RETENTION;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_ATTEMPTS;

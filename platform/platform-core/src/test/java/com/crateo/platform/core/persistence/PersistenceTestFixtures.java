@@ -1,11 +1,11 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_CONNECTION_TIMEOUT;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_IDLE_TIMEOUT;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_LEAK_DETECTION_THRESHOLD;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_LIFETIME;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MIN_IDLE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_CONNECTION_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_IDLE_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_LEAK_DETECTION_THRESHOLD;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_LIFETIME;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MIN_IDLE;
 
 import java.sql.Connection;
 import java.sql.DriverManager;

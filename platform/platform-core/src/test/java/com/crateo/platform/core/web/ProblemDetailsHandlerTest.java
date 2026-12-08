@@ -1,13 +1,13 @@
 package com.crateo.platform.core.web;
 
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
-import static com.crateo.platform.core.CoreConstants.DETAIL_INTERNAL_ERROR;
-import static com.crateo.platform.core.CoreConstants.DETAIL_INVALID_REQUEST;
-import static com.crateo.platform.core.CoreConstants.DETAIL_UNREADABLE_BODY;
-import static com.crateo.platform.core.CoreConstants.FIELD_UNNAMED;
-import static com.crateo.platform.core.CoreConstants.MSG_INVALID_VALUE;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
-import static com.crateo.platform.core.CoreConstants.PROBLEM_ERRORS;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INTERNAL_ERROR;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INVALID_REQUEST;
+import static com.crateo.platform.core.web.ProblemConstants.DETAIL_UNREADABLE_BODY;
+import static com.crateo.platform.core.web.ProblemConstants.FIELD_UNNAMED;
+import static com.crateo.platform.core.web.ProblemConstants.MSG_INVALID_VALUE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
+import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;

@@ -1,17 +1,17 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.contracts.Constants.FIELD_IDEMPOTENCY_KEY;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_OPERATION;
 import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
-import static com.crateo.platform.core.CoreConstants.FIELD_REQUEST;
-import static com.crateo.platform.core.CoreConstants.FIELD_REQUEST_HASHER;
-import static com.crateo.platform.core.CoreConstants.FIELD_RESULT_TYPE;
 import static com.crateo.platform.core.CoreConstants.FIELD_WORK;
-import static com.crateo.platform.core.CoreConstants.MAX_OPERATION_LENGTH;
-import static com.crateo.platform.core.CoreConstants.MSG_IDEMPOTENCY_KEY_REUSED;
-import static com.crateo.platform.core.CoreConstants.MSG_IDEMPOTENCY_RESPONSE_MISSING;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_OPERATION;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST_HASHER;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_RESULT_TYPE;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.MAX_OPERATION_LENGTH;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_IDEMPOTENCY_KEY_REUSED;
+import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_IDEMPOTENCY_RESPONSE_MISSING;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
@@ -200,7 +200,8 @@ public class CommandIdempotency extends AbstractRetainedRecords {
     }
 
     /**
-     * Reads the existing record and checks it was made for the same request.
+     * Reads the existing record and checks it was made for the same request. A different request is logged as a
+     * warning: the client reused a key, a bug that can hide a double submission.
      *
      * @param id          the record's key
      * @param requestHash this request's hash
@@ -210,6 +211,9 @@ public class CommandIdempotency extends AbstractRetainedRecords {
     private StoredRecord requireSameRequest(RecordId id, byte[] requestHash) {
         StoredRecord stored = idempotencyRecordRepository.find(id);
         if (!MessageDigest.isEqual(stored.requestHash(), requestHash)) {
+            log.atWarn().setMessage("Idempotency key {} reused for {} with a different request in {}")
+                    .addArgument(id::key).addArgument(id::operation).addArgument(this::module)
+                    .log();
             throw new CrateoException(CommonErrorCode.IDEMPOTENCY_KEY_REUSED,
                     String.format(MSG_IDEMPOTENCY_KEY_REUSED, id.key(), id.operation()));
         }

@@ -1,7 +1,7 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_POOL_SIZE;
-import static com.crateo.platform.core.CoreConstants.DEFAULT_MIN_IDLE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MIN_IDLE;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ALPHA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BLANK;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
