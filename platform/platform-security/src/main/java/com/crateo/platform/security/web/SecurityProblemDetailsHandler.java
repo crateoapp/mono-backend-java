@@ -10,6 +10,7 @@ import com.crateo.platform.security.authentication.CrateoAuthentication;
 import com.crateo.platform.security.authentication.CrateoPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.constraints.NotNull;
+import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.Ordered;
@@ -18,7 +19,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -90,8 +90,9 @@ public class SecurityProblemDetailsHandler {
      * @param request the denied request
      */
     private static void logDenied(HttpServletRequest request) {
-        if (SecurityContextHolder.getContext().getAuthentication() instanceof CrateoAuthentication authentication) {
-            CrateoPrincipal principal = authentication.crateoPrincipal();
+        Optional<CrateoPrincipal> signedIn = CrateoAuthentication.currentPrincipal();
+        if (signedIn.isPresent()) {
+            CrateoPrincipal principal = signedIn.get();
             log.info("Denied {} {} to user {} of business {}", request.getMethod(), request.getRequestURI(),
                     principal.userId(), principal.tenant().value());
             return;

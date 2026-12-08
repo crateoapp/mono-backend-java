@@ -1,6 +1,7 @@
 package com.crateo.platform.security.config;
 
 import static com.crateo.platform.security.SecurityConstants.API_PATHS;
+import static com.crateo.platform.security.SecurityConstants.AUTHZ_BEAN;
 import static com.crateo.platform.security.SecurityConstants.CORS_MAX_AGE_SECONDS;
 import static com.crateo.platform.security.SecurityConstants.CORS_PATHS;
 import static com.crateo.platform.security.SecurityConstants.HANDLER_EXCEPTION_RESOLVER;
@@ -10,6 +11,7 @@ import static com.crateo.platform.security.SecurityConstants.JWK_SET_SIZE_LIMIT_
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.security.actor.SecurityCurrentActor;
 import com.crateo.platform.security.authentication.AuthVersionCheck;
+import com.crateo.platform.security.authorization.Authz;
 import com.crateo.platform.security.authentication.CrateoJwtConverter;
 import com.crateo.platform.security.config.CrateoSecurityProperties.JwtSettings;
 import com.crateo.platform.security.config.CrateoSecurityProperties.Revocation;
@@ -73,6 +75,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *   <li>Access tokens are RS256 JWTs checked against AuthModule's public keys: signature, issuer, audience and
  *       lifetime, then the Crateo claims and immediate revocation.</li>
  *   <li>An authenticated request then runs as its business, with its user and business in the logging context.</li>
+ *   <li>What the user may do is checked per method with {@code @PreAuthorize} and the {@code authz} bean.</li>
  * </ul>
  *
  * <p>Loaded only in a servlet web application: without one there are no HTTP requests to protect, and no Spring MVC
@@ -186,6 +189,16 @@ public class SecurityConfiguration {
     SecurityFailureResponder securityFailureResponder(
             @NotNull @Qualifier(HANDLER_EXCEPTION_RESOLVER) HandlerExceptionResolver exceptionResolver) {
         return new SecurityFailureResponder(exceptionResolver);
+    }
+
+    /**
+     * Creates the permission checks, named {@code authz} so {@code @PreAuthorize} expressions can call them.
+     *
+     * @return the permission checks
+     */
+    @Bean(AUTHZ_BEAN)
+    Authz authz() {
+        return new Authz();
     }
 
     /**
