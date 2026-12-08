@@ -2,6 +2,7 @@ package com.crateo.platform.contracts.id;
 
 import com.github.f4b6a3.uuid.UuidCreator;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * The single source of primary-key IDs. IDs are UUIDv7 (time-ordered, so InnoDB inserts stay
@@ -21,7 +22,7 @@ public final class Ids {
      *
      * @return a new version-7 {@link UUID}
      */
-    public static UUID newId() {
+    public static @NonNull UUID newId() {
         return UuidCreator.getTimeOrderedEpoch();
     }
 }

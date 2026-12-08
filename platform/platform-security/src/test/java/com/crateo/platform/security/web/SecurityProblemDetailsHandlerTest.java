@@ -2,6 +2,10 @@ package com.crateo.platform.security.web;
 
 import static com.crateo.platform.security.SecurityConstants.DETAIL_FORBIDDEN;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_UNAUTHENTICATED;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.BUSINESS_ID;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.USER_ID;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.authentication;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -10,16 +14,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.crateo.platform.core.web.ProblemDetailsHandler;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.authorization.AuthorizationDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,7 +56,12 @@ class SecurityProblemDetailsHandlerTest {
     private static final String JSON_DETAIL = "$.detail";
     private static final String JSON_INSTANCE = "$.instance";
 
+    private static final String METHOD_GET = "GET";
+
     private static MockMvc mvc;
+
+    private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+    private final Logger handlerLogger = (Logger) LoggerFactory.getLogger(SecurityProblemDetailsHandler.class);
 
     /**
      * Builds Spring MVC with both handlers, the low-priority core handler listed first.
@@ -53,6 +71,24 @@ class SecurityProblemDetailsHandlerTest {
         mvc = MockMvcBuilders.standaloneSetup(new TestController())
                 .setControllerAdvice(new ProblemDetailsHandler(), new SecurityProblemDetailsHandler())
                 .build();
+    }
+
+    /**
+     * Captures the handler's log lines.
+     */
+    @BeforeEach
+    void captureLogs() {
+        logs.start();
+        handlerLogger.addAppender(logs);
+    }
+
+    /**
+     * Stops capturing log lines and clears the security context.
+     */
+    @AfterEach
+    void releaseLogs() {
+        handlerLogger.detachAppender(logs);
+        SecurityContextHolder.clearContext();
     }
 
     /**
@@ -87,6 +123,39 @@ class SecurityProblemDetailsHandlerTest {
                 .andExpect(jsonPath(JSON_DETAIL).value(detail))
                 .andExpect(jsonPath(JSON_INSTANCE).value(path))
                 .andExpect(content().string(not(containsString(INTERNAL_REASON))));
+    }
+
+    /**
+     * Verifies a denied attempt by a signed-in user is logged at {@code INFO} with the method, path, user and
+     * business, and never the internal reason (PRD §5).
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void deniedAttemptOfUserIsLogged() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(authentication());
+
+        mvc.perform(get(ACCESS_DENIED_PATH));
+
+        assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.INFO).singleElement()
+                .satisfies(event -> assertThat(event.getFormattedMessage())
+                        .contains(METHOD_GET, ACCESS_DENIED_PATH, USER_ID.toString(), BUSINESS_ID.toString())
+                        .doesNotContain(INTERNAL_REASON));
+    }
+
+    /**
+     * Verifies a denied attempt without a signed-in user is logged at {@code INFO} with the method and path.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void deniedAttemptWithoutUserIsLogged() throws Exception {
+        mvc.perform(get(ACCESS_DENIED_PATH));
+
+        assertThat(logs.list).filteredOn(event -> event.getLevel() == Level.INFO).singleElement()
+                .satisfies(event -> assertThat(event.getFormattedMessage())
+                        .contains(METHOD_GET, ACCESS_DENIED_PATH)
+                        .doesNotContain(USER_ID.toString(), INTERNAL_REASON));
     }
 
     /**
