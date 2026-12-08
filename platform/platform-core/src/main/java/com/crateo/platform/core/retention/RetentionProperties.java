@@ -15,7 +15,6 @@ import static com.crateo.platform.core.CoreConstants.MAX_JOB_LOCK_ATTEMPTS;
 import static com.crateo.platform.core.CoreConstants.MAX_JOB_LOCK_RETRY_DELAY_SECONDS;
 import static com.crateo.platform.core.CoreConstants.MAX_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_ATTEMPTS;
-import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_RETRY_DELAY_NANOS;
 import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_RETRY_MULTIPLIER_TEXT;
 import static com.crateo.platform.core.CoreConstants.MIN_JOB_LOCK_TTL_SECONDS;
 import static com.crateo.platform.core.CoreConstants.MIN_RETENTION_BATCH_SIZE;
@@ -54,25 +53,37 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = RETENTION_PROPERTIES_PREFIX)
 public record RetentionProperties(
 
-        @DefaultValue(DEFAULT_RETENTION_CRON) @NotBlank @ValidCron
+        @NotBlank
+        @ValidCron
+        @DefaultValue(DEFAULT_RETENTION_CRON)
         String cron,
 
-        @DefaultValue(DEFAULT_RETENTION_ZONE) @NotBlank
+        @NotBlank
+        @DefaultValue(DEFAULT_RETENTION_ZONE)
         String zone,
 
-        @DefaultValue(DEFAULT_OUTBOX_EVENT_RETENTION) @NotNull @DurationMin(days = MIN_RETENTION_DAYS)
+        @NotNull
+        @DurationMin(days = MIN_RETENTION_DAYS)
+        @DefaultValue(DEFAULT_OUTBOX_EVENT_RETENTION)
         Duration outboxEvent,
 
-        @DefaultValue(DEFAULT_PROCESSED_EVENT_RETENTION) @NotNull @DurationMin(days = MIN_RETENTION_DAYS)
+        @NotNull
+        @DurationMin(days = MIN_RETENTION_DAYS)
+        @DefaultValue(DEFAULT_PROCESSED_EVENT_RETENTION)
         Duration processedEvent,
 
-        @DefaultValue(DEFAULT_IDEMPOTENCY_RECORD_RETENTION) @NotNull @DurationMin(days = MIN_RETENTION_DAYS)
+        @NotNull
+        @DurationMin(days = MIN_RETENTION_DAYS)
+        @DefaultValue(DEFAULT_IDEMPOTENCY_RECORD_RETENTION)
         Duration idempotencyRecord,
 
-        @DefaultValue(DEFAULT_RETENTION_BATCH_SIZE) @Min(MIN_RETENTION_BATCH_SIZE) @Max(MAX_RETENTION_BATCH_SIZE)
+        @Min(MIN_RETENTION_BATCH_SIZE)
+        @Max(MAX_RETENTION_BATCH_SIZE)
+        @DefaultValue(DEFAULT_RETENTION_BATCH_SIZE)
         int batchSize,
 
-        @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES) @Min(MIN_RETENTION_MAX_BATCHES)
+        @Min(MIN_RETENTION_MAX_BATCHES)
+        @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES)
         int maxBatchesPerRun,
 
         @DefaultValue @NotNull @Valid
@@ -90,19 +101,23 @@ public record RetentionProperties(
      */
     public record Lock(
 
-            @DefaultValue(DEFAULT_RETENTION_LOCK_TTL) @NotNull @DurationMin(seconds = MIN_JOB_LOCK_TTL_SECONDS)
+            @NotNull
+            @DefaultValue(DEFAULT_RETENTION_LOCK_TTL)
+            @DurationMin(seconds = MIN_JOB_LOCK_TTL_SECONDS)
             Duration ttl,
 
-            @DefaultValue(DEFAULT_RETENTION_LOCK_ATTEMPTS) @Min(MIN_JOB_LOCK_ATTEMPTS) @Max(MAX_JOB_LOCK_ATTEMPTS)
+            @Min(MIN_JOB_LOCK_ATTEMPTS)
+            @Max(MAX_JOB_LOCK_ATTEMPTS)
+            @DefaultValue(DEFAULT_RETENTION_LOCK_ATTEMPTS)
             int attempts,
 
+            @DurationMin
             @DefaultValue(DEFAULT_RETENTION_LOCK_RETRY_DELAY) @NotNull
-            @DurationMin(nanos = MIN_JOB_LOCK_RETRY_DELAY_NANOS)
             @DurationMax(seconds = MAX_JOB_LOCK_RETRY_DELAY_SECONDS)
             Duration retryDelay,
 
-            @DefaultValue(DEFAULT_RETENTION_LOCK_RETRY_MULTIPLIER)
             @DecimalMin(MIN_JOB_LOCK_RETRY_MULTIPLIER_TEXT)
+            @DefaultValue(DEFAULT_RETENTION_LOCK_RETRY_MULTIPLIER)
             double retryMultiplier
     ) {
     }

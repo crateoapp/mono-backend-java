@@ -44,9 +44,12 @@ public class RetentionConfiguration {
                               @NotNull RetentionProperties properties, @NotNull Clock clock) {
         Map<String, List<RetainedRecords>> byModule = records.orderedStream()
                 .collect(Collectors.groupingBy(RetainedRecords::module, TreeMap::new, Collectors.toList()));
-        return new RetentionJob(byModule.values().stream()
-                .map(moduleRecords -> cleaner(moduleRecords, properties, clock))
-                .toList(), properties);
+        return new RetentionJob(
+                    byModule.values().stream()
+                        .map(moduleRecords -> cleaner(moduleRecords, properties, clock))
+                        .toList(),
+                    properties
+        );
     }
 
     /**

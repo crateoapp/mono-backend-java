@@ -52,15 +52,6 @@ public class RetentionJob implements CronJob {
         this.lock = properties.lock();
     }
 
-    /**
-     * Returns the cleaners this job runs.
-     *
-     * @return the cleaners, unmodifiable
-     */
-    public List<RetentionCleaner> cleaners() {
-        return cleaners;
-    }
-
     @Override
     public String name() {
         return RETENTION_JOB_NAME;

@@ -16,10 +16,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
-import java.util.Collections;
-import java.util.EnumMap;
 import java.util.EnumSet;
-import java.util.Map;
 import java.util.Set;
 import javax.sql.DataSource;
 import org.slf4j.Logger;
@@ -75,7 +72,7 @@ public class RetentionCleaner {
         Guards.requireNonNull(clock, FIELD_CLOCK);
         this.module = module;
         this.jdbc = new JdbcTemplate(dataSource);
-        this.tables = Collections.unmodifiableSet(EnumSet.copyOf(tables));
+        this.tables = EnumSet.copyOf(tables);
         this.properties = properties;
         this.clock = clock;
     }
@@ -90,40 +87,28 @@ public class RetentionCleaner {
     }
 
     /**
-     * Returns the tables this cleaner deletes from.
+     * Deletes each table's rows older than its retention, counted back from one reading of the clock, logging how
+     * many rows each table lost.
      *
-     * @return the tables, unmodifiable
-     */
-    public Set<RetainedTable> tables() {
-        return tables;
-    }
-
-    /**
-     * Deletes each table's rows older than its retention, counted back from one reading of the clock.
-     *
-     * @return the rows deleted per table, unmodifiable
      * @throws org.springframework.dao.DataAccessException when the database fails; batches already deleted stay
      *                                                     deleted
      */
-    public Map<RetainedTable, Integer> purge() {
+    public void purge() {
         Instant now = clock.instant();
-        Map<RetainedTable, Integer> deleted = new EnumMap<>(RetainedTable.class);
         for (RetainedTable table : tables) {
-            deleted.put(table, deleteExpired(table, now.minus(properties.retentionOf(table))));
+            deleteExpired(table, now.minus(properties.retentionOf(table)));
         }
-        return Collections.unmodifiableMap(deleted);
     }
 
     /**
      * Deletes {@code table}'s rows older than {@code cutoff}, a batch at a time, until a batch comes back short or the
-     * run's cap is reached. Each batch commits on its own.
+     * run's cap is reached, then logs the total. Each batch commits on its own.
      *
      * @param table  the table
      * @param cutoff rows written before this are deleted
-     * @return the rows deleted
      * @throws org.springframework.dao.DataAccessException when a delete fails
      */
-    private int deleteExpired(RetainedTable table, Instant cutoff) {
+    private void deleteExpired(RetainedTable table, Instant cutoff) {
         String sql = table.deleteExpiredSql();
         LocalDateTime cutoffUtc = LocalDateTime.ofInstant(cutoff, ZoneOffset.UTC);
         int batchSize = properties.batchSize();
@@ -133,11 +118,10 @@ public class RetentionCleaner {
             total += rows;
             if (rows < batchSize) {
                 log.info("Deleted {} expired rows from {}.{}", total, module, table.tableName());
-                return total;
+                return;
             }
         }
         log.warn("Deleted {} expired rows from {}.{} and stopped at the cap; the rest go on the next run", total,
                 module, table.tableName());
-        return total;
     }
 }

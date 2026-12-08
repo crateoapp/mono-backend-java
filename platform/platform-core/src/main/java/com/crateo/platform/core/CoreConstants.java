@@ -182,8 +182,6 @@ public final class CoreConstants {
     public static final int MIN_JOB_LOCK_ATTEMPTS = 1;
     /** With {@code MAX_JOB_LOCK_RETRY_DELAY}, bounds a run's wait for Redis to four waits of 30s: two minutes. */
     public static final int MAX_JOB_LOCK_ATTEMPTS = 5;
-    /** A retry delay of zero retries at once; only a negative one is invalid. */
-    public static final long MIN_JOB_LOCK_RETRY_DELAY_NANOS = 0L;
     public static final long MAX_JOB_LOCK_RETRY_DELAY_SECONDS = 30L;
     /** The longest wait before any retry; a growing delay stops here. */
     public static final Duration MAX_JOB_LOCK_RETRY_DELAY = Duration.ofSeconds(MAX_JOB_LOCK_RETRY_DELAY_SECONDS);
