@@ -1,5 +1,6 @@
 package com.crateo.transaction.core.persistence;
 
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_COMMAND_IDEMPOTENCY;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_CORE_PACKAGE;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_DATA_SOURCE;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_ENTITY_MANAGER_FACTORY;
@@ -12,6 +13,8 @@ import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_TRANS
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -40,6 +43,7 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class TransactionPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final IdempotencyFactory idempotency;
     private final OutboxFactory outbox;
 
     /**
@@ -47,9 +51,12 @@ public class TransactionPersistenceConfig {
      *
      * @param persistence the shared factory that builds each module's persistence beans
      * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
+     * @param idempotency the shared factory that builds each module's command idempotency
      */
-    public TransactionPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
+    public TransactionPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
+                                @NotNull IdempotencyFactory idempotency) {
         this.persistence = persistence;
+        this.idempotency = idempotency;
         this.outbox = outbox;
     }
 
@@ -121,5 +128,17 @@ public class TransactionPersistenceConfig {
     @Bean(name = TRANSACTION_PROCESSED_EVENTS)
     ProcessedEvents transactionProcessedEvents(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
         return outbox.processedEvents(TRANSACTION_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the transaction module's command idempotency, which records each command's first result in
+     * {@code idempotency_record} inside the caller's {@code @TransactionTransactional} transaction.
+     *
+     * @param dataSource the transaction pool
+     * @return the command idempotency
+     */
+    @Bean(name = TRANSACTION_COMMAND_IDEMPOTENCY)
+    CommandIdempotency transactionCommandIdempotency(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
+        return idempotency.commandIdempotency(TRANSACTION_MODULE, dataSource);
     }
 }

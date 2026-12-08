@@ -1,4 +1,4 @@
-package com.crateo.platform.core.outbox;
+package com.crateo.platform.core.testsupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -11,9 +11,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * A {@code JdbcTemplate} that records every {@code update} instead of running it, and can be told to fail, so the
- * outbox classes can be unit-tested without a database.
+ * JDBC repositories can be unit-tested without a database.
  */
-final class RecordingJdbcTemplate extends JdbcTemplate {
+public final class RecordingJdbcTemplate extends JdbcTemplate {
 
     private final List<Update> updates = new ArrayList<>();
     private @Nullable RuntimeException failure;
@@ -39,7 +39,7 @@ final class RecordingJdbcTemplate extends JdbcTemplate {
      *
      * @param exception the exception to throw
      */
-    void failWith(RuntimeException exception) {
+    public void failWith(RuntimeException exception) {
         this.failure = exception;
     }
 
@@ -48,7 +48,7 @@ final class RecordingJdbcTemplate extends JdbcTemplate {
      *
      * @return the update
      */
-    Update single() {
+    public Update single() {
         assertThat(updates).hasSize(1);
         return updates.getFirst();
     }
@@ -58,7 +58,7 @@ final class RecordingJdbcTemplate extends JdbcTemplate {
      *
      * @return the updates, in order
      */
-    List<Update> updates() {
+    public List<Update> updates() {
         return updates;
     }
 
@@ -68,6 +68,6 @@ final class RecordingJdbcTemplate extends JdbcTemplate {
      * @param sql  the statement
      * @param args its arguments, in order
      */
-    record Update(String sql, List<@Nullable Object> args) {
+    public record Update(String sql, List<@Nullable Object> args) {
     }
 }

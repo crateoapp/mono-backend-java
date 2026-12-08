@@ -1,28 +1,20 @@
 package com.crateo.platform.core.outbox;
 
 import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import com.crateo.platform.contracts.error.CommonErrorCode;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.event.DomainEvent;
 import com.crateo.platform.core.actor.CurrentActor;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Objects;
-import java.util.function.Supplier;
-import javax.sql.DataSource;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Shared values and helpers for the outbox unit tests: a fixed clock, a sample event, a way to run code as if inside
- * a module's transaction without a database, and the {@code CurrentActor} provider in its two states.
+ * Shared values for the outbox unit tests: a fixed clock, a sample event and the {@code CurrentActor} provider in its
+ * two states. Helpers shared with other packages are in {@code TestSupport}.
  */
 final class OutboxTestFixtures {
 
@@ -53,26 +45,6 @@ final class OutboxTestFixtures {
     }
 
     /**
-     * Runs {@code work} as the module's transaction manager would leave the thread: a real transaction active and
-     * {@code dataSource} bound to it. Restores the thread afterwards, even when {@code work} throws.
-     *
-     * @param dataSource the pool the transaction is bound to
-     * @param work       the work
-     * @param <T>        the result type
-     * @return what {@code work} returned
-     */
-    static <T> T inTransactionOf(DataSource dataSource, Supplier<T> work) {
-        TransactionSynchronizationManager.setActualTransactionActive(true);
-        TransactionSynchronizationManager.bindResource(dataSource, new Object());
-        try {
-            return work.get();
-        } finally {
-            TransactionSynchronizationManager.unbindResource(dataSource);
-            TransactionSynchronizationManager.setActualTransactionActive(false);
-        }
-    }
-
-    /**
      * Returns the {@code CurrentActor} provider Spring would inject: holding {@code actor}, or empty when it is
      * {@code null} (no {@code CurrentActor} bean, as before the security PR).
      *
@@ -85,17 +57,6 @@ final class OutboxTestFixtures {
             beans.addBean(FIELD_CURRENT_ACTOR, actor);
         }
         return beans.getBeanProvider(CurrentActor.class);
-    }
-
-    /**
-     * Asserts {@code call} fails with a {@code CrateoException} carrying {@code COMMON_VALIDATION_FAILED}.
-     *
-     * @param call the call with an invalid argument
-     */
-    static void expectValidationFailure(ThrowingCallable call) {
-        assertThatThrownBy(call)
-                .isInstanceOfSatisfying(CrateoException.class,
-                        e -> assertThat(e.errorCode()).isEqualTo(CommonErrorCode.VALIDATION_FAILED));
     }
 
     /**

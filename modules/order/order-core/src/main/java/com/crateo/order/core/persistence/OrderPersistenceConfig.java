@@ -1,5 +1,6 @@
 package com.crateo.order.core.persistence;
 
+import static com.crateo.order.core.OrderConstants.ORDER_COMMAND_IDEMPOTENCY;
 import static com.crateo.order.core.OrderConstants.ORDER_CORE_PACKAGE;
 import static com.crateo.order.core.OrderConstants.ORDER_DATA_SOURCE;
 import static com.crateo.order.core.OrderConstants.ORDER_ENTITY_MANAGER_FACTORY;
@@ -12,6 +13,8 @@ import static com.crateo.order.core.OrderConstants.ORDER_TRANSACTION_MANAGER;
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -40,6 +43,7 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class OrderPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final IdempotencyFactory idempotency;
     private final OutboxFactory outbox;
 
     /**
@@ -47,9 +51,12 @@ public class OrderPersistenceConfig {
      *
      * @param persistence the shared factory that builds each module's persistence beans
      * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
+     * @param idempotency the shared factory that builds each module's command idempotency
      */
-    public OrderPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
+    public OrderPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
+                                @NotNull IdempotencyFactory idempotency) {
         this.persistence = persistence;
+        this.idempotency = idempotency;
         this.outbox = outbox;
     }
 
@@ -121,5 +128,17 @@ public class OrderPersistenceConfig {
     @Bean(name = ORDER_PROCESSED_EVENTS)
     ProcessedEvents orderProcessedEvents(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
         return outbox.processedEvents(ORDER_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the order module's command idempotency, which records each command's first result in
+     * {@code idempotency_record} inside the caller's {@code @OrderTransactional} transaction.
+     *
+     * @param dataSource the order pool
+     * @return the command idempotency
+     */
+    @Bean(name = ORDER_COMMAND_IDEMPOTENCY)
+    CommandIdempotency orderCommandIdempotency(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
+        return idempotency.commandIdempotency(ORDER_MODULE, dataSource);
     }
 }

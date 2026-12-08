@@ -15,6 +15,7 @@ public final class OrderConstants {
     public static final String ORDER_TRANSACTION_MANAGER = "orderTransactionManager";
     public static final String ORDER_OUTBOX_WRITER = "orderOutboxWriter";
     public static final String ORDER_PROCESSED_EVENTS = "orderProcessedEvents";
+    public static final String ORDER_COMMAND_IDEMPOTENCY = "orderCommandIdempotency";
 
     /**
      * Not instantiable.
