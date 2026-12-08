@@ -12,6 +12,7 @@ import com.crateo.platform.security.actor.SecurityCurrentActor;
 import com.crateo.platform.security.authentication.AuthVersionCheck;
 import com.crateo.platform.security.authentication.CrateoJwtConverter;
 import com.crateo.platform.security.config.CrateoSecurityProperties.JwtSettings;
+import com.crateo.platform.security.config.CrateoSecurityProperties.Revocation;
 import com.crateo.platform.security.web.PublicPathBearerTokenResolver;
 import com.crateo.platform.security.web.RequestScopeFilter;
 import com.crateo.platform.security.web.SecurityFailureResponder;
@@ -22,17 +23,15 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import java.net.MalformedURLException;
-import java.time.Duration;
 import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.boot.data.redis.autoconfigure.LettuceClientConfigurationBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -152,30 +151,18 @@ public class SecurityConfiguration {
     }
 
     /**
-     * Creates the immediate-revocation check.
+     * Creates the immediate-revocation check, with {@code crateo.security.revocation.timeout} bounding its Redis read
+     * only.
      *
      * @param redis      the Redis client
      * @param properties the bound {@code crateo.security} settings
      * @return the check
      */
     @Bean
-    AuthVersionCheck authVersionCheck(@NotNull StringRedisTemplate redis,
+    AuthVersionCheck authVersionCheck(@NotNull ReactiveStringRedisTemplate redis,
                                       @NotNull CrateoSecurityProperties properties) {
-        return new AuthVersionCheck(redis, properties.revocation().enabled());
-    }
-
-    /**
-     * Sets the Redis command timeout to {@code crateo.security.revocation.timeout}, so a slow Redis can't stall
-     * every request on the revocation check. Applies to the shared Redis client, so to every Redis call; the
-     * revocation check is the only one for now.
-     *
-     * @param properties the bound {@code crateo.security} settings
-     * @return the customizer Spring Boot applies when it builds the Redis client
-     */
-    @Bean
-    LettuceClientConfigurationBuilderCustomizer redisCommandTimeout(@NotNull CrateoSecurityProperties properties) {
-        Duration timeout = properties.revocation().timeout();
-        return builder -> builder.commandTimeout(timeout);
+        Revocation revocation = properties.revocation();
+        return new AuthVersionCheck(redis, revocation.enabled(), revocation.timeout());
     }
 
     /**

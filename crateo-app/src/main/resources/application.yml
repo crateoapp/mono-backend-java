@@ -138,5 +138,5 @@ crateo:
     revocation:
       enabled: ${CRATEO_REVOCATION_ENABLED:true}
       # Every request reads the token's revocation version from Redis; a short timeout keeps a slow Redis from
-      # stalling requests (the check then falls back to the 15-minute token lifetime).
-      timeout: ${CRATEO_REDIS_TIMEOUT:250ms}
+      # stalling requests (the check then falls back to the 15-minute token lifetime). Applies to this read only.
+      timeout: ${CRATEO_REVOCATION_TIMEOUT:250ms}

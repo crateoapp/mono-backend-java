@@ -70,7 +70,7 @@ public record CrateoSecurityProperties(
      *
      * @param enabled {@code false} skips the check, leaving revocation to the 15-minute token lifetime
      * @param timeout how long the check waits for Redis before accepting the token, so a slow Redis can't stall
-     *                requests; set as the Redis client's command timeout, so for now it applies to every Redis call
+     *                requests; applies to the revocation read only, not to other Redis calls
      */
     public record Revocation(
             @DefaultValue(DEFAULT_REVOCATION_ENABLED) boolean enabled,

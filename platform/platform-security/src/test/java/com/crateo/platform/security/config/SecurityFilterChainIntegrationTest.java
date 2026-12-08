@@ -5,7 +5,6 @@ import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FO
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
-import static com.crateo.platform.security.SecurityConstants.DEFAULT_REVOCATION_TIMEOUT;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_FORBIDDEN;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_UNAUTHENTICATED;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.AUDIENCE;
@@ -32,6 +31,7 @@ import com.crateo.platform.security.testsupport.JwksServer;
 import com.crateo.platform.security.testsupport.TestTokens;
 import com.crateo.platform.security.web.SecurityProblemDetailsHandler;
 import com.nimbusds.jose.JOSEException;
+import io.lettuce.core.RedisURI;
 import com.nimbusds.jwt.JWTClaimsSet;
 import jakarta.servlet.Filter;
 import java.time.Duration;
@@ -51,7 +51,6 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.convert.DurationStyle;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -377,15 +376,14 @@ class SecurityFilterChainIntegrationTest {
     }
 
     /**
-     * Verifies the Redis client waits no longer than {@code crateo.security.revocation.timeout} (250 ms by default)
-     * for a command, instead of Lettuce's 60 s.
+     * Verifies the revocation timeout is not applied to the shared Redis client: other Redis users keep Lettuce's
+     * default command timeout.
      */
     @Test
-    void redisCommandTimeoutIsRevocationTimeout() {
+    void sharedRedisClientKeepsDefaultTimeout() {
         LettuceConnectionFactory factory = context.getBean(LettuceConnectionFactory.class);
 
-        assertThat(factory.getClientConfiguration().getCommandTimeout())
-                .isEqualTo(DurationStyle.detectAndParse(DEFAULT_REVOCATION_TIMEOUT));
+        assertThat(factory.getClientConfiguration().getCommandTimeout()).isEqualTo(RedisURI.DEFAULT_TIMEOUT_DURATION);
     }
 
     /**

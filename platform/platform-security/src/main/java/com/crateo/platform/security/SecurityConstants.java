@@ -46,6 +46,9 @@ public final class SecurityConstants {
     /* ---------- Revocation (design doc §8) ---------- */
     /** AuthModule's Redis key for a user's current authorization version; AuthModule bumps it, this layer reads it. */
     public static final String AUTH_VERSION_KEY_FORMAT = "crateo:auth:av:%s";
+    /** Shortest Redis wait allowed; a zero wait would time out every read and silently turn revocation off. */
+    public static final long MIN_REVOCATION_TIMEOUT_MILLIS = 1L;
+    public static final String MSG_REVOCATION_TIMEOUT = "Redis did not answer within %s";
 
     /* ---------- CORS ---------- */
     public static final String CORS_PATHS = "/**";
@@ -68,6 +71,7 @@ public final class SecurityConstants {
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
     public static final String FIELD_REDIS = "redis";
+    public static final String FIELD_TIMEOUT = "timeout";
     public static final String FIELD_PUBLIC_PATHS = "publicPaths";
     public static final String FIELD_HEADER_RESOLVER = "headerResolver";
     public static final String FIELD_EXCEPTION_RESOLVER = "exceptionResolver";
