@@ -45,7 +45,7 @@ management:
         # No OpenTelemetry collector runs locally; set CRATEO_OTLP_METRICS_ENABLED=true when you run one.
         enabled: ${CRATEO_OTLP_METRICS_ENABLED:false}
 
-# Crateo-specific settings (bound by platform-core once it exists).
+# Crateo-specific settings (bound by platform-core and platform-security).
 crateo:
   # Each module runs in-process ("local") today. Switching one to "remote" makes callers use its
   # HTTP adapter from <module>-client instead, without changing their code.
@@ -113,3 +113,30 @@ crateo:
         password: ${CRATEO_DB_VERIFICATION_PASSWORD:crateo_verification_local}
   socketio:
     port: ${CRATEO_SOCKETIO_PORT:9099}
+
+  # The one security configuration (platform-security, design doc §8).
+  security:
+    jwt:
+      # AuthModule's public keys. In the monolith this is the app itself; after a split, the same path behind the
+      # gateway. Keys are fetched on the first request that carries a token, not at startup.
+      jwk-set-uri: ${CRATEO_JWT_JWK_SET_URI:http://localhost:${server.port}/api/v1/auth/public/.well-known/jwks.json}
+      issuer: ${CRATEO_JWT_ISSUER:crateo-auth}
+      audience: ${CRATEO_JWT_AUDIENCE:crateo-api}
+      clock-skew: ${CRATEO_JWT_CLOCK_SKEW:15s}
+      jwk-set-timeout: ${CRATEO_JWT_JWK_SET_TIMEOUT:5s}
+    # Open without a token; a token sent here is ignored, so an expired one never blocks sign-in or refresh.
+    # Everything else under /api/v1/** needs a token, and any other path is refused. AuthModule puts every route that
+    # works without a token under /api/v1/auth/public (sign-up, sign-in, refresh, password reset, the JWKS); the rest
+    # of /api/v1/auth (invites, roles, deactivation, switching business) stays protected.
+    public-paths:
+      - /api/v1/auth/public/**
+      - /api/v1/order/share/**
+      - /actuator/health/**
+    cors:
+      # The web app's origins, comma-separated. The mobile app needs none.
+      allowed-origins: ${CRATEO_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    revocation:
+      enabled: ${CRATEO_REVOCATION_ENABLED:true}
+      # Every request reads the token's revocation version from Redis; a short timeout keeps a slow Redis from
+      # stalling requests (the check then falls back to the 15-minute token lifetime). Applies to this read only.
+      timeout: ${CRATEO_REVOCATION_TIMEOUT:250ms}

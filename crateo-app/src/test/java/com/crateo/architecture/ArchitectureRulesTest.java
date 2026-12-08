@@ -19,11 +19,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.FieldSource;
 import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Architecture rules from AGENTS.md, checked against every production class under {@code com.crateo} (test classes
  * are excluded): module cores stay private to their module, module APIs stay framework-free, module code uses only
- * its own {@code @<Module>Transactional}, and events leave only through the outbox.
+ * its own {@code @<Module>Transactional}, events leave only through the outbox, and only {@code platform-security}
+ * builds a security filter chain.
  */
 class ArchitectureRulesTest {
 
@@ -35,6 +37,7 @@ class ArchitectureRulesTest {
     private static final String MODULE_CORE_FORMAT = "com.crateo.%s.core..";
     private static final String MODULE_API_FORMAT = "com.crateo.%s.api..";
     private static final String PLATFORM_CONTRACTS = "com.crateo.platform.contracts..";
+    private static final String PLATFORM_SECURITY = "com.crateo.platform.security..";
     private static final String JDK = "java..";
     private static final String JAKARTA_VALIDATION = "jakarta.validation..";
     private static final String JSPECIFY = "org.jspecify..";
@@ -134,6 +137,17 @@ class ArchitectureRulesTest {
     void noCodePublishesToKafkaDirectly() {
         noClasses().that().resideInAPackage(ALL_CRATEO)
                 .should().callMethodWhere(target(name(SEND)).and(target(owner(assignableTo(KafkaTemplate.class)))))
+                .check(productionClasses);
+    }
+
+    /**
+     * Rule 10: one security configuration. Only {@code platform-security} builds a {@code SecurityFilterChain}; a
+     * module that declared its own could open or close routes behind everyone's back.
+     */
+    @Test
+    void onlyPlatformSecurityBuildsFilterChain() {
+        noMethods().that().haveRawReturnType(SecurityFilterChain.class)
+                .should().beDeclaredInClassesThat().resideOutsideOfPackage(PLATFORM_SECURITY)
                 .check(productionClasses);
     }
 

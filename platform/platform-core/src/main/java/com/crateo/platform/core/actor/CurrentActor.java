@@ -2,6 +2,7 @@ package com.crateo.platform.core.actor;
 
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Tells platform code which user the current work is done for, e.g. so the outbox can stamp {@code actorUserId} on
@@ -16,5 +17,5 @@ public interface CurrentActor {
      *
      * @return the user ID, or empty for system work
      */
-    Optional<UUID> userId();
+    @NonNull Optional<UUID> userId();
 }
