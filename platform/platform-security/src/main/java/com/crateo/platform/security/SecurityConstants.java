@@ -57,6 +57,8 @@ public final class SecurityConstants {
     /* ---------- CORS ---------- */
     public static final String CORS_PATHS = "/**";
     public static final String HEADER_IDEMPOTENCY_KEY = "Idempotency-Key";
+    /** Names the calling app; {@code web} makes AuthModule keep the refresh token in an {@code HttpOnly} cookie. */
+    public static final String HEADER_CRATEO_CLIENT = "X-Crateo-Client";
     public static final long CORS_MAX_AGE_SECONDS = 3600L;
 
     /* ---------- Logging context ---------- */
@@ -83,6 +85,10 @@ public final class SecurityConstants {
     public static final String FIELD_HEADER_RESOLVER = "headerResolver";
     public static final String FIELD_EXCEPTION_RESOLVER = "exceptionResolver";
     public static final String FIELD_AUTH_VERSION_CHECK = "authVersionCheck";
+    public static final String FIELD_ISSUER = "issuer";
+    public static final String FIELD_AUDIENCE = "audience";
+    public static final String FIELD_CLOCK_SKEW = "clockSkew";
+    public static final String FIELD_CLOCK = "clock";
 
     /**
      * Not instantiable.

@@ -41,6 +41,11 @@
             <groupId>com.crateo</groupId>
             <artifactId>verification-api</artifactId>
         </dependency>
+        <!-- Sign-in rate limits and lockout: token buckets shared by every instance through Redis -->
+        <dependency>
+            <groupId>com.bucket4j</groupId>
+            <artifactId>bucket4j_jdk17-lettuce</artifactId>
+        </dependency>
         <!-- Required by Spring Security's Argon2PasswordEncoder -->
         <dependency>
             <groupId>org.bouncycastle</groupId>

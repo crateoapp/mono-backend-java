@@ -1,0 +1,40 @@
+package com.crateo.auth.core.enums;
+
+/**
+ * How a security audit event ended.
+ */
+public enum AuditOutcome {
+
+    /** It worked. */
+    SUCCESS,
+
+    /** The password was right and the user has several businesses: a selection token was issued. */
+    BUSINESS_SELECTION_REQUIRED,
+
+    /** Unknown email or wrong password. */
+    INVALID_CREDENTIALS,
+
+    /** The email had no attempts left after repeated failures. */
+    LOCKED_OUT,
+
+    /** The password was right, but the user has no active membership with a role (in the chosen business). */
+    NO_ACTIVE_MEMBERSHIP,
+
+    /** The selection token was invalid or expired. */
+    INVALID_SELECTION,
+
+    /** No refresh token matched. */
+    TOKEN_UNKNOWN,
+
+    /** The refresh token had expired. */
+    TOKEN_EXPIRED,
+
+    /** The refresh token's family was revoked (sign-out, reuse, or lost membership). */
+    TOKEN_REVOKED,
+
+    /** An already-rotated refresh token came back within the grace period: a client retry, family kept. */
+    TOKEN_RETRIED,
+
+    /** An already-rotated refresh token came back after the grace period: likely theft, family revoked. */
+    TOKEN_REUSED
+}

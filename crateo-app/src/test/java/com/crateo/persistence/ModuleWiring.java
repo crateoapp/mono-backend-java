@@ -2,8 +2,8 @@ package com.crateo.persistence;
 
 import com.crateo.ai.core.AiConstants;
 import com.crateo.ai.core.persistence.AiTransactional;
-import com.crateo.auth.core.AuthConstants;
-import com.crateo.auth.core.persistence.AuthTransactional;
+import com.crateo.auth.core.config.AuthTransactional;
+import com.crateo.auth.core.constant.AuthConstants;
 import com.crateo.customer.core.CustomerConstants;
 import com.crateo.customer.core.persistence.CustomerTransactional;
 import com.crateo.inventory.core.InventoryConstants;
@@ -20,11 +20,10 @@ import com.crateo.verification.core.VerificationConstants;
 import com.crateo.verification.core.persistence.VerificationTransactional;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.Nullable;
-
 import java.lang.annotation.Annotation;
 import java.util.List;
+import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * The persistence bean names and {@code @<Module>Transactional} annotation of one module, taken from the module's

@@ -5,27 +5,29 @@ import static com.crateo.platform.security.SecurityConstants.AUTHZ_BEAN;
 import static com.crateo.platform.security.SecurityConstants.CORS_MAX_AGE_SECONDS;
 import static com.crateo.platform.security.SecurityConstants.CORS_PATHS;
 import static com.crateo.platform.security.SecurityConstants.HANDLER_EXCEPTION_RESOLVER;
+import static com.crateo.platform.security.SecurityConstants.HEADER_CRATEO_CLIENT;
 import static com.crateo.platform.security.SecurityConstants.HEADER_IDEMPOTENCY_KEY;
 import static com.crateo.platform.security.SecurityConstants.JWK_SET_SIZE_LIMIT_BYTES;
 
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.security.actor.SecurityCurrentActor;
 import com.crateo.platform.security.authentication.AuthVersionCheck;
-import com.crateo.platform.security.authorization.Authz;
 import com.crateo.platform.security.authentication.CrateoJwtConverter;
+import com.crateo.platform.security.authentication.JwtValidators;
+import com.crateo.platform.security.authorization.Authz;
 import com.crateo.platform.security.config.CrateoSecurityProperties.JwtSettings;
 import com.crateo.platform.security.config.CrateoSecurityProperties.Revocation;
 import com.crateo.platform.security.web.PublicPathBearerTokenResolver;
 import com.crateo.platform.security.web.RequestScopeFilter;
 import com.crateo.platform.security.web.SecurityFailureResponder;
-import jakarta.servlet.DispatcherType;
-import jakarta.validation.constraints.NotNull;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
+import jakarta.servlet.DispatcherType;
+import jakarta.validation.constraints.NotNull;
 import java.net.MalformedURLException;
-import java.util.Collection;
+import java.time.Clock;
 import java.util.List;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -41,15 +43,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtClaimNames;
-import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
@@ -68,8 +63,9 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
  *
  * <ul>
  *   <li>Stateless: no session, form login, HTTP Basic or logout. CSRF protection is off because the API reads its
- *       token from the {@code Authorization} header, which a browser never adds by itself; the web app's refresh
- *       cookie is {@code SameSite=Strict}, which protects the one route that uses a cookie.</li>
+ *       token from the {@code Authorization} header, which a browser never adds by itself. The web app's refresh
+ *       cookie is {@code SameSite=Strict} and is read only when the request carries {@code X-Crateo-Client: web}, a
+ *       header no cross-site form can send and no other origin can add without passing CORS.</li>
  *   <li>The configured public paths are open; the rest of {@code /api/v1/**} needs a valid access token; every other
  *       path is refused, so an endpoint nobody meant to expose stays closed.</li>
  *   <li>Access tokens are RS256 JWTs checked against AuthModule's public keys: signature, issuer, audience and
@@ -140,16 +136,19 @@ public class SecurityConfiguration {
      * covers key rotation. Keys are first fetched when the first token arrives, so startup never waits for AuthModule.
      *
      * @param properties the bound {@code crateo.security} settings
+     * @param clock      the shared {@code Clock} token lifetimes are checked against
      * @return the decoder
      * @throws MalformedURLException when {@code crateo.security.jwt.jwk-set-uri} is not a valid URL
      */
     @Bean
-    JwtDecoder jwtDecoder(@NotNull CrateoSecurityProperties properties) throws MalformedURLException {
+    JwtDecoder jwtDecoder(@NotNull CrateoSecurityProperties properties, @NotNull Clock clock)
+            throws MalformedURLException {
         JwtSettings settings = properties.jwt();
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(jwkSource(settings))
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
                 .build();
-        decoder.setJwtValidator(tokenValidator(settings));
+        decoder.setJwtValidator(JwtValidators.standard(settings.issuer(), settings.audience(), settings.clockSkew(),
+                clock));
         return decoder;
     }
 
@@ -224,7 +223,8 @@ public class SecurityConfiguration {
         cors.setAllowedOrigins(properties.cors().allowedOrigins());
         cors.setAllowedMethods(Stream.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH,
                 HttpMethod.DELETE, HttpMethod.OPTIONS).map(HttpMethod::name).toList());
-        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HEADER_IDEMPOTENCY_KEY));
+        cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE, HEADER_IDEMPOTENCY_KEY,
+                HEADER_CRATEO_CLIENT));
         cors.setAllowCredentials(true);
         cors.setMaxAge(CORS_MAX_AGE_SECONDS);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
@@ -256,23 +256,5 @@ public class SecurityConfiguration {
         DefaultResourceRetriever retriever =
                 new DefaultResourceRetriever(timeoutMillis, timeoutMillis, JWK_SET_SIZE_LIMIT_BYTES);
         return JWKSourceBuilder.create(settings.jwkSetUri().toURL(), retriever).build();
-    }
-
-    /**
-     * Creates the token checks that run after the signature: lifetime (with clock skew; {@code exp} required),
-     * issuer, and audience. A missing {@code aud} fails too: {@code JwtClaimValidator} rejects an absent claim before
-     * its test runs.
-     *
-     * @param settings the token settings
-     * @return the combined checks
-     */
-    private static OAuth2TokenValidator<Jwt> tokenValidator(JwtSettings settings) {
-        JwtTimestampValidator lifetime = new JwtTimestampValidator(settings.clockSkew());
-        lifetime.setAllowEmptyExpiryClaim(false);
-        return new DelegatingOAuth2TokenValidator<>(
-                lifetime,
-                new JwtIssuerValidator(settings.issuer()),
-                new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
-                        audience -> audience.contains(settings.audience())));
     }
 }

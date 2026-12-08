@@ -1,0 +1,215 @@
+package com.crateo.auth.core.config;
+
+import static com.crateo.auth.core.constant.AuditConstants.DEFAULT_AUDIT_IP_RETENTION;
+import static com.crateo.auth.core.constant.AuditConstants.MIN_AUDIT_IP_RETENTION_DAYS;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_PROPERTIES_PREFIX;
+import static com.crateo.auth.core.constant.AuthWebConstants.AUTH_PUBLIC_PATH;
+import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_NAME;
+import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_SECURE;
+import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_CRON;
+import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_ZONE;
+import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_ITERATIONS;
+import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_CONCURRENT;
+import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_WAIT;
+import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MEMORY_KIB;
+import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_PARALLELISM;
+import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_ITERATIONS;
+import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_MAX_CONCURRENT;
+import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_MEMORY_KIB;
+import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_PARALLELISM;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_IP_CAPACITY;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_IP_REFILL_PERIOD;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_LOCKOUT;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_MAX_FAILURES;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_RATE_LIMIT_REDIS_TIMEOUT;
+import static com.crateo.auth.core.constant.RateLimitConstants.MIN_IP_CAPACITY;
+import static com.crateo.auth.core.constant.RateLimitConstants.MIN_MAX_FAILURES;
+import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_PERIOD_SECONDS;
+import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_ACCESS_TOKEN_TTL;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_EPHEMERAL_KEY;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_REUSE_GRACE;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_TOKEN_TTL;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_AUDIENCE;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_TOKEN_TTL;
+import static com.crateo.auth.core.constant.TokenConstants.MIN_TOKEN_TTL_SECONDS;
+import static com.crateo.auth.core.constant.TokenConstants.SIGNING_KEY_TO_STRING_FORMAT;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_BATCH_SIZE;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
+import static com.crateo.platform.core.retention.RetentionConstants.MAX_RETENTION_BATCH_SIZE;
+import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_BATCH_SIZE;
+import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_MAX_BATCHES;
+
+import com.crateo.platform.core.job.ValidCron;
+import com.crateo.platform.core.retention.RetentionProperties;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import java.time.Duration;
+import java.util.List;
+import org.hibernate.validator.constraints.time.DurationMin;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.boot.context.properties.bind.DefaultValue;
+import org.springframework.validation.annotation.Validated;
+
+/**
+ * The auth module's settings, bound from {@code crateo.auth} and validated at startup, so a bad value stops the app
+ * instead of weakening sign-in.
+ *
+ * @param tokens        token lifetimes, issuer and audiences
+ * @param keys          the RSA keys that sign tokens
+ * @param password      Argon2id parameters and the cap on concurrent hashing
+ * @param rateLimit     sign-in and refresh limits per IP, and the lockout per email
+ * @param refreshCookie the cookie that carries the web app's refresh token
+ * @param cleanup       the nightly job that deletes expired refresh tokens and clears old client IPs
+ */
+@Validated
+@ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
+public record AuthProperties(
+        @Valid @NotNull Tokens tokens,
+        @DefaultValue @Valid @NotNull Keys keys,
+        @DefaultValue @Valid @NotNull Password password,
+        @DefaultValue @Valid @NotNull RateLimit rateLimit,
+        @DefaultValue @Valid @NotNull RefreshCookie refreshCookie,
+        @DefaultValue @Valid @NotNull Cleanup cleanup
+) {
+
+    /**
+     * Token lifetimes, issuer and audiences.
+     *
+     * @param issuer            the {@code iss} claim; must equal {@code crateo.security.jwt.issuer}, which checks it
+     * @param audience          the access token's {@code aud}; must equal {@code crateo.security.jwt.audience}
+     * @param accessTtl         access token lifetime (design doc §8: 15 minutes)
+     * @param refreshTtl        refresh token lifetime, renewed on every rotation (design doc §8: 30 days)
+     * @param selectionTtl      how long a user with several businesses has to choose one
+     * @param refreshReuseGrace a token reused this soon after rotation is treated as a client retry: refused, but its
+     *                          family is kept
+     * @param selectionAudience the selection token's {@code aud}; must differ from {@code audience}
+     */
+    public record Tokens(
+            @NotBlank String issuer,
+            @NotBlank String audience,
+            @DefaultValue(DEFAULT_ACCESS_TOKEN_TTL) @NotNull @DurationMin(seconds = MIN_TOKEN_TTL_SECONDS)
+            Duration accessTtl,
+            @DefaultValue(DEFAULT_REFRESH_TOKEN_TTL) @NotNull @DurationMin(seconds = MIN_TOKEN_TTL_SECONDS)
+            Duration refreshTtl,
+            @DefaultValue(DEFAULT_SELECTION_TOKEN_TTL) @NotNull @DurationMin(seconds = MIN_TOKEN_TTL_SECONDS)
+            Duration selectionTtl,
+            @DefaultValue(DEFAULT_REFRESH_REUSE_GRACE) @NotNull @DurationMin Duration refreshReuseGrace,
+            @DefaultValue(DEFAULT_SELECTION_AUDIENCE) @NotBlank String selectionAudience
+    ) {
+    }
+
+    /**
+     * The RSA keys that sign tokens.
+     *
+     * @param signing   PKCS#8 PEM private keys; the first signs, all are published in the JWKS so tokens signed by a
+     *                  key being retired stay valid. From the environment, e.g. {@code CRATEO_AUTH_KEYS_SIGNING_0_ID}
+     *                  and {@code CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY}; never from the repository
+     * @param ephemeral when no key is configured, generate one in memory at startup; for local runs and tests only,
+     *                  because every instance would sign with a different key
+     */
+    public record Keys(
+            @DefaultValue @NotNull List<@Valid @NotNull SigningKey> signing,
+            @DefaultValue(DEFAULT_EPHEMERAL_KEY) boolean ephemeral
+    ) {
+    }
+
+    /**
+     * One RSA signing key.
+     *
+     * @param id         the {@code kid}, unique among the configured keys
+     * @param privateKey the PKCS#8 PEM private key ({@code -----BEGIN PRIVATE KEY-----})
+     */
+    public record SigningKey(@NotBlank String id, @NotBlank String privateKey) {
+
+        /**
+         * Describes the key without its private part, so the key never reaches a log.
+         *
+         * @return the key ID only
+         */
+        @Override
+        public String toString() {
+            return String.format(SIGNING_KEY_TO_STRING_FORMAT, id);
+        }
+    }
+
+    /**
+     * Argon2id parameters and the cap on concurrent hashing.
+     *
+     * @param memoryKib     memory per hash in KiB
+     * @param iterations    passes over that memory
+     * @param parallelism   lanes per hash
+     * @param maxConcurrent hashes running at once; zero means one per CPU core
+     * @param maxWait       how long a sign-in waits for a hashing slot before it gets {@code AUTH_SIGN_IN_BUSY}
+     */
+    public record Password(
+            @DefaultValue(DEFAULT_PASSWORD_MEMORY_KIB) @Min(MIN_PASSWORD_MEMORY_KIB) int memoryKib,
+            @DefaultValue(DEFAULT_PASSWORD_ITERATIONS) @Min(MIN_PASSWORD_ITERATIONS) int iterations,
+            @DefaultValue(DEFAULT_PASSWORD_PARALLELISM) @Min(MIN_PASSWORD_PARALLELISM) int parallelism,
+            @DefaultValue(DEFAULT_PASSWORD_MAX_CONCURRENT) @Min(MIN_PASSWORD_MAX_CONCURRENT) int maxConcurrent,
+            @DefaultValue(DEFAULT_PASSWORD_MAX_WAIT) @NotNull @DurationMin Duration maxWait
+    ) {
+    }
+
+    /**
+     * Sign-in and refresh limits per IP, and the lockout per email.
+     *
+     * @param ipCapacity      requests one IP may make in a burst, per scope
+     * @param ipRefillPeriod  time for an empty IP bucket to refill completely
+     * @param maxFailures     failed sign-ins per email before it is locked
+     * @param lockout         time for a locked email to regain all {@code maxFailures} attempts; one comes back every
+     *                        {@code lockout / maxFailures}
+     * @param redisTimeout    how long one check waits for Redis before the request goes ahead without it
+     */
+    public record RateLimit(
+            @DefaultValue(DEFAULT_IP_CAPACITY) @Min(MIN_IP_CAPACITY) int ipCapacity,
+            @DefaultValue(DEFAULT_IP_REFILL_PERIOD) @NotNull @DurationMin(seconds = MIN_RATE_LIMIT_PERIOD_SECONDS)
+            Duration ipRefillPeriod,
+            @DefaultValue(DEFAULT_MAX_FAILURES) @Min(MIN_MAX_FAILURES) int maxFailures,
+            @DefaultValue(DEFAULT_LOCKOUT) @NotNull @DurationMin(seconds = MIN_RATE_LIMIT_PERIOD_SECONDS)
+            Duration lockout,
+            @DefaultValue(DEFAULT_RATE_LIMIT_REDIS_TIMEOUT) @NotNull
+            @DurationMin(millis = MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS) Duration redisTimeout
+    ) {
+    }
+
+    /**
+     * The cookie that carries the web app's refresh token: {@code HttpOnly}, {@code SameSite=Strict}, sent only to the
+     * public auth routes.
+     *
+     * @param name   the cookie name
+     * @param path   the path the browser sends it to; covers refresh and sign-out
+     * @param secure send it over HTTPS only; turn off only for local HTTP runs in a browser that needs it
+     */
+    public record RefreshCookie(
+            @DefaultValue(DEFAULT_REFRESH_COOKIE_NAME) @NotBlank String name,
+            @DefaultValue(AUTH_PUBLIC_PATH) @NotBlank String path,
+            @DefaultValue(DEFAULT_REFRESH_COOKIE_SECURE) boolean secure
+    ) {
+    }
+
+    /**
+     * The nightly job that deletes expired refresh tokens and clears old client IPs.
+     *
+     * @param cron              when it runs
+     * @param zone              the time zone of {@code cron}
+     * @param auditIpRetention  how long a client IP stays in {@code security_audit_event}
+     * @param batchSize         rows per statement, so one statement never holds its locks for long
+     * @param maxBatchesPerRun  statements per table per run; whatever is left waits for the next run
+     * @param lock              the job lock's TTL and retries, as for the retention job
+     */
+    public record Cleanup(
+            @DefaultValue(DEFAULT_CLEANUP_CRON) @NotBlank @ValidCron String cron,
+            @DefaultValue(DEFAULT_CLEANUP_ZONE) @NotBlank String zone,
+            @DefaultValue(DEFAULT_AUDIT_IP_RETENTION) @NotNull @DurationMin(days = MIN_AUDIT_IP_RETENTION_DAYS)
+            Duration auditIpRetention,
+            @DefaultValue(DEFAULT_RETENTION_BATCH_SIZE) @Min(MIN_RETENTION_BATCH_SIZE) @Max(MAX_RETENTION_BATCH_SIZE)
+            int batchSize,
+            @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES) @Min(MIN_RETENTION_MAX_BATCHES) int maxBatchesPerRun,
+            @DefaultValue @Valid @NotNull RetentionProperties.Lock lock
+    ) {
+    }
+}

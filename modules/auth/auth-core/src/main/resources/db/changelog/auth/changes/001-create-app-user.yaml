@@ -1,0 +1,68 @@
+# Creates app_user: a person's sign-in identity. Global, not per business: one user can belong to several businesses
+# through membership, so this table has no business_id (a deliberate exception to the tenancy rule).
+databaseChangeLog:
+  - changeSet:
+      id: auth-001-create-app-user
+      author: crateo
+      comment: >-
+        Rollback drops the table and every user's credentials in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: app_user
+      changes:
+        - createTable:
+            tableName: app_user
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(254)
+                  remarks: trimmed and lower-cased before it is stored or looked up
+                  constraints:
+                    nullable: false
+              - column:
+                  name: password_hash
+                  type: VARCHAR(255)
+                  remarks: DelegatingPasswordEncoder format, e.g. {argon2}$argon2id$...
+                  constraints:
+                    nullable: false
+              - column:
+                  name: auth_version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: the token av claim; bumped when the user's access changes, which revokes older tokens
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: app_user
+            constraintName: ux_app_user_email
+            columnNames: email
+      rollback:
+        - dropTable:
+            tableName: app_user

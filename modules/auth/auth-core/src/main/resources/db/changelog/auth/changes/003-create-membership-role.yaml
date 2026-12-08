@@ -1,0 +1,56 @@
+# Creates membership_role: the role a membership holds at one location, or at every location. Every location is
+# stored as the all-zero UUID rather than NULL, because a MySQL unique index allows repeated NULLs.
+databaseChangeLog:
+  - changeSet:
+      id: auth-003-create-membership-role
+      author: crateo
+      comment: >-
+        Rollback drops the table and every role in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: membership_role
+      changes:
+        - createTable:
+            tableName: membership_role
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: membership_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_membership_role_membership
+                    references: membership(id)
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: location_id
+                  type: BINARY(16)
+                  remarks: the all-zero UUID means every location
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: VARCHAR(64)
+                  remarks: OWNER, MANAGER, SALES, PROCUREMENT or ACCOUNTANT
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: membership_role
+            constraintName: ux_membership_role_location
+            columnNames: membership_id, location_id
+      rollback:
+        - dropTable:
+            tableName: membership_role

@@ -31,6 +31,8 @@
         <!-- Versions not managed by Spring Boot -->
         <uuid-creator.version>6.1.1</uuid-creator.version>
         <netty-socketio.version>2.0.14</netty-socketio.version>
+        <!-- Distributed rate limiting on Redis (AuthModule sign-in); uses the Lettuce client Spring Boot provides -->
+        <bucket4j.version>8.23.0</bucket4j.version>
         <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.87</bouncycastle.version>
@@ -228,6 +230,11 @@
                 <groupId>com.corundumstudio.socketio</groupId>
                 <artifactId>netty-socketio</artifactId>
                 <version>${netty-socketio.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.bucket4j</groupId>
+                <artifactId>bucket4j_jdk17-lettuce</artifactId>
+                <version>${bucket4j.version}</version>
             </dependency>
             <dependency>
                 <groupId>org.springdoc</groupId>

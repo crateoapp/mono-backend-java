@@ -1,18 +1,18 @@
-package com.crateo.auth.core.persistence;
+package com.crateo.auth.core.config;
 
-import static com.crateo.auth.core.AuthConstants.AUTH_COMMAND_IDEMPOTENCY;
-import static com.crateo.auth.core.AuthConstants.AUTH_CORE_PACKAGE;
-import static com.crateo.auth.core.AuthConstants.AUTH_DATA_SOURCE;
-import static com.crateo.auth.core.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
-import static com.crateo.auth.core.AuthConstants.AUTH_LIQUIBASE;
-import static com.crateo.auth.core.AuthConstants.AUTH_MODULE;
-import static com.crateo.auth.core.AuthConstants.AUTH_OUTBOX_WRITER;
-import static com.crateo.auth.core.AuthConstants.AUTH_TRANSACTION_MANAGER;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_COMMAND_IDEMPOTENCY;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_CORE_PACKAGE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_DATA_SOURCE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_LIQUIBASE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_OUTBOX_WRITER;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_TRANSACTION_MANAGER;
 
-import com.crateo.platform.core.outbox.OutboxFactory;
-import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.idempotency.IdempotencyFactory;
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -52,7 +52,7 @@ public class AuthPersistenceConfig {
      * @param idempotency the shared factory that builds each module's command idempotency
      */
     public AuthPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
-                                @NotNull IdempotencyFactory idempotency) {
+                                 @NotNull IdempotencyFactory idempotency) {
         this.persistence = persistence;
         this.idempotency = idempotency;
         this.outbox = outbox;
