@@ -13,6 +13,7 @@ import static com.crateo.platform.core.CoreConstants.UTC;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.core.tenant.TenantIdentifierResolver;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -26,6 +27,7 @@ import org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl;
 import org.hibernate.cfg.BatchSettings;
 import org.hibernate.cfg.JdbcSettings;
 import org.hibernate.cfg.MappingSettings;
+import org.hibernate.cfg.MultiTenancySettings;
 import org.hibernate.cfg.QuerySettings;
 import org.hibernate.cfg.SchemaToolingSettings;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -37,7 +39,8 @@ import org.springframework.validation.annotation.Validated;
  * Builds the persistence objects for one module: its connection pool, Liquibase run, {@code EntityManagerFactory} and
  * transaction manager. Every module's {@code <Module>PersistenceConfig} calls this, so all nine are configured the
  * same way. Spring Boot's JPA and Liquibase autoconfiguration step aside once these beans exist, which is why the
- * Hibernate settings Boot would normally apply are set here explicitly.
+ * Hibernate settings Boot would normally apply are set here explicitly. Every module also gets the
+ * {@code TenantIdentifierResolver}, so its {@code @TenantId} entities are filtered by the current {@code TenantContext}.
  *
  * <p>{@code @Validated}: Spring checks every argument constraint before the method runs and throws
  * {@code ConstraintViolationException} on a violation. This needs a proxyable class, so it must stay a plain non-final
@@ -53,7 +56,8 @@ public class ModulePersistenceFactory {
             BatchSettings.STATEMENT_BATCH_SIZE, JDBC_BATCH_SIZE,
             BatchSettings.ORDER_INSERTS, Boolean.TRUE,
             BatchSettings.ORDER_UPDATES, Boolean.TRUE,
-            QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE);
+            QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE,
+            MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class);
 
     private final CrateoDatabaseProperties properties;
 

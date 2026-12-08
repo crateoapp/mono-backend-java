@@ -1,0 +1,23 @@
+# Test changelog for module "tenancy" (TenantIsolationIntegrationTest only).
+databaseChangeLog:
+  - changeSet:
+      id: tenancy-001-create-tenant-note
+      author: crateo-tests
+      changes:
+        - createTable:
+            tableName: tenant_note
+            columns:
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+      rollback:
+        - dropTable:
+            tableName: tenant_note

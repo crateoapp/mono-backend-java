@@ -21,6 +21,7 @@ import static org.mockito.Mockito.mock;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.core.tenant.TenantIdentifierResolver;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
@@ -30,6 +31,7 @@ import org.hibernate.boot.model.naming.PhysicalNamingStrategySnakeCaseImpl;
 import org.hibernate.cfg.BatchSettings;
 import org.hibernate.cfg.JdbcSettings;
 import org.hibernate.cfg.MappingSettings;
+import org.hibernate.cfg.MultiTenancySettings;
 import org.hibernate.cfg.QuerySettings;
 import org.hibernate.cfg.SchemaToolingSettings;
 import org.hibernate.engine.jdbc.env.spi.JdbcEnvironment;
@@ -75,7 +77,7 @@ class ModulePersistenceFactoryTest {
 
     /**
      * Verifies {@code entityManagerFactory} names the persistence unit after the module and applies every Hibernate
-     * setting Boot would otherwise have set.
+     * setting Boot would otherwise have set, plus the {@code TenantIdentifierResolver}.
      */
     @Test
     void entityManagerFactoryAppliesModuleSettings() {
@@ -90,7 +92,8 @@ class ModulePersistenceFactoryTest {
                 entry(BatchSettings.STATEMENT_BATCH_SIZE, JDBC_BATCH_SIZE),
                 entry(BatchSettings.ORDER_INSERTS, Boolean.TRUE),
                 entry(BatchSettings.ORDER_UPDATES, Boolean.TRUE),
-                entry(QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE));
+                entry(QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE),
+                entry(MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class));
     }
 
     /**
