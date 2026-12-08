@@ -1,8 +1,10 @@
 package com.crateo.platform.security.config;
 
 import static com.crateo.platform.core.CoreConstants.PROBLEM_CODE;
+import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
+import static com.crateo.platform.security.SecurityConstants.CLAIM_ACL;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_FORBIDDEN;
@@ -23,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.web.ProblemDetailsHandler;
@@ -31,12 +34,13 @@ import com.crateo.platform.security.testsupport.JwksServer;
 import com.crateo.platform.security.testsupport.TestTokens;
 import com.crateo.platform.security.web.SecurityProblemDetailsHandler;
 import com.nimbusds.jose.JOSEException;
-import io.lettuce.core.RedisURI;
 import com.nimbusds.jwt.JWTClaimsSet;
+import io.lettuce.core.RedisURI;
 import jakarta.servlet.Filter;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -69,6 +73,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
 import org.testcontainers.containers.GenericContainer;
@@ -100,6 +105,10 @@ class SecurityFilterChainIntegrationTest {
     private static final int REDIS_PORT = 6379;
     private static final String WHOAMI_PATH = "/api/v1/probe/whoami";
     private static final String DENIED_PATH = "/api/v1/probe/denied";
+    private static final String ADJUST_PATH = "/api/v1/probe/stock/{locationId}/adjust";
+    private static final String CAN_ADJUST_STOCK = "@authz.can('STOCK_ADJUST', #locationId)";
+    private static final UUID ASSIGNED_LOCATION = UUID.fromString("0190a1b2-0000-7000-8000-00000000000a");
+    private static final UUID OTHER_LOCATION = UUID.fromString("0190a1b2-0000-7000-8000-00000000000b");
     private static final String PUBLIC_PATH = "/api/v1/probe/public/ping";
     private static final String PUBLIC_PATTERN = "/api/v1/probe/public/**";
     private static final String OUTSIDE_PATH = "/outside/ping";
@@ -294,6 +303,40 @@ class SecurityFilterChainIntegrationTest {
     void methodSecurityDenialIsForbidden() throws Exception {
         expectForbidden(mvc.perform(get(DENIED_PATH).header(HttpHeaders.AUTHORIZATION,
                 bearer(TOKENS.sign(claims())))));
+    }
+
+    /**
+     * Lists who may adjust stock where: an Owner of every location anywhere, a Manager only at their location, Sales
+     * nowhere.
+     *
+     * @return the {@code acl} key, the role held there, the location acted on, and the expected status
+     */
+    static Stream<Arguments> stockAdjusters() {
+        String assigned = ASSIGNED_LOCATION.toString();
+        return Stream.of(
+                Arguments.of(ALL_LOCATIONS, Role.OWNER, OTHER_LOCATION, HttpStatus.OK),
+                Arguments.of(assigned, Role.MANAGER, ASSIGNED_LOCATION, HttpStatus.OK),
+                Arguments.of(assigned, Role.MANAGER, OTHER_LOCATION, HttpStatus.FORBIDDEN),
+                Arguments.of(assigned, Role.SALES, ASSIGNED_LOCATION, HttpStatus.FORBIDDEN));
+    }
+
+    /**
+     * Verifies {@code @PreAuthorize} with the {@code authz} bean checks the token's role at the location acted on.
+     *
+     * @param location the {@code acl} key the role is held for
+     * @param role     the role held there
+     * @param target   the location acted on
+     * @param expected the expected status
+     * @throws Exception when the request fails
+     */
+    @ParameterizedTest(name = "{1} at {0} adjusting {2} -> {3}")
+    @MethodSource("stockAdjusters")
+    void permissionIsCheckedAtLocation(String location, Role role, UUID target, HttpStatus expected)
+            throws Exception {
+        String token = TOKENS.sign(claims().claim(CLAIM_ACL, Map.of(location, role.name())));
+
+        mvc.perform(get(ADJUST_PATH, target).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(status().is(expected.value()));
     }
 
     /**
@@ -546,6 +589,18 @@ class SecurityFilterChainIntegrationTest {
         @GetMapping(DENIED_PATH)
         @PreAuthorize("denyAll()")
         String denied() {
+            return PONG;
+        }
+
+        /**
+         * Adjusts stock at {@code locationId}, for callers holding {@code STOCK_ADJUST} there.
+         *
+         * @param locationId the location acted on
+         * @return a fixed reply
+         */
+        @GetMapping(ADJUST_PATH)
+        @PreAuthorize(CAN_ADJUST_STOCK)
+        String adjust(@PathVariable UUID locationId) {
             return PONG;
         }
 

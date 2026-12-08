@@ -2,10 +2,10 @@ package com.crateo.platform.security.actor;
 
 import com.crateo.platform.core.actor.CurrentActor;
 import com.crateo.platform.security.authentication.CrateoAuthentication;
+import com.crateo.platform.security.authentication.CrateoPrincipal;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * The current actor is the user whose access token authenticated the current request. Work with no such request
@@ -15,8 +15,6 @@ public class SecurityCurrentActor implements CurrentActor {
 
     @Override
     public @NonNull Optional<UUID> userId() {
-        return SecurityContextHolder.getContext().getAuthentication() instanceof CrateoAuthentication authentication
-                ? Optional.of(authentication.crateoPrincipal().userId())
-                : Optional.empty();
+        return CrateoAuthentication.currentPrincipal().map(CrateoPrincipal::userId);
     }
 }

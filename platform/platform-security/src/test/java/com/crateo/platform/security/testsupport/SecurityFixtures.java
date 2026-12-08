@@ -84,6 +84,16 @@ public final class SecurityFixtures {
     }
 
     /**
+     * Returns an authenticated {@code CrateoAuthentication} for a user holding the roles in {@code acl}.
+     *
+     * @param acl the role per location key ({@code *} or a location ID)
+     * @return the authentication
+     */
+    public static CrateoAuthentication authentication(Map<String, Role> acl) {
+        return new CrateoAuthentication(jwt(validClaims()), new CrateoPrincipal(USER_ID, TENANT, acl, AUTH_VERSION));
+    }
+
+    /**
      * Asserts that {@code call} fails with {@code COMMON_VALIDATION_FAILED}.
      *
      * @param call the call

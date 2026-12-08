@@ -16,9 +16,9 @@ public enum Role {
     /** Sells at the assigned locations: customers, sales orders, invoices and payments there. */
     SALES,
 
-    /** Buys stock: suppliers, purchase orders and receiving, and sees stock at every location. */
+    /** Buys stock: suppliers and purchase orders, receiving at the assigned locations; sees stock everywhere. */
     PROCUREMENT,
 
     /** Keeps the books: invoices, payments, voids, reversals and reports, at every location. */
-    ACCOUNTANT
+    ACCOUNTANT,
 }
