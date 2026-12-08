@@ -111,6 +111,26 @@ crateo:
         schema: crateo_verification
         username: ${CRATEO_DB_VERIFICATION_USER:crateo_verification}
         password: ${CRATEO_DB_VERIFICATION_PASSWORD:crateo_verification_local}
+
+  # Nightly deletion of expired outbox_event, processed_event and idempotency_record rows, in every module that has
+  # them. Every instance schedules it; a Redis lock (crateo:platform:job:RETENTION) lets only one instance run it.
+  retention:
+    enabled: ${CRATEO_RETENTION_ENABLED:true}
+    cron: ${CRATEO_RETENTION_CRON:0 0 3 * * *}
+    zone: Africa/Lagos
+    outbox-event: 7d
+    # One day longer than Kafka's 7-day topic retention, which can keep events a little longer.
+    processed-event: 8d
+    idempotency-record: 7d
+    batch-size: 1000
+    max-batches-per-run: 1000
+    # ttl outlives the slowest run. When Redis fails, the lock is tried 4 times in all, waiting 1s, 2s, then 4s.
+    lock:
+      ttl: 1h
+      attempts: 4
+      retry-delay: 1s
+      retry-multiplier: 2.0
+
   socketio:
     port: ${CRATEO_SOCKETIO_PORT:9099}
 
