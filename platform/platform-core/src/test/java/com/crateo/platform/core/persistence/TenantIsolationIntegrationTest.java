@@ -1,6 +1,7 @@
 package com.crateo.platform.core.persistence;
 
 import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
+import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.moduleSettings;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -12,13 +13,10 @@ import com.crateo.platform.core.persistence.tenantentity.TenantNote;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
-import java.nio.ByteBuffer;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,7 +52,6 @@ import org.testcontainers.mysql.MySQLContainer;
 class TenantIsolationIntegrationTest {
 
     private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final String ROOT_USER = "root";
     private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String MODULE = "tenancy";
@@ -62,13 +59,9 @@ class TenantIsolationIntegrationTest {
     private static final String USER = "crateo_tenancy";
     private static final String PASSWORD = "tenancy-secret";
     private static final String ENTITY_PACKAGE = "com.crateo.platform.core.persistence.tenantentity";
-    private static final String CREATE_SCHEMA_SQL = "CREATE DATABASE %s";
-    private static final String CREATE_USER_SQL = "CREATE USER '%s'@'%%' IDENTIFIED BY '%s'";
-    private static final String GRANT_SQL = "GRANT ALL PRIVILEGES ON %s.* TO '%s'@'%%'";
     private static final String STORED_BUSINESS_SQL = "SELECT business_id FROM tenant_note WHERE id = ?";
     private static final String ALL_NOTES_JPQL = "SELECT n FROM TenantNote n";
     private static final int FIRST = 1;
-    private static final int UUID_BYTES = 16;
     /** Hibernate's message when a session over {@code @TenantId} entities has no tenant. */
     private static final String HIBERNATE_NO_TENANT = "no tenant identifier specified";
 
@@ -88,7 +81,7 @@ class TenantIsolationIntegrationTest {
      */
     @BeforeAll
     static void setUp() throws Exception {
-        createModuleSchema();
+        createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
         ModulePersistenceFactory factory = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
                 MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(),
                 Map.of(MODULE, moduleSettings(SCHEMA, USER, PASSWORD))));
@@ -274,49 +267,11 @@ class TenantIsolationIntegrationTest {
     private static UUID storedBusinessId(UUID noteId) throws SQLException {
         try (Connection connection = dataSource.getConnection();
              PreparedStatement statement = connection.prepareStatement(STORED_BUSINESS_SQL)) {
-            statement.setBytes(FIRST, toBytes(noteId));
+            statement.setBytes(FIRST, UuidBytes.toBytes(noteId));
             try (ResultSet row = statement.executeQuery()) {
                 assertThat(row.next()).isTrue();
-                return fromBytes(row.getBytes(FIRST));
+                return UuidBytes.fromBytes(row.getBytes(FIRST));
             }
-        }
-    }
-
-    /**
-     * Returns the 16 bytes {@code BINARY(16)} stores for {@code id}.
-     *
-     * @param id the UUID
-     * @return its bytes, most significant first
-     */
-    private static byte[] toBytes(UUID id) {
-        return ByteBuffer.allocate(UUID_BYTES)
-                .putLong(id.getMostSignificantBits())
-                .putLong(id.getLeastSignificantBits())
-                .array();
-    }
-
-    /**
-     * Returns the UUID stored as {@code bytes} in a {@code BINARY(16)} column.
-     *
-     * @param bytes the 16 bytes, most significant first
-     * @return the UUID
-     */
-    private static UUID fromBytes(byte[] bytes) {
-        ByteBuffer buffer = ByteBuffer.wrap(bytes);
-        return new UUID(buffer.getLong(), buffer.getLong());
-    }
-
-    /**
-     * As root, creates the module's schema and a user granted that schema only.
-     *
-     * @throws SQLException when a statement fails
-     */
-    private static void createModuleSchema() throws SQLException {
-        try (Connection root = DriverManager.getConnection(MYSQL.getJdbcUrl(), ROOT_USER, MYSQL.getPassword());
-             Statement statement = root.createStatement()) {
-            statement.execute(String.format(CREATE_SCHEMA_SQL, SCHEMA));
-            statement.execute(String.format(CREATE_USER_SQL, USER, PASSWORD));
-            statement.execute(String.format(GRANT_SQL, SCHEMA, USER));
         }
     }
 }

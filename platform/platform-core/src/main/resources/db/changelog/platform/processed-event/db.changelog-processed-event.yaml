@@ -1,0 +1,7 @@
+# The processed_event table, shared by every consuming module (customer, inventory, notification, order, report,
+# transaction). Each module's master changelog includes this file, so its schema gets the table and records each change
+# in its own DATABASECHANGELOG. One file per change in changes/, listed here in order; never edit a merged change file.
+databaseChangeLog:
+  - include:
+      file: changes/001-create-processed-event.yaml
+      relativeToChangelogFile: true

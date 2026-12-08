@@ -5,11 +5,15 @@ import static com.crateo.auth.core.AuthConstants.AUTH_DATA_SOURCE;
 import static com.crateo.auth.core.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
 import static com.crateo.auth.core.AuthConstants.AUTH_LIQUIBASE;
 import static com.crateo.auth.core.AuthConstants.AUTH_MODULE;
+import static com.crateo.auth.core.AuthConstants.AUTH_OUTBOX_WRITER;
 import static com.crateo.auth.core.AuthConstants.AUTH_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,14 +38,17 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class AuthPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final OutboxFactory outbox;
 
     /**
      * Creates the configuration.
      *
      * @param persistence the shared factory that builds each module's persistence beans
+     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
      */
-    public AuthPersistenceConfig(ModulePersistenceFactory persistence) {
+    public AuthPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
         this.persistence = persistence;
+        this.outbox = outbox;
     }
 
     /**
@@ -88,5 +95,17 @@ public class AuthPersistenceConfig {
     JpaTransactionManager authTransactionManager(
             @Qualifier(AUTH_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
         return persistence.transactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Creates the auth module's outbox writer, which writes its domain events to {@code outbox_event} inside the
+     * caller's {@code @AuthTransactional} transaction.
+     *
+     * @param dataSource the auth pool
+     * @return the outbox writer
+     */
+    @Bean(name = AUTH_OUTBOX_WRITER)
+    OutboxWriter authOutboxWriter(@Qualifier(AUTH_DATA_SOURCE) DataSource dataSource) {
+        return outbox.outboxWriter(AUTH_MODULE, dataSource);
     }
 }

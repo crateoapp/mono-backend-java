@@ -5,11 +5,15 @@ import static com.crateo.report.core.ReportConstants.REPORT_DATA_SOURCE;
 import static com.crateo.report.core.ReportConstants.REPORT_ENTITY_MANAGER_FACTORY;
 import static com.crateo.report.core.ReportConstants.REPORT_LIQUIBASE;
 import static com.crateo.report.core.ReportConstants.REPORT_MODULE;
+import static com.crateo.report.core.ReportConstants.REPORT_PROCESSED_EVENTS;
 import static com.crateo.report.core.ReportConstants.REPORT_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,14 +38,17 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class ReportPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final OutboxFactory outbox;
 
     /**
      * Creates the configuration.
      *
      * @param persistence the shared factory that builds each module's persistence beans
+     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
      */
-    public ReportPersistenceConfig(ModulePersistenceFactory persistence) {
+    public ReportPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
         this.persistence = persistence;
+        this.outbox = outbox;
     }
 
     /**
@@ -88,5 +95,17 @@ public class ReportPersistenceConfig {
     JpaTransactionManager reportTransactionManager(
             @Qualifier(REPORT_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
         return persistence.transactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Creates the report module's record of processed events, which its Kafka consumers mark inside the same
+     * {@code @ReportTransactional} transaction as their side effect.
+     *
+     * @param dataSource the report pool
+     * @return the record of processed events
+     */
+    @Bean(name = REPORT_PROCESSED_EVENTS)
+    ProcessedEvents reportProcessedEvents(@Qualifier(REPORT_DATA_SOURCE) DataSource dataSource) {
+        return outbox.processedEvents(REPORT_MODULE, dataSource);
     }
 }

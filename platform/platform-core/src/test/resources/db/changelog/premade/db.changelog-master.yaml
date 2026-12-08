@@ -1,0 +1,7 @@
+# Test changelog for module "premade" (OutboxIntegrationTest only): its outbox tables exist before Liquibase runs,
+# so both shared changesets must be marked as ran instead of failing.
+databaseChangeLog:
+  - include:
+      file: db/changelog/platform/outbox/db.changelog-outbox.yaml
+  - include:
+      file: db/changelog/platform/processed-event/db.changelog-processed-event.yaml

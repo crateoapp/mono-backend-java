@@ -1,0 +1,46 @@
+# Creates processed_event: one row per (event, consumer) handled, so redelivered events are skipped (design doc §6).
+databaseChangeLog:
+  - changeSet:
+      id: platform-processed-event-001-create-processed-event
+      author: crateo
+      comment: >-
+        Rollback drops the table and its rows, after which already-processed events would be handled again if
+        redelivered.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: processed_event
+      changes:
+        - createTable:
+            tableName: processed_event
+            columns:
+              - column:
+                  name: event_id
+                  type: BINARY(16)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_processed_event
+                    nullable: false
+              - column:
+                  name: consumer
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_processed_event
+                    nullable: false
+              - column:
+                  name: processed_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: processed_event
+            indexName: ix_processed_event_processed_at
+            columns:
+              - column:
+                  name: processed_at
+      rollback:
+        - dropTable:
+            tableName: processed_event

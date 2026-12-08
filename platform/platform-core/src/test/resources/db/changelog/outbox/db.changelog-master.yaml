@@ -1,0 +1,6 @@
+# Test changelog for module "outbox" (OutboxIntegrationTest only): a producing and consuming module.
+databaseChangeLog:
+  - include:
+      file: db/changelog/platform/outbox/db.changelog-outbox.yaml
+  - include:
+      file: db/changelog/platform/processed-event/db.changelog-processed-event.yaml
