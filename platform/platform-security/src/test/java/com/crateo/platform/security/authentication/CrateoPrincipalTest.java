@@ -27,13 +27,14 @@ class CrateoPrincipalTest {
      */
     @Test
     void keepsUnmodifiableCopyOfAcl() {
+        String location = LOCATION_ID.toString();
         Map<String, Role> acl = new HashMap<>(OWNER_EVERYWHERE);
         CrateoPrincipal principal = new CrateoPrincipal(USER_ID, TENANT, acl, AUTH_VERSION);
         Map<String, Role> kept = principal.acl();
-        acl.put(LOCATION_ID.toString(), Role.SALES);
+        acl.put(location, Role.SALES);
 
         assertThat(kept).isEqualTo(OWNER_EVERYWHERE);
-        assertThatThrownBy(() -> kept.put(LOCATION_ID.toString(), Role.SALES))
+        assertThatThrownBy(() -> kept.put(location, Role.SALES))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 
