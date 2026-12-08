@@ -21,6 +21,7 @@ import com.crateo.verification.core.persistence.VerificationTransactional;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.lang.annotation.Annotation;
 import java.util.List;
@@ -35,6 +36,10 @@ import java.util.List;
  * @param entityManagerFactory     the bean name of the module's {@code EntityManagerFactory}
  * @param transactionManager       the bean name of the module's transaction manager
  * @param transactionalAnnotation  the module's {@code @<Module>Transactional} annotation
+ * @param outboxWriter             the bean name of the module's {@code OutboxWriter}, or {@code null} when the module
+ *                                 produces no events
+ * @param processedEvents          the bean name of the module's {@code ProcessedEvents}, or {@code null} when the
+ *                                 module consumes no events
  */
 public record ModuleWiring(
         @NotBlank String module,
@@ -42,38 +47,44 @@ public record ModuleWiring(
         @NotBlank String liquibase,
         @NotBlank String entityManagerFactory,
         @NotBlank String transactionManager,
-        @NotNull Class<? extends Annotation> transactionalAnnotation
+        @NotNull Class<? extends Annotation> transactionalAnnotation,
+        @Nullable String outboxWriter,
+        @Nullable String processedEvents
 ) {
 
     /** All nine modules, in the order AGENTS.md lists them. */
     public static final List<ModuleWiring> ALL = List.of(
             new ModuleWiring(AuthConstants.AUTH_MODULE, AuthConstants.AUTH_DATA_SOURCE, AuthConstants.AUTH_LIQUIBASE,
                     AuthConstants.AUTH_ENTITY_MANAGER_FACTORY, AuthConstants.AUTH_TRANSACTION_MANAGER,
-                    AuthTransactional.class),
+                    AuthTransactional.class, AuthConstants.AUTH_OUTBOX_WRITER, null),
             new ModuleWiring(CustomerConstants.CUSTOMER_MODULE, CustomerConstants.CUSTOMER_DATA_SOURCE, CustomerConstants.CUSTOMER_LIQUIBASE,
                     CustomerConstants.CUSTOMER_ENTITY_MANAGER_FACTORY, CustomerConstants.CUSTOMER_TRANSACTION_MANAGER,
-                    CustomerTransactional.class),
+                    CustomerTransactional.class, CustomerConstants.CUSTOMER_OUTBOX_WRITER,
+                    CustomerConstants.CUSTOMER_PROCESSED_EVENTS),
             new ModuleWiring(OrderConstants.ORDER_MODULE, OrderConstants.ORDER_DATA_SOURCE, OrderConstants.ORDER_LIQUIBASE,
                     OrderConstants.ORDER_ENTITY_MANAGER_FACTORY, OrderConstants.ORDER_TRANSACTION_MANAGER,
-                    OrderTransactional.class),
+                    OrderTransactional.class, OrderConstants.ORDER_OUTBOX_WRITER, OrderConstants.ORDER_PROCESSED_EVENTS),
             new ModuleWiring(InventoryConstants.INVENTORY_MODULE, InventoryConstants.INVENTORY_DATA_SOURCE, InventoryConstants.INVENTORY_LIQUIBASE,
                     InventoryConstants.INVENTORY_ENTITY_MANAGER_FACTORY, InventoryConstants.INVENTORY_TRANSACTION_MANAGER,
-                    InventoryTransactional.class),
+                    InventoryTransactional.class, InventoryConstants.INVENTORY_OUTBOX_WRITER,
+                    InventoryConstants.INVENTORY_PROCESSED_EVENTS),
             new ModuleWiring(TransactionConstants.TRANSACTION_MODULE, TransactionConstants.TRANSACTION_DATA_SOURCE, TransactionConstants.TRANSACTION_LIQUIBASE,
                     TransactionConstants.TRANSACTION_ENTITY_MANAGER_FACTORY, TransactionConstants.TRANSACTION_TRANSACTION_MANAGER,
-                    TransactionTransactional.class),
+                    TransactionTransactional.class, TransactionConstants.TRANSACTION_OUTBOX_WRITER,
+                    TransactionConstants.TRANSACTION_PROCESSED_EVENTS),
             new ModuleWiring(ReportConstants.REPORT_MODULE, ReportConstants.REPORT_DATA_SOURCE, ReportConstants.REPORT_LIQUIBASE,
                     ReportConstants.REPORT_ENTITY_MANAGER_FACTORY, ReportConstants.REPORT_TRANSACTION_MANAGER,
-                    ReportTransactional.class),
+                    ReportTransactional.class, null, ReportConstants.REPORT_PROCESSED_EVENTS),
             new ModuleWiring(AiConstants.AI_MODULE, AiConstants.AI_DATA_SOURCE, AiConstants.AI_LIQUIBASE,
                     AiConstants.AI_ENTITY_MANAGER_FACTORY, AiConstants.AI_TRANSACTION_MANAGER,
-                    AiTransactional.class),
+                    AiTransactional.class, null, null),
             new ModuleWiring(NotificationConstants.NOTIFICATION_MODULE, NotificationConstants.NOTIFICATION_DATA_SOURCE, NotificationConstants.NOTIFICATION_LIQUIBASE,
                     NotificationConstants.NOTIFICATION_ENTITY_MANAGER_FACTORY, NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER,
-                    NotificationTransactional.class),
+                    NotificationTransactional.class, null,
+                    NotificationConstants.NOTIFICATION_PROCESSED_EVENTS),
             new ModuleWiring(VerificationConstants.VERIFICATION_MODULE, VerificationConstants.VERIFICATION_DATA_SOURCE, VerificationConstants.VERIFICATION_LIQUIBASE,
                     VerificationConstants.VERIFICATION_ENTITY_MANAGER_FACTORY, VerificationConstants.VERIFICATION_TRANSACTION_MANAGER,
-                    VerificationTransactional.class));
+                    VerificationTransactional.class, null, null));
 
     /**
      * Returns the module name, used as the parameterized test's display name.

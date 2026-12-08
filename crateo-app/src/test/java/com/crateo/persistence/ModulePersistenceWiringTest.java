@@ -6,18 +6,27 @@ import static com.crateo.platform.core.CoreConstants.POOL_NAME_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.crateo.platform.contracts.event.DomainEvent;
+import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.outbox.OutboxWriter;
+import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.CrateoDatabaseProperties;
 import com.crateo.platform.core.persistence.ModuleDatabaseProperties;
+import com.crateo.platform.core.tenant.TenantContext;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.lang.reflect.Method;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
+import java.util.function.Supplier;
 import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -37,6 +46,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ReflectionUtils;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -72,6 +82,14 @@ class ModulePersistenceWiringTest {
     private static final String CHANGELOG_LOCK_SQL = "SELECT COUNT(*) FROM DATABASECHANGELOGLOCK";
     private static final String ONE_LOCK_ROW = "1";
     private static final int FIRST_COLUMN = 1;
+    private static final String TABLE_EXISTS_SQL =
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?";
+    private static final String OUTBOX_TABLE = "outbox_event";
+    private static final String PROCESSED_TABLE = "processed_event";
+    private static final String TABLE_PRESENT = "1";
+    private static final String TABLE_ABSENT = "0";
+    private static final String CONSUMER = "wiring.probe";
+    private static final long AGGREGATE_VERSION = 0L;
     private static final List<ModuleWiring> MODULES = ModuleWiring.ALL;
 
     @Container
@@ -197,6 +215,77 @@ class ModulePersistenceWiringTest {
     }
 
     /**
+     * Verifies there is one {@code OutboxWriter} per producing module and one {@code ProcessedEvents} per consuming
+     * module, and no others.
+     */
+    @Test
+    void outboxBeansMatchProducersAndConsumers() {
+        assertThat(context.getBeansOfType(OutboxWriter.class).keySet()).containsExactlyInAnyOrderElementsOf(
+                MODULES.stream().map(ModuleWiring::outboxWriter).filter(Objects::nonNull).toList());
+        assertThat(context.getBeansOfType(ProcessedEvents.class).keySet()).containsExactlyInAnyOrderElementsOf(
+                MODULES.stream().map(ModuleWiring::processedEvents).filter(Objects::nonNull).toList());
+    }
+
+    /**
+     * Verifies the module's schema has {@code outbox_event} exactly when it produces events, and
+     * {@code processed_event} exactly when it consumes them.
+     *
+     * @param wiring the module under test
+     * @throws SQLException when a query fails
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void outboxTablesMatchRole(ModuleWiring wiring) throws SQLException {
+        HikariDataSource dataSource = context.getBean(wiring.dataSource(), HikariDataSource.class);
+
+        assertThat(tableCount(dataSource, OUTBOX_TABLE))
+                .isEqualTo(Objects.nonNull(wiring.outboxWriter()) ? TABLE_PRESENT : TABLE_ABSENT);
+        assertThat(tableCount(dataSource, PROCESSED_TABLE))
+                .isEqualTo(Objects.nonNull(wiring.processedEvents()) ? TABLE_PRESENT : TABLE_ABSENT);
+    }
+
+    /**
+     * Verifies a producing module's writer joins a transaction of the module's own transaction manager: the write
+     * inside it succeeds (rolled back afterwards).
+     *
+     * @param wiring the module under test
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void outboxWriterJoinsOwnTransaction(ModuleWiring wiring) {
+        String writerName = wiring.outboxWriter();
+        if (Objects.isNull(writerName)) {
+            return;
+        }
+        OutboxWriter writer = context.getBean(writerName, OutboxWriter.class);
+
+        UUID eventId = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
+                () -> writer.write(new WiringProbed(wiring.module()), AGGREGATE_VERSION)));
+
+        assertThat(eventId).isNotNull();
+    }
+
+    /**
+     * Verifies a consuming module's record of processed events joins a transaction of the module's own transaction
+     * manager: the first marker inside it is new (rolled back afterwards).
+     *
+     * @param wiring the module under test
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void processedEventsJoinsOwnTransaction(ModuleWiring wiring) {
+        String processedName = wiring.processedEvents();
+        if (Objects.isNull(processedName)) {
+            return;
+        }
+        ProcessedEvents processedEvents = context.getBean(processedName, ProcessedEvents.class);
+
+        Boolean first = inRolledBackTransaction(wiring, () -> processedEvents.markProcessed(CONSUMER, Ids.newId()));
+
+        assertThat(first).isTrue();
+    }
+
+    /**
      * Verifies a plain {@code @Transactional} fails on its first call, because no transaction manager is primary.
      */
     @Test
@@ -222,6 +311,43 @@ class ModulePersistenceWiringTest {
     }
 
     /**
+     * Returns the number of tables named {@code table} in the pool's schema.
+     *
+     * @param dataSource the module's pool
+     * @param table      the table name
+     * @return {@code 1} when the table exists, {@code 0} otherwise, as text
+     * @throws SQLException when the query fails
+     */
+    private static String tableCount(HikariDataSource dataSource, String table) throws SQLException {
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement statement = connection.prepareStatement(TABLE_EXISTS_SQL)) {
+            statement.setString(FIRST_COLUMN, table);
+            try (ResultSet rows = statement.executeQuery()) {
+                rows.next();
+                return rows.getString(FIRST_COLUMN);
+            }
+        }
+    }
+
+    /**
+     * Runs {@code work} in a transaction of the module's own transaction manager that always rolls back, so the
+     * probes leave no rows behind.
+     *
+     * @param wiring the module
+     * @param work   the work
+     * @param <T>    the result type
+     * @return what {@code work} returned
+     */
+    private <T> T inRolledBackTransaction(ModuleWiring wiring, Supplier<T> work) {
+        JpaTransactionManager transactionManager =
+                context.getBean(wiring.transactionManager(), JpaTransactionManager.class);
+        return new TransactionTemplate(transactionManager).execute(status -> {
+            status.setRollbackOnly();
+            return work.get();
+        });
+    }
+
+    /**
      * Adds the test-only {@code PlainTransactionalProbe} bean to the application context.
      */
     @TestConfiguration(proxyBeanMethods = false)
@@ -235,6 +361,43 @@ class ModulePersistenceWiringTest {
         @Bean
         PlainTransactionalProbe plainTransactionalProbe() {
             return new PlainTransactionalProbe();
+        }
+    }
+
+    /**
+     * A minimal event, written by each producing module's writer.
+     *
+     * @param module the producing module, used to build the topic
+     */
+    record WiringProbed(String module) implements DomainEvent {
+
+        private static final String EVENT_TYPE = "WiringProbed";
+        private static final String TOPIC_FORMAT = "crateo.%s.wiring-probed.v1";
+        private static final int VERSION = 1;
+
+        @Override
+        public String eventType() {
+            return EVENT_TYPE;
+        }
+
+        @Override
+        public int eventVersion() {
+            return VERSION;
+        }
+
+        @Override
+        public String aggregateType() {
+            return EVENT_TYPE;
+        }
+
+        @Override
+        public String aggregateId() {
+            return module;
+        }
+
+        @Override
+        public String topic() {
+            return String.format(TOPIC_FORMAT, module);
         }
     }
 }

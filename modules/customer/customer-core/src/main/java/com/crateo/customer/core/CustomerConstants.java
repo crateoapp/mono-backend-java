@@ -13,6 +13,8 @@ public final class CustomerConstants {
     public static final String CUSTOMER_LIQUIBASE = "customerLiquibase";
     public static final String CUSTOMER_ENTITY_MANAGER_FACTORY = "customerEntityManagerFactory";
     public static final String CUSTOMER_TRANSACTION_MANAGER = "customerTransactionManager";
+    public static final String CUSTOMER_OUTBOX_WRITER = "customerOutboxWriter";
+    public static final String CUSTOMER_PROCESSED_EVENTS = "customerProcessedEvents";
 
     /**
      * Not instantiable.

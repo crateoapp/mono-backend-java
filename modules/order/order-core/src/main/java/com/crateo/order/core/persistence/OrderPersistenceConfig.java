@@ -5,11 +5,17 @@ import static com.crateo.order.core.OrderConstants.ORDER_DATA_SOURCE;
 import static com.crateo.order.core.OrderConstants.ORDER_ENTITY_MANAGER_FACTORY;
 import static com.crateo.order.core.OrderConstants.ORDER_LIQUIBASE;
 import static com.crateo.order.core.OrderConstants.ORDER_MODULE;
+import static com.crateo.order.core.OrderConstants.ORDER_OUTBOX_WRITER;
+import static com.crateo.order.core.OrderConstants.ORDER_PROCESSED_EVENTS;
 import static com.crateo.order.core.OrderConstants.ORDER_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.OutboxWriter;
+import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,14 +40,17 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class OrderPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final OutboxFactory outbox;
 
     /**
      * Creates the configuration.
      *
      * @param persistence the shared factory that builds each module's persistence beans
+     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
      */
-    public OrderPersistenceConfig(ModulePersistenceFactory persistence) {
+    public OrderPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
         this.persistence = persistence;
+        this.outbox = outbox;
     }
 
     /**
@@ -88,5 +97,29 @@ public class OrderPersistenceConfig {
     JpaTransactionManager orderTransactionManager(
             @Qualifier(ORDER_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
         return persistence.transactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Creates the order module's outbox writer, which writes its domain events to {@code outbox_event} inside the
+     * caller's {@code @OrderTransactional} transaction.
+     *
+     * @param dataSource the order pool
+     * @return the outbox writer
+     */
+    @Bean(name = ORDER_OUTBOX_WRITER)
+    OutboxWriter orderOutboxWriter(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
+        return outbox.outboxWriter(ORDER_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the order module's record of processed events, which its Kafka consumers mark inside the same
+     * {@code @OrderTransactional} transaction as their side effect.
+     *
+     * @param dataSource the order pool
+     * @return the record of processed events
+     */
+    @Bean(name = ORDER_PROCESSED_EVENTS)
+    ProcessedEvents orderProcessedEvents(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
+        return outbox.processedEvents(ORDER_MODULE, dataSource);
     }
 }

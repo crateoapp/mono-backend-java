@@ -1,0 +1,70 @@
+# Creates outbox_event: rows written in the business transaction and published by Debezium (design doc §6).
+databaseChangeLog:
+  - changeSet:
+      id: platform-outbox-001-create-outbox-event
+      author: crateo
+      comment: >-
+        Rollback drops the table and any rows still in it; events already published to Kafka are unaffected.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: outbox_event
+      changes:
+        - createTable:
+            tableName: outbox_event
+            columns:
+              - column:
+                  name: event_id
+                  type: BINARY(16)
+                  remarks: UUIDv7; consumers dedupe on it
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: aggregate_type
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: aggregate_id
+                  type: VARCHAR(64)
+                  remarks: Kafka message key
+                  constraints:
+                    nullable: false
+              - column:
+                  name: event_type
+                  type: VARCHAR(128)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: topic
+                  type: VARCHAR(255)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: payload
+                  type: JSON
+                  remarks: the event envelope
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: outbox_event
+            indexName: ix_outbox_created
+            columns:
+              - column:
+                  name: created_at
+      rollback:
+        - dropTable:
+            tableName: outbox_event

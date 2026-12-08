@@ -13,6 +13,8 @@ public final class OrderConstants {
     public static final String ORDER_LIQUIBASE = "orderLiquibase";
     public static final String ORDER_ENTITY_MANAGER_FACTORY = "orderEntityManagerFactory";
     public static final String ORDER_TRANSACTION_MANAGER = "orderTransactionManager";
+    public static final String ORDER_OUTBOX_WRITER = "orderOutboxWriter";
+    public static final String ORDER_PROCESSED_EVENTS = "orderProcessedEvents";
 
     /**
      * Not instantiable.

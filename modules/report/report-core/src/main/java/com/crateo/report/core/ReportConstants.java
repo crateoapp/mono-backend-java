@@ -13,6 +13,7 @@ public final class ReportConstants {
     public static final String REPORT_LIQUIBASE = "reportLiquibase";
     public static final String REPORT_ENTITY_MANAGER_FACTORY = "reportEntityManagerFactory";
     public static final String REPORT_TRANSACTION_MANAGER = "reportTransactionManager";
+    public static final String REPORT_PROCESSED_EVENTS = "reportProcessedEvents";
 
     /**
      * Not instantiable.

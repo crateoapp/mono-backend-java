@@ -13,6 +13,7 @@ public final class NotificationConstants {
     public static final String NOTIFICATION_LIQUIBASE = "notificationLiquibase";
     public static final String NOTIFICATION_ENTITY_MANAGER_FACTORY = "notificationEntityManagerFactory";
     public static final String NOTIFICATION_TRANSACTION_MANAGER = "notificationTransactionManager";
+    public static final String NOTIFICATION_PROCESSED_EVENTS = "notificationProcessedEvents";
 
     /**
      * Not instantiable.
