@@ -2,6 +2,7 @@ package com.crateo.platform.security.config;
 
 import static com.crateo.platform.security.SecurityConstants.DEFAULT_CLOCK_SKEW;
 import static com.crateo.platform.security.SecurityConstants.DEFAULT_JWK_SET_TIMEOUT;
+import static com.crateo.platform.security.SecurityConstants.DEFAULT_REVOCATION_TIMEOUT;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.AUDIENCE;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.ISSUER;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -39,7 +40,7 @@ class CrateoSecurityPropertiesTest {
 
     /**
      * Verifies the required settings bind, and every optional one takes its default: 15 s clock skew, 5 s key
-     * fetch timeout, no CORS origins, revocation on.
+     * fetch timeout, no CORS origins, revocation on with a 250 ms timeout.
      */
     @Test
     void requiredSettingsBindWithDefaults() {
@@ -54,6 +55,7 @@ class CrateoSecurityPropertiesTest {
             assertThat(properties.publicPaths()).containsExactly(PUBLIC_PATH);
             assertThat(properties.cors().allowedOrigins()).isEmpty();
             assertThat(properties.revocation().enabled()).isTrue();
+            assertThat(properties.revocation().timeout()).isEqualTo(duration(DEFAULT_REVOCATION_TIMEOUT));
         });
     }
 

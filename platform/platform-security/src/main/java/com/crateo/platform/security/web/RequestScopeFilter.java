@@ -47,8 +47,10 @@ public class RequestScopeFilter extends OncePerRequestFilter {
             return;
         }
         CrateoPrincipal principal = authentication.crateoPrincipal();
-        try (MDC.MDCCloseable business = MDC.putCloseable(MDC_BUSINESS_ID, principal.tenant().value().toString());
-             MDC.MDCCloseable user = MDC.putCloseable(MDC_USER_ID, principal.userId().toString())) {
+        String businessId = principal.tenant().value().toString();
+        try (MDC.MDCCloseable ignoredBusiness = MDC.putCloseable(MDC_BUSINESS_ID, businessId);
+             MDC.MDCCloseable ignoredUser = MDC.putCloseable(MDC_USER_ID, principal.userId().toString())
+        ) {
             proceedAs(principal.tenant(), request, response, chain);
         }
     }

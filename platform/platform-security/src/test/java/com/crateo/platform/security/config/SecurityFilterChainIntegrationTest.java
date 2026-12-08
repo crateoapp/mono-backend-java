@@ -5,6 +5,7 @@ import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FO
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
+import static com.crateo.platform.security.SecurityConstants.DEFAULT_REVOCATION_TIMEOUT;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_FORBIDDEN;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_UNAUTHENTICATED;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.AUDIENCE;
@@ -50,9 +51,11 @@ import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.convert.DurationStyle;
 import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -371,6 +374,18 @@ class SecurityFilterChainIntegrationTest {
     @Test
     void noGeneratedUser() {
         assertThat(context.getBeanNamesForType(UserDetailsService.class)).isEmpty();
+    }
+
+    /**
+     * Verifies the Redis client waits no longer than {@code crateo.security.revocation.timeout} (250 ms by default)
+     * for a command, instead of Lettuce's 60 s.
+     */
+    @Test
+    void redisCommandTimeoutIsRevocationTimeout() {
+        LettuceConnectionFactory factory = context.getBean(LettuceConnectionFactory.class);
+
+        assertThat(factory.getClientConfiguration().getCommandTimeout())
+                .isEqualTo(DurationStyle.detectAndParse(DEFAULT_REVOCATION_TIMEOUT));
     }
 
     /**

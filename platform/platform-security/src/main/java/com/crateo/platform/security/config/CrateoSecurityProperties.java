@@ -3,6 +3,7 @@ package com.crateo.platform.security.config;
 import static com.crateo.platform.security.SecurityConstants.DEFAULT_CLOCK_SKEW;
 import static com.crateo.platform.security.SecurityConstants.DEFAULT_JWK_SET_TIMEOUT;
 import static com.crateo.platform.security.SecurityConstants.DEFAULT_REVOCATION_ENABLED;
+import static com.crateo.platform.security.SecurityConstants.DEFAULT_REVOCATION_TIMEOUT;
 import static com.crateo.platform.security.SecurityConstants.SECURITY_PROPERTIES_PREFIX;
 
 import jakarta.validation.Valid;
@@ -68,7 +69,12 @@ public record CrateoSecurityProperties(
      * The immediate-revocation check against AuthModule's authorization version in Redis.
      *
      * @param enabled {@code false} skips the check, leaving revocation to the 15-minute token lifetime
+     * @param timeout how long the check waits for Redis before accepting the token, so a slow Redis can't stall
+     *                requests; set as the Redis client's command timeout, so for now it applies to every Redis call
      */
-    public record Revocation(@DefaultValue(DEFAULT_REVOCATION_ENABLED) boolean enabled) {
+    public record Revocation(
+            @DefaultValue(DEFAULT_REVOCATION_ENABLED) boolean enabled,
+            @DefaultValue(DEFAULT_REVOCATION_TIMEOUT) @NotNull Duration timeout
+    ) {
     }
 }

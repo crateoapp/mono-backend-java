@@ -18,6 +18,7 @@ public final class SecurityConstants {
     /** Largest JWKS accepted; a real one is a few KB, so this only stops a runaway response. */
     public static final int JWK_SET_SIZE_LIMIT_BYTES = 51_200;
     public static final String DEFAULT_REVOCATION_ENABLED = "true";
+    public static final String DEFAULT_REVOCATION_TIMEOUT = "250ms";
 
     /* ---------- Routes ---------- */
     /** Every module's REST routes (AGENTS.md rule 12); anything outside them and the public paths is refused. */
