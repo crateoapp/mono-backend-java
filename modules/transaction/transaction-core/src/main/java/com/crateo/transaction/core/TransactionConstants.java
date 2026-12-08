@@ -13,6 +13,8 @@ public final class TransactionConstants {
     public static final String TRANSACTION_LIQUIBASE = "transactionLiquibase";
     public static final String TRANSACTION_ENTITY_MANAGER_FACTORY = "transactionEntityManagerFactory";
     public static final String TRANSACTION_TRANSACTION_MANAGER = "transactionTransactionManager";
+    public static final String TRANSACTION_OUTBOX_WRITER = "transactionOutboxWriter";
+    public static final String TRANSACTION_PROCESSED_EVENTS = "transactionProcessedEvents";
 
     /**
      * Not instantiable.

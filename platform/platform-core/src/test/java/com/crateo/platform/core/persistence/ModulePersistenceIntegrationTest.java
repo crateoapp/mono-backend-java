@@ -13,6 +13,7 @@ import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_SCHEMA;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.BETA_USER;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ENTITY_PACKAGE;
+import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.NO_URL_PARAMETERS;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.properties;
@@ -24,7 +25,6 @@ import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.SQLSyntaxErrorException;
@@ -58,14 +58,10 @@ import org.testcontainers.mysql.MySQLContainer;
 class ModulePersistenceIntegrationTest {
 
     private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final String ROOT_USER = "root";
     private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String READ_COMMITTED = "READ-COMMITTED";
     private static final String USER_HOST_FORMAT = "%s@%%";
-    private static final String CREATE_SCHEMA_SQL = "CREATE DATABASE %s";
-    private static final String CREATE_USER_SQL = "CREATE USER '%s'@'%%' IDENTIFIED BY '%s'";
-    private static final String GRANT_SQL = "GRANT ALL PRIVILEGES ON %s.* TO '%s'@'%%'";
     private static final String ISOLATION_SQL = "SELECT @@transaction_isolation";
     private static final String DATABASE_SQL = "SELECT DATABASE()";
     private static final String CURRENT_USER_SQL = "SELECT CURRENT_USER()";
@@ -100,8 +96,8 @@ class ModulePersistenceIntegrationTest {
      */
     @BeforeAll
     static void setUp() throws Exception {
-        createModuleSchema(ALPHA_SCHEMA, ALPHA_USER, ALPHA_PASSWORD);
-        createModuleSchema(BETA_SCHEMA, BETA_USER, BETA_PASSWORD);
+        createModuleSchema(MYSQL, ALPHA_SCHEMA, ALPHA_USER, ALPHA_PASSWORD);
+        createModuleSchema(MYSQL, BETA_SCHEMA, BETA_USER, BETA_PASSWORD);
         factory = new ModulePersistenceFactory(properties(MYSQL.getHost(), mappedPort(), URL_PARAMETERS));
         alphaDataSource = factory.dataSource(ALPHA);
         betaDataSource = factory.dataSource(BETA);
@@ -290,23 +286,6 @@ class ModulePersistenceIntegrationTest {
     private static void persist(JpaTransactionManager transactionManager, StockMovement movement) {
         EntityManagerFactory entityManagerFactory = transactionManager.getEntityManagerFactory();
         EntityManagerFactoryUtils.getTransactionalEntityManager(entityManagerFactory).persist(movement);
-    }
-
-    /**
-     * As root, creates {@code schema} and {@code user}, granting the user that schema only.
-     *
-     * @param schema   the schema to create
-     * @param user     the user to create
-     * @param password the user's password
-     * @throws SQLException when a statement fails
-     */
-    private static void createModuleSchema(String schema, String user, String password) throws SQLException {
-        try (Connection root = DriverManager.getConnection(MYSQL.getJdbcUrl(), ROOT_USER, MYSQL.getPassword());
-             Statement statement = root.createStatement()) {
-            statement.execute(String.format(CREATE_SCHEMA_SQL, schema));
-            statement.execute(String.format(CREATE_USER_SQL, user, password));
-            statement.execute(String.format(GRANT_SQL, schema, user));
-        }
     }
 
     /**

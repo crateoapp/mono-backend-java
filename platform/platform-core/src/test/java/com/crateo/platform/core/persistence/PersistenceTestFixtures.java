@@ -7,8 +7,13 @@ import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_LIFETIME;
 import static com.crateo.platform.core.CoreConstants.DEFAULT_MAX_POOL_SIZE;
 import static com.crateo.platform.core.CoreConstants.DEFAULT_MIN_IDLE;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import org.springframework.boot.convert.DurationStyle;
+import org.testcontainers.mysql.MySQLContainer;
 
 /**
  * Shared values for the persistence tests, so every test builds {@code CrateoDatabaseProperties} the same way.
@@ -30,6 +35,10 @@ final class PersistenceTestFixtures {
     static final String NO_URL_PARAMETERS = "";
     static final String BLANK = "   ";
     static final String ENTITY_PACKAGE = "com.crateo.platform.core.persistence.testentity";
+    static final String ROOT_USER = "root";
+    static final String CREATE_SCHEMA_SQL = "CREATE DATABASE %s";
+    static final String CREATE_USER_SQL = "CREATE USER '%s'@'%%' IDENTIFIED BY '%s'";
+    static final String GRANT_SQL = "GRANT ALL PRIVILEGES ON %s.* TO '%s'@'%%'";
 
     /**
      * Not instantiable.
@@ -84,5 +93,25 @@ final class PersistenceTestFixtures {
      */
     static CrateoDatabaseProperties properties() {
         return properties(HOST, PORT, URL_PARAMETERS);
+    }
+
+    /**
+     * As root on {@code mysql}, creates {@code schema} and {@code user}, granting the user that schema only, as the
+     * init script does for each module.
+     *
+     * @param mysql    the running MySQL container
+     * @param schema   the schema to create
+     * @param user     the user to create
+     * @param password the user's password
+     * @throws SQLException when a statement fails
+     */
+    static void createModuleSchema(MySQLContainer mysql, String schema, String user, String password)
+            throws SQLException {
+        try (Connection root = DriverManager.getConnection(mysql.getJdbcUrl(), ROOT_USER, mysql.getPassword());
+             Statement statement = root.createStatement()) {
+            statement.execute(String.format(CREATE_SCHEMA_SQL, schema));
+            statement.execute(String.format(CREATE_USER_SQL, user, password));
+            statement.execute(String.format(GRANT_SQL, schema, user));
+        }
     }
 }

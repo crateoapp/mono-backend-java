@@ -5,11 +5,15 @@ import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_DA
 import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_ENTITY_MANAGER_FACTORY;
 import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_LIQUIBASE;
 import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_MODULE;
+import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_PROCESSED_EVENTS;
 import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,14 +38,17 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class NotificationPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final OutboxFactory outbox;
 
     /**
      * Creates the configuration.
      *
      * @param persistence the shared factory that builds each module's persistence beans
+     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
      */
-    public NotificationPersistenceConfig(ModulePersistenceFactory persistence) {
+    public NotificationPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
         this.persistence = persistence;
+        this.outbox = outbox;
     }
 
     /**
@@ -88,5 +95,17 @@ public class NotificationPersistenceConfig {
     JpaTransactionManager notificationTransactionManager(
             @Qualifier(NOTIFICATION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
         return persistence.transactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Creates the notification module's record of processed events, which its Kafka consumers mark inside the same
+     * {@code @NotificationTransactional} transaction as their side effect.
+     *
+     * @param dataSource the notification pool
+     * @return the record of processed events
+     */
+    @Bean(name = NOTIFICATION_PROCESSED_EVENTS)
+    ProcessedEvents notificationProcessedEvents(@Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
+        return outbox.processedEvents(NOTIFICATION_MODULE, dataSource);
     }
 }

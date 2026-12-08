@@ -5,11 +5,17 @@ import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_DATA_
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_ENTITY_MANAGER_FACTORY;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_LIQUIBASE;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_MODULE;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_OUTBOX_WRITER;
+import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_PROCESSED_EVENTS;
 import static com.crateo.transaction.core.TransactionConstants.TRANSACTION_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.OutboxWriter;
+import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -34,14 +40,17 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class TransactionPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final OutboxFactory outbox;
 
     /**
      * Creates the configuration.
      *
      * @param persistence the shared factory that builds each module's persistence beans
+     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
      */
-    public TransactionPersistenceConfig(ModulePersistenceFactory persistence) {
+    public TransactionPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
         this.persistence = persistence;
+        this.outbox = outbox;
     }
 
     /**
@@ -88,5 +97,29 @@ public class TransactionPersistenceConfig {
     JpaTransactionManager transactionTransactionManager(
             @Qualifier(TRANSACTION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
         return persistence.transactionManager(entityManagerFactory);
+    }
+
+    /**
+     * Creates the transaction module's outbox writer, which writes its domain events to {@code outbox_event} inside the
+     * caller's {@code @TransactionTransactional} transaction.
+     *
+     * @param dataSource the transaction pool
+     * @return the outbox writer
+     */
+    @Bean(name = TRANSACTION_OUTBOX_WRITER)
+    OutboxWriter transactionOutboxWriter(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
+        return outbox.outboxWriter(TRANSACTION_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the transaction module's record of processed events, which its Kafka consumers mark inside the same
+     * {@code @TransactionTransactional} transaction as their side effect.
+     *
+     * @param dataSource the transaction pool
+     * @return the record of processed events
+     */
+    @Bean(name = TRANSACTION_PROCESSED_EVENTS)
+    ProcessedEvents transactionProcessedEvents(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
+        return outbox.processedEvents(TRANSACTION_MODULE, dataSource);
     }
 }
