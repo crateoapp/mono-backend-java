@@ -1,0 +1,65 @@
+# Creates idempotency_record: the first result of each command per (tenant, operation, key), so a repeated command
+# returns it instead of running again (design doc §3 and §5).
+databaseChangeLog:
+  - changeSet:
+      id: platform-idempotency-001-create-idempotency-record
+      author: crateo
+      comment: >-
+        Rollback drops the table and its rows, after which a repeated command with an old key would run again instead
+        of returning its first result.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: idempotency_record
+      changes:
+        - createTable:
+            tableName: idempotency_record
+            columns:
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_idempotency_record
+                    nullable: false
+              - column:
+                  name: operation
+                  type: VARCHAR(64)
+                  remarks: the command's stable name, e.g. inventory.issue-stock
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_idempotency_record
+                    nullable: false
+              - column:
+                  name: idempotency_key
+                  type: VARCHAR(128)
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_idempotency_record
+                    nullable: false
+              - column:
+                  name: request_hash
+                  type: BINARY(32)
+                  remarks: SHA-256 of the first request's canonical JSON
+                  constraints:
+                    nullable: false
+              - column:
+                  name: response
+                  type: JSON
+                  remarks: the first result; set in the same transaction as the claim
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: idempotency_record
+            indexName: ix_idempotency_record_created_at
+            columns:
+              - column:
+                  name: created_at
+      rollback:
+        - dropTable:
+            tableName: idempotency_record

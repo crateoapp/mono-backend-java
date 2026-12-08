@@ -1,0 +1,8 @@
+# The idempotency_record table, shared by every module that takes commands (auth, customer, inventory, order,
+# transaction, verification). Each module's master changelog includes this file, so its schema gets the table and
+# records each change in its own DATABASECHANGELOG. One file per change in changes/, listed here in order; never edit a
+# merged change file.
+databaseChangeLog:
+  - include:
+      file: changes/001-create-idempotency-record.yaml
+      relativeToChangelogFile: true

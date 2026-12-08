@@ -7,9 +7,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.core.config.ClockConfiguration;
 import jakarta.validation.ConstraintViolationException;
-import java.time.Clock;
-import java.time.ZoneOffset;
 import javax.sql.DataSource;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
@@ -22,9 +21,9 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tests {@code OutboxConfiguration} in a minimal Spring context: the UTC clock, the factory, and method validation on
- * the factory and on writer and record beans built from it, as each module's {@code PersistenceConfig} builds them.
- * No database is used.
+ * Tests {@code OutboxConfiguration} in a minimal Spring context, with {@code ClockConfiguration} for the clock: the
+ * factory, and method validation on the factory and on writer and record beans built from it, as each module's
+ * {@code PersistenceConfig} builds them. No database is used.
  */
 class OutboxConfigurationTest {
 
@@ -34,15 +33,7 @@ class OutboxConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
-            .withUserConfiguration(OutboxConfiguration.class, ModuleBeans.class);
-
-    /**
-     * Verifies the clock is in UTC.
-     */
-    @Test
-    void clockIsUtc() {
-        runner.run(context -> assertThat(context.getBean(Clock.class).getZone()).isEqualTo(ZoneOffset.UTC));
-    }
+            .withUserConfiguration(ClockConfiguration.class, OutboxConfiguration.class, ModuleBeans.class);
 
     /**
      * Verifies the factory, writer and record beans are CGLIB proxies, which {@code @Validated} needs.

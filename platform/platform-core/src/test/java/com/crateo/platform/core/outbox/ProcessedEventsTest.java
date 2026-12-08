@@ -7,14 +7,15 @@ import static com.crateo.platform.core.outbox.OutboxTestFixtures.CLOCK;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.MODULE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
-import static com.crateo.platform.core.outbox.OutboxTestFixtures.expectValidationFailure;
-import static com.crateo.platform.core.outbox.OutboxTestFixtures.inTransactionOf;
+import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
+import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
 import com.crateo.platform.contracts.id.Ids;
-import com.crateo.platform.core.outbox.RecordingJdbcTemplate.Update;
+import com.crateo.platform.core.testsupport.RecordingJdbcTemplate;
+import com.crateo.platform.core.testsupport.RecordingJdbcTemplate.Update;
 import com.crateo.platform.core.persistence.UuidBytes;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -44,7 +45,8 @@ class ProcessedEventsTest {
 
     private final DataSource dataSource = mock(DataSource.class);
     private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
-    private final ProcessedEvents processedEvents = new ProcessedEvents(MODULE, dataSource, jdbc, CLOCK);
+    private final ProcessedEvents processedEvents =
+            new ProcessedEvents(MODULE, dataSource, new ProcessedEventRepository(jdbc), CLOCK);
 
     /**
      * Verifies the first marker is inserted with the event ID, the consumer and the clock's instant in UTC, and
@@ -130,7 +132,8 @@ class ProcessedEventsTest {
      */
     static Stream<ThrowingCallable> invalidMarkers() {
         DataSource dataSource = mock(DataSource.class);
-        ProcessedEvents processedEvents = new ProcessedEvents(MODULE, dataSource, new RecordingJdbcTemplate(), CLOCK);
+        ProcessedEvents processedEvents = new ProcessedEvents(MODULE, dataSource,
+                new ProcessedEventRepository(new RecordingJdbcTemplate()), CLOCK);
         String tooLong = StringUtils.repeat('x', MAX_CONSUMER_LENGTH + 1);
         return Stream.of(
                 () -> processedEvents.markProcessed(BLANK, Ids.newId()),
@@ -145,11 +148,11 @@ class ProcessedEventsTest {
      */
     static Stream<ThrowingCallable> invalidConstructions() {
         DataSource dataSource = mock(DataSource.class);
-        RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
+        ProcessedEventRepository repository = new ProcessedEventRepository(new RecordingJdbcTemplate());
         return Stream.of(
-                () -> new ProcessedEvents(BLANK, dataSource, jdbc, CLOCK),
-                () -> new ProcessedEvents(MODULE, null, jdbc, CLOCK),
+                () -> new ProcessedEvents(BLANK, dataSource, repository, CLOCK),
+                () -> new ProcessedEvents(MODULE, null, repository, CLOCK),
                 () -> new ProcessedEvents(MODULE, dataSource, null, CLOCK),
-                () -> new ProcessedEvents(MODULE, dataSource, jdbc, null));
+                () -> new ProcessedEvents(MODULE, dataSource, repository, null));
     }
 }

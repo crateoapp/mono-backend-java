@@ -1,5 +1,6 @@
 package com.crateo.customer.core.persistence;
 
+import static com.crateo.customer.core.CustomerConstants.CUSTOMER_COMMAND_IDEMPOTENCY;
 import static com.crateo.customer.core.CustomerConstants.CUSTOMER_CORE_PACKAGE;
 import static com.crateo.customer.core.CustomerConstants.CUSTOMER_DATA_SOURCE;
 import static com.crateo.customer.core.CustomerConstants.CUSTOMER_ENTITY_MANAGER_FACTORY;
@@ -12,6 +13,8 @@ import static com.crateo.customer.core.CustomerConstants.CUSTOMER_TRANSACTION_MA
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
@@ -40,6 +43,7 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 public class CustomerPersistenceConfig {
 
     private final ModulePersistenceFactory persistence;
+    private final IdempotencyFactory idempotency;
     private final OutboxFactory outbox;
 
     /**
@@ -47,9 +51,12 @@ public class CustomerPersistenceConfig {
      *
      * @param persistence the shared factory that builds each module's persistence beans
      * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
+     * @param idempotency the shared factory that builds each module's command idempotency
      */
-    public CustomerPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
+    public CustomerPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
+                                @NotNull IdempotencyFactory idempotency) {
         this.persistence = persistence;
+        this.idempotency = idempotency;
         this.outbox = outbox;
     }
 
@@ -121,5 +128,17 @@ public class CustomerPersistenceConfig {
     @Bean(name = CUSTOMER_PROCESSED_EVENTS)
     ProcessedEvents customerProcessedEvents(@Qualifier(CUSTOMER_DATA_SOURCE) DataSource dataSource) {
         return outbox.processedEvents(CUSTOMER_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the customer module's command idempotency, which records each command's first result in
+     * {@code idempotency_record} inside the caller's {@code @CustomerTransactional} transaction.
+     *
+     * @param dataSource the customer pool
+     * @return the command idempotency
+     */
+    @Bean(name = CUSTOMER_COMMAND_IDEMPOTENCY)
+    CommandIdempotency customerCommandIdempotency(@Qualifier(CUSTOMER_DATA_SOURCE) DataSource dataSource) {
+        return idempotency.commandIdempotency(CUSTOMER_MODULE, dataSource);
     }
 }

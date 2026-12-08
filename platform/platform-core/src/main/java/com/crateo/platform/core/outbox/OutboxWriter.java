@@ -8,11 +8,10 @@ import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
 import static com.crateo.platform.core.CoreConstants.FIELD_CURRENT_ACTOR;
 import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
 import static com.crateo.platform.core.CoreConstants.FIELD_EVENT;
-import static com.crateo.platform.core.CoreConstants.FIELD_JDBC;
 import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
+import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
 import static com.crateo.platform.core.CoreConstants.FIELD_TOPIC;
-import static com.crateo.platform.core.CoreConstants.INSERT_OUTBOX_EVENT_SQL;
 import static com.crateo.platform.core.CoreConstants.MAX_AGGREGATE_ID_LENGTH;
 import static com.crateo.platform.core.CoreConstants.MAX_AGGREGATE_TYPE_LENGTH;
 import static com.crateo.platform.core.CoreConstants.MAX_EVENT_TYPE_LENGTH;
@@ -24,21 +23,18 @@ import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.event.DomainEvent;
 import com.crateo.platform.contracts.event.EventEnvelope;
 import com.crateo.platform.core.actor.CurrentActor;
-import com.crateo.platform.core.persistence.UuidBytes;
+import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.validation.annotation.Validated;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -46,7 +42,7 @@ import tools.jackson.databind.json.JsonMapper;
  * Writes a module's domain events to its {@code outbox_event} table, inside the module's current transaction, so the
  * event exists if and only if the business change commits. Debezium then publishes each row to the topic it names;
  * application code never publishes domain events itself. One instance per producing module, built by
- * {@code OutboxFactory}.
+ * {@code OutboxFactory}; the SQL lives in {@code OutboxEventRepository}.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
  * The constructor is called with {@code new}, so its constraints are documentation and the {@code Guards} checks
@@ -57,35 +53,36 @@ public class OutboxWriter {
 
     private final String module;
     private final DataSource dataSource;
-    private final JdbcTemplate jdbc;
+    private final OutboxEventRepository outboxEventRepository;
     private final JsonMapper jsonMapper;
     private final Clock clock;
     private final ObjectProvider<CurrentActor> currentActor;
 
     /**
-     * Creates the writer for {@code module}.
+     * Creates the writer for {@code module}; only {@code OutboxFactory} calls this.
      *
-     * @param module       the module, e.g. {@code order}
-     * @param dataSource   the module's pool, whose transaction every write must join
-     * @param jdbc         runs the insert on {@code dataSource}
+     * @param module                the module, e.g. {@code order}
+     * @param dataSource            the module's pool, whose transaction every write must join
+     * @param outboxEventRepository writes {@code outbox_event} on {@code dataSource}
      * @param jsonMapper   serialises the envelope
      * @param clock        gives {@code occurredAt}
      * @param currentActor gives {@code actorUserId}, when a {@code CurrentActor} bean exists
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank or any other argument
      *                         is null
      */
-    public OutboxWriter(@NotBlank String module, @NotNull DataSource dataSource, @NotNull JdbcTemplate jdbc,
-                        @NotNull JsonMapper jsonMapper, @NotNull Clock clock,
-                        @NotNull ObjectProvider<CurrentActor> currentActor) {
+    OutboxWriter(@NotBlank String module, @NotNull DataSource dataSource,
+                 @NotNull OutboxEventRepository outboxEventRepository,
+                 @NotNull JsonMapper jsonMapper, @NotNull Clock clock,
+                 @NotNull ObjectProvider<CurrentActor> currentActor) {
         Guards.requireNotBlank(module, FIELD_MODULE);
         Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
-        Guards.requireNonNull(jdbc, FIELD_JDBC);
+        Guards.requireNonNull(outboxEventRepository, FIELD_REPOSITORY);
         Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
         Guards.requireNonNull(clock, FIELD_CLOCK);
         Guards.requireNonNull(currentActor, FIELD_CURRENT_ACTOR);
         this.module = module;
         this.dataSource = dataSource;
-        this.jdbc = jdbc;
+        this.outboxEventRepository = outboxEventRepository;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
         this.currentActor = currentActor;
@@ -110,7 +107,7 @@ public class OutboxWriter {
         ModuleTransactions.requireActive(module, dataSource);
         EventEnvelope<DomainEvent> envelope = EventEnvelope.wrap(event, TenantContext.current(), aggregateVersion,
                 clock.instant(), actorUserId().orElse(null), traceId().orElse(null));
-        insert(event.topic(), envelope);
+        outboxEventRepository.insert(event.topic(), envelope, jsonMapper.writeValueAsString(envelope));
         return envelope.eventId();
     }
 
@@ -139,25 +136,6 @@ public class OutboxWriter {
     private static void requireFits(String value, int maxLength, String name) {
         Guards.requireNotBlank(value, name);
         Guards.requireMaxLength(value, maxLength, name);
-    }
-
-    /**
-     * Inserts {@code envelope} as one {@code outbox_event} row on the transaction's connection. {@code created_at} is
-     * {@code occurredAt} as a UTC wall-clock time, matching how every {@code DATETIME(6)} column stores time.
-     *
-     * @param topic    the topic Debezium routes the row to
-     * @param envelope the envelope, also stored whole as {@code payload}
-     */
-    private void insert(String topic, EventEnvelope<DomainEvent> envelope) {
-        jdbc.update(INSERT_OUTBOX_EVENT_SQL,
-                UuidBytes.toBytes(envelope.eventId()),
-                UuidBytes.toBytes(envelope.businessId()),
-                envelope.aggregateType(),
-                envelope.aggregateId(),
-                envelope.eventType(),
-                topic,
-                jsonMapper.writeValueAsString(envelope),
-                LocalDateTime.ofInstant(envelope.occurredAt(), ZoneOffset.UTC));
     }
 
     /**

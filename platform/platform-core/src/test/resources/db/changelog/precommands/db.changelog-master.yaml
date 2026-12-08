@@ -1,0 +1,5 @@
+# Test changelog for module "precommands" (IdempotencyIntegrationTest only): its idempotency_record table exists before
+# Liquibase runs, so the shared changeset must be marked as ran instead of failing.
+databaseChangeLog:
+  - include:
+      file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml
