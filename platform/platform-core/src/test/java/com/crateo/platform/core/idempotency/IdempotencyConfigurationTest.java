@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import com.crateo.platform.core.config.ClockConfiguration;
 import com.crateo.platform.core.idempotency.IdempotencyTestFixtures.IssueStock;
 import com.crateo.platform.core.idempotency.IdempotencyTestFixtures.Issued;
+import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.ConstraintViolationException;
 import javax.sql.DataSource;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -54,6 +55,20 @@ class IdempotencyConfigurationTest {
             assertThat(context).hasNotFailed();
             assertThat(AopUtils.isCglibProxy(context.getBean(IdempotencyFactory.class))).isTrue();
             assertThat(AopUtils.isCglibProxy(context.getBean(CommandIdempotency.class))).isTrue();
+        });
+    }
+
+    /**
+     * Verifies the proxied bean returns its real module, pool and table, which the retention job reads. A
+     * {@code final} accessor would run on the proxy's own empty fields and return {@code null}.
+     */
+    @Test
+    void retainedRecordsPassThroughProxy() {
+        runner.run(context -> {
+            CommandIdempotency idempotency = context.getBean(CommandIdempotency.class);
+            assertThat(idempotency.module()).isEqualTo(MODULE);
+            assertThat(idempotency.dataSource()).isNotNull();
+            assertThat(idempotency.retainedTable()).isEqualTo(RetainedTable.IDEMPOTENCY_RECORD);
         });
     }
 
