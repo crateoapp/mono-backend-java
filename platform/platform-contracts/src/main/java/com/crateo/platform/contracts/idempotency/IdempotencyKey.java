@@ -12,6 +12,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * The key every cross-module command carries; repeating a command with the same key returns the first
@@ -23,7 +24,7 @@ import java.util.UUID;
 public record IdempotencyKey(
         @NotBlank @Size(max = MAX_IDEMPOTENCY_KEY_LENGTH)
         @Pattern(regexp = IDEMPOTENCY_KEY_REGEX)
-        String value
+        @NonNull String value
 ) {
 
     /**
@@ -45,10 +46,10 @@ public record IdempotencyKey(
      * @return the {@code IdempotencyKey}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is invalid
      */
-    public static IdempotencyKey of(
+    public static @NonNull IdempotencyKey of(
             @NotBlank @Size(max = MAX_IDEMPOTENCY_KEY_LENGTH)
             @Pattern(regexp = IDEMPOTENCY_KEY_REGEX)
-            String value
+            @NonNull String value
     ) {
         return new IdempotencyKey(value);
     }
@@ -60,7 +61,7 @@ public record IdempotencyKey(
      * @return the {@code IdempotencyKey}
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code id} is null
      */
-    public static IdempotencyKey of(@NotNull UUID id) {
+    public static @NonNull IdempotencyKey of(@NotNull @NonNull UUID id) {
         Guards.requireNonNull(id, FIELD_IDEMPOTENCY_KEY);
         return new IdempotencyKey(id.toString());
     }
@@ -71,7 +72,7 @@ public record IdempotencyKey(
      * @return {@code value}
      */
     @Override
-    public String toString() {
+    public @NonNull String toString() {
         return value;
     }
 }
