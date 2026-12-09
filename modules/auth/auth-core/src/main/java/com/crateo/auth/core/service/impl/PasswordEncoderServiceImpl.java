@@ -6,11 +6,11 @@ import static com.crateo.auth.core.constant.PasswordConstants.USE_CPU_COUNT;
 
 import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.auth.core.service.PasswordService;
+import com.crateo.auth.core.service.PasswordEncoderService;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Duration;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -28,13 +28,13 @@ import org.springframework.stereotype.Service;
  * <p>{@code matchDummy} lets a sign-in for an unknown email spend the same time as one with a wrong password, so the
  * response time never reveals whether an account exists.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code PasswordService}; its
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code PasswordEncoderService}; its
  * {@code @Size} on {@code password} keeps one call from making the server hash megabytes.
  */
 @Service
-public class PasswordServiceImpl implements PasswordService {
+public class PasswordEncoderServiceImpl implements PasswordEncoderService {
 
-    private static final Logger log = LoggerFactory.getLogger(PasswordServiceImpl.class);
+    private static final Logger log = LoggerFactory.getLogger(PasswordEncoderServiceImpl.class);
 
     private final PasswordEncoder encoder;
     private final Semaphore slots;
@@ -47,20 +47,20 @@ public class PasswordServiceImpl implements PasswordService {
      * @param encoder    the Argon2id encoder
      * @param properties the auth settings
      */
-    public PasswordServiceImpl(PasswordEncoder encoder, AuthProperties properties) {
+    public PasswordEncoderServiceImpl(PasswordEncoder encoder, AuthProperties properties) {
         AuthProperties.Password settings = properties.password();
         int concurrency = concurrency(settings.maxConcurrent());
         this.encoder = encoder;
         this.slots = new Semaphore(concurrency, true);
         this.maxWait = settings.maxWait();
-        this.dummyHash = encode(encoder, Ids.newId().toString());
+        this.dummyHash = encode(Ids.newId().toString());
         log.info("Password hashing: Argon2id with {} KiB, {} iterations, {} at a time", settings.memoryKib(),
                 settings.iterations(), concurrency);
     }
 
     @Override
     public String hash(String password) {
-        return withSlot(() -> encode(encoder, password));
+        return withSlot(() -> encode(password));
     }
 
     @Override
@@ -86,13 +86,12 @@ public class PasswordServiceImpl implements PasswordService {
     /**
      * Hashes {@code password}; Spring Security only returns null for a null input, which never reaches here.
      *
-     * @param encoder  the encoder
      * @param password the password
      * @return the hash
-     * @throws IllegalStateException when the encoder returns no hash
+     * @throws NullPointerException when the encoder returns no hash
      */
-    private static String encode(PasswordEncoder encoder, String password) {
-        return Optional.ofNullable(encoder.encode(password)).orElseThrow(() -> new IllegalStateException(MSG_NO_HASH));
+    private String encode(String password) {
+        return Objects.requireNonNull(encoder.encode(password), MSG_NO_HASH);
     }
 
     /**

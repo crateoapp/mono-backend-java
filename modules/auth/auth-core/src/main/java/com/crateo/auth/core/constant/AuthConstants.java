@@ -2,9 +2,9 @@ package com.crateo.auth.core.constant;
 
 /**
  * Constants shared across the auth module: its persistence wiring (names prefixed {@code AUTH_} so they never clash
- * with another module's or the platform's when statically imported), its settings prefix, and the columns and query
- * parameters several auth tables and repositories share. Feature constants live next to their feature, e.g.
- * {@code TokenConstants}.
+ * with another module's or the platform's when statically imported), its settings prefix, and the columns several auth
+ * tables share. Feature constants live next to their feature, e.g. {@code TokenConstants}; queries are written in full
+ * on their repository methods.
  */
 public final class AuthConstants {
 
@@ -33,10 +33,6 @@ public final class AuthConstants {
     public static final String COLUMN_VERSION = "version";
     /** Length of a {@code VARCHAR(64)} enum-name column such as {@code status} or {@code role}. */
     public static final int ENUM_COLUMN_LENGTH = 64;
-
-    /* ---------- Query parameters shared by several auth repositories ---------- */
-    public static final String PARAM_NOW = "now";
-    public static final String PARAM_LIMIT = "limit";
 
     /**
      * Not instantiable.

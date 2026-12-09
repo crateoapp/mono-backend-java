@@ -11,7 +11,7 @@ import java.util.HexFormat;
 
 /**
  * SHA-256 of text, for values that are already high-entropy (refresh tokens) or only need to be pseudonymous for a
- * short time (rate-limit keys). Never for passwords: those go through {@code PasswordService}.
+ * short time (rate-limit keys). Never for passwords: those go through {@code PasswordEncoderService}.
  */
 public final class Sha256 {
 

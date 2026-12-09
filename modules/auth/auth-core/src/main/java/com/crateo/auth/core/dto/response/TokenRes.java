@@ -41,7 +41,7 @@ public record TokenRes(
      * @return the response
      */
     public static TokenRes of(@NotNull IssuedTokens tokens, boolean refreshInBody) {
-        return new TokenRes(tokens.businessId(), tokens.access().value(), TOKEN_TYPE_BEARER,
+        return new TokenRes(tokens.tenantId().value(),tokens.access().value(), TOKEN_TYPE_BEARER,
                             tokens.access().expiresAt(), refreshInBody ? tokens.refresh().value() : null,
                             tokens.refresh().expiresAt());
     }

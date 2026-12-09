@@ -15,6 +15,7 @@ import com.crateo.auth.core.service.MembershipService;
 import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.util.RefreshTokenCodec;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.tenant.TenantId;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,6 +29,10 @@ import org.springframework.stereotype.Service;
  * Issues, rotates and revokes refresh tokens (design doc §8, PRD protection 4). Each sign-in starts a family; each
  * use exchanges the token for the next one in the family. A token used again after its grace period means it was
  * copied, so the whole family is revoked and every holder must sign in again.
+ *
+ * <p>{@code RefreshTokenRepo.findByTokenHash} locks the token's row ({@code SELECT ... FOR UPDATE}) until the
+ * transaction ends, so two requests with the same token are handled one after the other: the second sees the token
+ * already rotated.
  *
  * <p>Callers run these methods in {@code TenantContext.callAsSystem}: a refresh request carries no access token, so no
  * tenant is known until the token is found.
@@ -64,8 +69,8 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     @Override
     @AuthTransactional
-    public IssuedToken issue(UUID userId, UUID businessId) {
-        return store(Ids.newId(), userId, businessId, clock.instant());
+    public IssuedToken issue(UUID userId, TenantId tenantId) {
+        return store(Ids.newId(), userId, tenantId.value(), clock.instant());
     }
 
     @Override
@@ -82,13 +87,13 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             return refused.get();
         }
         TokenOwner owner = current.owner();
-        Optional<SessionAccess> access = membershipService.sessionAccess(owner.userId(), owner.businessId());
+        Optional<SessionAccess> access = membershipService.sessionAccess(owner.userId(), owner.tenantId());
         if (access.isEmpty()) {
             revokeFamily(current, now);
             return new Rejected(AuditOutcome.NO_ACTIVE_MEMBERSHIP, owner);
         }
         current.markRotated(now);
-        IssuedToken next = store(current.getFamilyId(), owner.userId(), owner.businessId(), now);
+        IssuedToken next = store(current.getFamilyId(), owner.userId(), owner.tenantId().value(), now);
         return new Rotated(next, access.get());
     }
 

@@ -68,7 +68,7 @@ public class AppUser extends AssignedIdEntity {
      *
      * @param id           the primary key (UUIDv7)
      * @param email        the address, already normalised by {@code Emails.normalize}
-     * @param passwordHash the hash from {@code PasswordService.hash}, never the password itself
+     * @param passwordHash the hash from {@code PasswordEncoderService.hash}, never the password itself
      * @param now          the creation time
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
      *                                                             argument is null or blank

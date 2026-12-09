@@ -5,6 +5,7 @@ import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LEN
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.Rotation;
 import com.crateo.auth.core.model.TokenOwner;
+import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -27,15 +28,15 @@ import org.springframework.validation.annotation.Validated;
 public interface RefreshTokenService {
 
     /**
-     * Starts a new family for a session of {@code userId} in {@code businessId} and returns its first token. Only the
+     * Starts a new family for a session of {@code userId} in {@code tenantId} and returns its first token. Only the
      * token's SHA-256 is stored.
      *
-     * @param userId     the user
-     * @param businessId the business the session is for
+     * @param userId   the user
+     * @param tenantId the business the session is for
      * @return the token, shown to the client once
      * @throws ConstraintViolationException when an argument is null
      */
-    IssuedToken issue(@NotNull UUID userId, @NotNull UUID businessId);
+    IssuedToken issue(@NotNull UUID userId, @NotNull TenantId tenantId);
 
     /**
      * Exchanges {@code token} for the next token of its family, holding the token's row lock until commit so two

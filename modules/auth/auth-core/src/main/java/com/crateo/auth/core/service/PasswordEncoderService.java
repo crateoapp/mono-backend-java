@@ -20,7 +20,7 @@ import org.springframework.validation.annotation.Validated;
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
 @Validated
-public interface PasswordService {
+public interface PasswordEncoderService {
 
     /**
      * Hashes {@code password} for storage.

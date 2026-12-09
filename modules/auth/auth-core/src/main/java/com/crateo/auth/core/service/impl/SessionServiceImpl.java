@@ -63,8 +63,8 @@ public class SessionServiceImpl implements SessionService {
     @Override
     public IssuedTokens start(SessionAccess access) {
         IssuedToken refresh = TenantContext.callAsSystem(
-                () -> refreshTokenService.issue(access.userId(), access.businessId()));
-        return new IssuedTokens(access.businessId(), accessTokenService.issue(access), refresh);
+                () -> refreshTokenService.issue(access.userId(), access.tenantId()));
+        return new IssuedTokens(access.tenantId(), accessTokenService.issue(access), refresh);
     }
 
     @Override
@@ -74,7 +74,7 @@ public class SessionServiceImpl implements SessionService {
         Rotation rotation = TenantContext.callAsSystem(() -> refreshTokenService.rotate(wellFormed));
         return switch (rotation) {
             case Rotated(IssuedToken refresh, SessionAccess access) ->
-                    new IssuedTokens(access.businessId(), accessTokenService.issue(access), refresh);
+                    new IssuedTokens(access.tenantId(), accessTokenService.issue(access), refresh);
             case Rejected rejected -> throw rejectRefresh(rejected, clientIp);
         };
     }
@@ -129,7 +129,7 @@ public class SessionServiceImpl implements SessionService {
             securityAuditService.audit(new AuditEntry(action, outcome, null, null, clientIp));
             return;
         }
-        securityAuditService.audit(new AuditEntry(action, outcome, owner.userId(), owner.businessId(), clientIp));
+        securityAuditService.audit(new AuditEntry(action, outcome, owner.userId(), owner.tenantId().value(), clientIp));
     }
 
     /**

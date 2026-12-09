@@ -4,8 +4,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Constants for users and memberships: the "every location" marker, the email shape, the tables and columns, the
- * membership queries and their parameters, and the user field names.
+ * Constants for users and memberships: the "every location" marker, the email shape, the tables and columns, and the
+ * user field names. The membership queries are written in full on {@code MembershipRepo}.
  */
 public final class UserConstants {
 
@@ -41,17 +41,6 @@ public final class UserConstants {
     public static final String COLUMN_MEMBERSHIP_ID = "membership_id";
     public static final String COLUMN_LOCATION_ID = "location_id";
     public static final String COLUMN_ROLE = "role";
-
-    /* ---------- Queries ---------- */
-    public static final String PARAM_USER_ID = "userId";
-    public static final String PARAM_BUSINESS_ID = "businessId";
-    public static final String PARAM_STATUS = "status";
-    /** Every role of a user's memberships in one status, across businesses, in one query. */
-    public static final String QUERY_GRANTS = "select new com.crateo.auth.core.model.MembershipGrant("
-            + "m.businessId, r.locationId, r.role) from Membership m join MembershipRole r on r.membershipId = m.id "
-            + "where m.userId = :" + PARAM_USER_ID + " and m.status = :" + PARAM_STATUS;
-    /** {@code QUERY_GRANTS} limited to one business. */
-    public static final String QUERY_BUSINESS_GRANTS = QUERY_GRANTS + " and m.businessId = :" + PARAM_BUSINESS_ID;
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_EMAIL = "email";

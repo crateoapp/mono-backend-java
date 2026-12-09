@@ -1,9 +1,5 @@
 package com.crateo.auth.core.repo;
 
-import static com.crateo.auth.core.constant.AuditConstants.SQL_CLEAR_EXPIRED_CLIENT_IPS;
-import static com.crateo.auth.core.constant.AuthConstants.PARAM_LIMIT;
-import static com.crateo.auth.core.constant.AuthConstants.PARAM_NOW;
-
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.SecurityAuditEvent;
 import java.time.Instant;
@@ -18,16 +14,19 @@ import org.springframework.data.repository.query.Param;
  */
 public interface SecurityAuditEventRepo extends JpaRepository<SecurityAuditEvent, UUID> {
 
-    /**
-     * Clears the client IP of up to {@code limit} rows whose IP was due before {@code now}, oldest first, in its own
-     * short transaction. The {@code ix_security_audit_ip_purge} range scan skips rows already cleared.
-     *
-     * @param now   the current time
-     * @param limit the most rows to change
-     * @return the number of rows changed
-     */
     @AuthTransactional
     @Modifying
-    @Query(value = SQL_CLEAR_EXPIRED_CLIENT_IPS, nativeQuery = true)
-    int clearExpiredClientIps(@Param(PARAM_NOW) Instant now, @Param(PARAM_LIMIT) int limit);
+    @Query(nativeQuery = true, value = """
+            UPDATE
+                security_audit_event
+            SET
+                client_ip = NULL,
+                client_ip_purge_at = NULL
+            WHERE
+                client_ip_purge_at < :now
+            ORDER BY
+                client_ip_purge_at
+            LIMIT :limit
+        """)
+    int clearExpiredClientIps(@Param("now") Instant now, @Param("limit") int limit);
 }
