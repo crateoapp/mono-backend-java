@@ -1,8 +1,8 @@
 package com.crateo.auth.core.repo;
 
-import static com.crateo.auth.core.constant.AuditConstants.PARAM_LIMIT;
-import static com.crateo.auth.core.constant.AuditConstants.PARAM_NOW;
 import static com.crateo.auth.core.constant.AuditConstants.SQL_CLEAR_EXPIRED_CLIENT_IPS;
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_LIMIT;
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_NOW;
 
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.SecurityAuditEvent;

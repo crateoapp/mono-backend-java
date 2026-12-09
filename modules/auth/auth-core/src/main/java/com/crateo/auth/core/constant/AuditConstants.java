@@ -1,5 +1,8 @@
 package com.crateo.auth.core.constant;
 
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_LIMIT;
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_NOW;
+
 /**
  * Constants for the security audit log: the settings' defaults, the table and its columns, and the field names.
  */
@@ -18,8 +21,6 @@ public final class AuditConstants {
     public static final String COLUMN_CLIENT_IP_PURGE_AT = "client_ip_purge_at";
     /** Longest IP address text (IPv6 with an embedded IPv4 address). */
     public static final int MAX_CLIENT_IP_LENGTH = 45;
-    public static final String PARAM_NOW = "now";
-    public static final String PARAM_LIMIT = "limit";
     /** Oldest first along {@code ix_security_audit_ip_purge}, which skips rows already cleared. */
     public static final String SQL_CLEAR_EXPIRED_CLIENT_IPS = "UPDATE security_audit_event SET client_ip = NULL, "
             + "client_ip_purge_at = NULL WHERE client_ip_purge_at < :" + PARAM_NOW + " ORDER BY client_ip_purge_at "

@@ -28,7 +28,6 @@ import org.springframework.validation.annotation.Validated;
  * accessor and give it meaningless {@code equals} and {@code toString}.
  */
 @Validated
-@SuppressWarnings("ClassCanBeRecord")
 public class RedisJobLock {
 
     private static final RedisScript<Long> RELEASE = RedisScript.of(RELEASE_JOB_LOCK_SCRIPT, Long.class);
