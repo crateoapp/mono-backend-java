@@ -44,8 +44,14 @@ public final class TokenConstants {
     /* ---------- Refresh tokens ---------- */
     /** 256 random bits: guessing is hopeless, so a plain SHA-256 of the token is enough to store. */
     public static final int REFRESH_TOKEN_BYTES = 32;
-    /** Longest refresh token accepted; a real one is 43 characters (base64url of 32 bytes). */
-    public static final int MAX_REFRESH_TOKEN_LENGTH = 64;
+    /** Bits one base64url character carries. */
+    public static final int BASE64_BITS_PER_CHAR = 6;
+    /**
+     * Length of every issued refresh token: {@code REFRESH_TOKEN_BYTES} in unpadded base64url, rounded up to whole
+     * characters (43 for 32 bytes). Derived, so changing the token size can never leave real tokens over the limit.
+     */
+    public static final int MAX_REFRESH_TOKEN_LENGTH =
+            (REFRESH_TOKEN_BYTES * Byte.SIZE + BASE64_BITS_PER_CHAR - 1) / BASE64_BITS_PER_CHAR;
     public static final int TOKEN_HASH_BYTES = 32;
     public static final String TABLE_REFRESH_TOKEN = "refresh_token";
     public static final String COLUMN_FAMILY_ID = "family_id";

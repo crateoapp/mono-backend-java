@@ -1,9 +1,10 @@
 package com.crateo.auth.core.dto.request;
 
-import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_STRING;
+import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
 
+import com.crateo.auth.core.util.Emails;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
@@ -20,12 +21,13 @@ public record SignInReq(
 ) {
 
     /**
-     * Describes the request without its email or password, so neither reaches a log.
+     * Describes the request with the email masked by {@code Emails.mask} (e.g. {@code s***@gmail.com}) and without the
+     * password, so neither reaches a log in full.
      *
      * @return the masked description
      */
     @Override
     public String toString() {
-        return SIGN_IN_REQUEST_TO_STRING;
+        return String.format(SIGN_IN_REQUEST_TO_STRING_FORMAT, Emails.mask(email));
     }
 }

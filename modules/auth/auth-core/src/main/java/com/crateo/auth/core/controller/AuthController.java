@@ -16,6 +16,7 @@ import com.crateo.auth.core.model.SignInResult.SignedIn;
 import com.crateo.auth.core.model.SignInResult;
 import com.crateo.auth.core.service.SessionService;
 import com.crateo.auth.core.service.SignInService;
+import com.crateo.platform.contracts.response.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Objects;
@@ -35,7 +36,7 @@ import org.springframework.web.bind.annotation.RestController;
  * a token is sent with {@code Cache-Control: no-store}. The web app ({@code X-Crateo-Client: web}) gets and sends its
  * refresh token in the {@code HttpOnly} cookie and never sees it; other clients use the body. The client IP is the
  * request's remote address, which Tomcat takes from {@code X-Forwarded-For} only when the request came through a
- * trusted proxy ({@code server.forward-headers-strategy: native}).
+ * trusted proxy ({@code server.forward-headers-strategy: native}). Success bodies are wrapped in {@code ApiResult}.
  */
 @RestController
 @RequestMapping("/api/v1/auth/public")
@@ -65,18 +66,18 @@ public class AuthController {
      * @param body    the email and password
      * @param client  the {@code X-Crateo-Client} header, if any
      * @param request the request, for the client IP
-     * @return {@code 200} with the sign-in result
+     * @return {@code 200} with the sign-in result as {@code data}
      */
     @PostMapping("/sign-in")
-    public ResponseEntity<SignInRes> signIn(@Valid @RequestBody SignInReq body,
-                                            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                            @Nullable String client,
-                                            HttpServletRequest request) {
+    public ResponseEntity<ApiResult<SignInRes>> signIn(@Valid @RequestBody SignInReq body,
+                                                       @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
+                                                       @Nullable String client,
+                                                       HttpServletRequest request) {
         SignInResult result = signInService.signIn(body.email(), body.password(), request.getRemoteAddr());
         return switch (result) {
             case SignedIn(IssuedTokens tokens) -> withTokens(tokens, isWeb(client), SignInRes::signedIn);
             case SelectionRequired selection -> noStore()
-                    .body(SignInRes.selectionRequired(SelectionRes.of(selection)));
+                    .body(ApiResult.of(SignInRes.selectionRequired(SelectionRes.of(selection))));
         };
     }
 
@@ -86,13 +87,14 @@ public class AuthController {
      * @param body    the selection token and the chosen business
      * @param client  the {@code X-Crateo-Client} header, if any
      * @param request the request, for the client IP
-     * @return {@code 200} with the session's tokens
+     * @return {@code 200} with the session's tokens as {@code data}
      */
     @PostMapping("/sign-in/business")
-    public ResponseEntity<TokenRes> selectBusiness(@Valid @RequestBody SelectBusinessReq body,
-                                                   @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                                   @Nullable String client,
-                                                   HttpServletRequest request) {
+    public ResponseEntity<ApiResult<TokenRes>> selectBusiness(@Valid @RequestBody SelectBusinessReq body,
+                                                              @RequestHeader(name = HEADER_CRATEO_CLIENT,
+                                                                      required = false)
+                                                              @Nullable String client,
+                                                              HttpServletRequest request) {
         IssuedTokens tokens = signInService.selectBusiness(body.selectionToken(), body.businessId(),
                 request.getRemoteAddr());
         return withTokens(tokens, isWeb(client), Function.identity());
@@ -105,13 +107,13 @@ public class AuthController {
      * @param body    the refresh token, for clients other than the web app
      * @param client  the {@code X-Crateo-Client} header, if any
      * @param request the request, for the cookie and the client IP
-     * @return {@code 200} with the new tokens
+     * @return {@code 200} with the new tokens as {@code data}
      */
     @PostMapping("/token/refresh")
-    public ResponseEntity<TokenRes> refresh(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
-                                            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                            @Nullable String client,
-                                            HttpServletRequest request) {
+    public ResponseEntity<ApiResult<TokenRes>> refresh(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
+                                                       @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
+                                                       @Nullable String client,
+                                                       HttpServletRequest request) {
         boolean web = isWeb(client);
         IssuedTokens tokens = sessionService.refresh(refreshToken(web, body, request), request.getRemoteAddr());
         return withTokens(tokens, web, Function.identity());
@@ -166,22 +168,22 @@ public class AuthController {
     }
 
     /**
-     * Builds a {@code 200} carrying {@code tokens}: for the web app the refresh token goes in the cookie and is left
-     * out of the body.
+     * Builds a {@code 200} carrying {@code tokens} as the {@code ApiResult}'s {@code data}: for the web app the
+     * refresh token goes in the cookie and is left out of the body.
      *
      * @param tokens the session's tokens
      * @param web    whether the caller is the web app
-     * @param wrap   turns the token body into the endpoint's response body
-     * @param <T>    the response body type
+     * @param wrap   turns the token body into the endpoint's {@code data}
+     * @param <T>    the {@code data} type
      * @return the response
      */
-    private <T> ResponseEntity<T> withTokens(IssuedTokens tokens, boolean web,
-                                             Function<TokenRes, T> wrap) {
+    private <T> ResponseEntity<ApiResult<T>> withTokens(IssuedTokens tokens, boolean web,
+                                                        Function<TokenRes, T> wrap) {
         ResponseEntity.BodyBuilder response = noStore();
         if (web) {
             response.header(HttpHeaders.SET_COOKIE, refreshCookies.store(tokens.refresh()));
         }
-        return response.body(wrap.apply(TokenRes.of(tokens, !web)));
+        return response.body(ApiResult.of(wrap.apply(TokenRes.of(tokens, !web))));
     }
 
     /**

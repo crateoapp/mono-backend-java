@@ -6,6 +6,8 @@ import com.crateo.auth.core.model.SignInResult.SelectionRequired;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import org.jspecify.annotations.NonNull;
+
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -39,6 +41,7 @@ public record SelectionRes(
      *
      * @return the masked description
      */
+    @NonNull
     @Override
     public String toString() {
         return String.format(SELECTION_RESPONSE_TO_STRING_FORMAT, expiresAt, businessIds);

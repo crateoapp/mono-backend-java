@@ -28,8 +28,9 @@ public final class AuthWebConstants {
     /** How long clients may cache the JWKS; short, so a rotated key is picked up quickly. */
     public static final long JWKS_CACHE_SECONDS = 300L;
 
-    /* ---------- toString of DTOs: never a password, token or email ---------- */
-    public static final String SIGN_IN_REQUEST_TO_STRING = "SignInReq[email=****, password=****]";
+    /* ---------- toString of DTOs: never a password, token or full email ---------- */
+    /** Takes the email masked by {@code Emails.mask}. */
+    public static final String SIGN_IN_REQUEST_TO_STRING_FORMAT = "SignInReq[email=%s, password=****]";
     public static final String SELECT_BUSINESS_REQUEST_TO_STRING_FORMAT =
             "SelectBusinessReq[selectionToken=****, businessId=%s]";
     public static final String REFRESH_REQUEST_TO_STRING = "RefreshReq[refreshToken=****]";
