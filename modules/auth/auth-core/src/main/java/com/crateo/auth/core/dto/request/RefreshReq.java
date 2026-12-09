@@ -2,6 +2,7 @@ package com.crateo.auth.core.dto.request;
 
 import static com.crateo.auth.core.constant.AuthWebConstants.REFRESH_REQUEST_TO_STRING;
 
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -19,6 +20,7 @@ public record RefreshReq(@Nullable String refreshToken) {
      *
      * @return the masked description
      */
+    @NonNull
     @Override
     public String toString() {
         return REFRESH_REQUEST_TO_STRING;

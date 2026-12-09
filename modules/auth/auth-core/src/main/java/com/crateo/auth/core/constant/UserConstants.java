@@ -41,7 +41,6 @@ public final class UserConstants {
     public static final String COLUMN_MEMBERSHIP_ID = "membership_id";
     public static final String COLUMN_LOCATION_ID = "location_id";
     public static final String COLUMN_ROLE = "role";
-    public static final int PASSWORD_HASH_COLUMN_LENGTH = 255;
 
     /* ---------- Queries ---------- */
     public static final String PARAM_USER_ID = "userId";

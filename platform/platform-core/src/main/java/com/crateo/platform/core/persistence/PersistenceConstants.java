@@ -33,6 +33,8 @@ public final class PersistenceConstants {
     public static final String TRANSACTION_ISOLATION = "TRANSACTION_READ_COMMITTED";
     public static final String CHANGELOG_PATH_FORMAT = "classpath:db/changelog/%s/db.changelog-master.yaml";
     public static final String HIBERNATE_SCHEMA_ACTION_NONE = "none";
+    /** Checks mapped tables and columns against the migrated schema at startup; never changes the schema. */
+    public static final String HIBERNATE_SCHEMA_ACTION_VALIDATE = "validate";
     public static final String UTC = "UTC";
     public static final int JDBC_BATCH_SIZE = 50;
     /** Length of a UUID stored as {@code BINARY(16)}. */

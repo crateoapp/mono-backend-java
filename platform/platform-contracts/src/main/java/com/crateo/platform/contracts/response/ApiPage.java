@@ -57,8 +57,7 @@ public record ApiPage<T>(@NotNull List<T> data, @NotNull @Valid PageMeta page) {
      * @return the body
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code page} or {@code mapper} is null
      */
-    public static <S, T> ApiPage<T> of(@NotNull CursorPage<S> page,
-                                       @NotNull Function<? super S, ? extends T> mapper) {
+    public static <S, T> ApiPage<T> of(@NotNull CursorPage<S> page, @NotNull Function<? super S, ? extends T> mapper) {
         Guards.requireNonNull(page, FIELD_PAGE);
         Guards.requireNonNull(mapper, FIELD_MAPPER);
         List<T> items = page.items().stream().<T>map(mapper).toList();

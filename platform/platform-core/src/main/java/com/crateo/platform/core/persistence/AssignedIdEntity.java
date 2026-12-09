@@ -1,4 +1,4 @@
-package com.crateo.auth.core.entity;
+package com.crateo.platform.core.persistence;
 
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.PostLoad;
@@ -8,7 +8,7 @@ import java.util.UUID;
 import org.springframework.data.domain.Persistable;
 
 /**
- * Base of every auth entity whose UUIDv7 ID is assigned before it is saved. Spring Data treats an entity with a
+ * Base of every module entity whose UUIDv7 ID is assigned before it is saved. Spring Data treats an entity with a
  * non-null ID and no wrapper-typed {@code @Version} as existing, so {@code save} would {@code merge} it: an extra
  * {@code SELECT} by primary key before every insert. This tells Spring Data an entity is new until it has been
  * persisted or loaded, so {@code save} calls {@code persist} directly.

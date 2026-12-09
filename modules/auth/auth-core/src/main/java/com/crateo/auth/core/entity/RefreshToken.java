@@ -22,6 +22,7 @@ import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -54,7 +55,7 @@ public class RefreshToken extends AssignedIdEntity {
 
     @TenantId
     @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private @Nullable UUID businessId;
+    private UUID businessId;
 
     @Column(name = COLUMN_TOKEN_HASH, nullable = false, updatable = false, length = TOKEN_HASH_BYTES)
     private byte[] tokenHash;
@@ -74,7 +75,6 @@ public class RefreshToken extends AssignedIdEntity {
     /**
      * Required by JPA.
      */
-    @SuppressWarnings("NullAway.Init")
     protected RefreshToken() {
     }
 
@@ -129,7 +129,7 @@ public class RefreshToken extends AssignedIdEntity {
      * @return the owner
      */
     public TokenOwner owner() {
-        return new TokenOwner(userId, Objects.requireNonNull(businessId));
+        return new TokenOwner(userId, businessId);
     }
 
     /**
@@ -184,5 +184,68 @@ public class RefreshToken extends AssignedIdEntity {
     public void markRotated(@NotNull Instant now) {
         Guards.requireNonNull(now, FIELD_NOW);
         this.rotatedAt = now;
+    }
+
+    /**
+     * Returns the token's owner.
+     *
+     * @return the {@code userId}
+     */
+    public UUID getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns the business, the tenant.
+     *
+     * @return the {@code businessId}
+     */
+    public UUID getBusinessId() {
+        return businessId;
+    }
+
+    /**
+     * Returns a copy of the token's SHA-256, so the stored hash cannot be changed through it.
+     *
+     * @return a copy of the {@code tokenHash}
+     */
+    public byte[] getTokenHash() {
+        return tokenHash.clone();
+    }
+
+    /**
+     * Returns when the token was issued.
+     *
+     * @return the {@code createdAt}
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns when the token stops being accepted.
+     *
+     * @return the {@code expiresAt}
+     */
+    public Instant getExpiresAt() {
+        return expiresAt;
+    }
+
+    /**
+     * Returns when the token was exchanged for the next one.
+     *
+     * @return the {@code rotatedAt}, or {@code null} while it is unused
+     */
+    public @Nullable Instant getRotatedAt() {
+        return rotatedAt;
+    }
+
+    /**
+     * Returns when the token's family was revoked.
+     *
+     * @return the {@code revokedAt}, or {@code null} while it is not revoked
+     */
+    public @Nullable Instant getRevokedAt() {
+        return revokedAt;
     }
 }

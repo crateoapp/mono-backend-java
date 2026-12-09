@@ -53,8 +53,7 @@ public class AuthController {
      * @param sessionService refreshes and ends sessions
      * @param refreshCookies the web app's refresh-token cookie
      */
-    public AuthController(SignInService signInService, SessionService sessionService,
-                          RefreshCookies refreshCookies) {
+    public AuthController(SignInService signInService, SessionService sessionService, RefreshCookies refreshCookies) {
         this.signInService = signInService;
         this.sessionService = sessionService;
         this.refreshCookies = refreshCookies;
@@ -63,16 +62,17 @@ public class AuthController {
     /**
      * Signs in with email and password: the tokens of the user's only business, or the businesses to choose from.
      *
+     * @param request the request, for the client IP
      * @param body    the email and password
      * @param client  the {@code X-Crateo-Client} header, if any
-     * @param request the request, for the client IP
      * @return {@code 200} with the sign-in result as {@code data}
      */
     @PostMapping("/sign-in")
-    public ResponseEntity<ApiResult<SignInRes>> signIn(@Valid @RequestBody SignInReq body,
-                                                       @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                                       @Nullable String client,
-                                                       HttpServletRequest request) {
+    public ResponseEntity<ApiResult<SignInRes>> signIn(
+            HttpServletRequest request,
+            @Valid @RequestBody SignInReq body,
+            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false) @Nullable String client
+    ) {
         SignInResult result = signInService.signIn(body.email(), body.password(), request.getRemoteAddr());
         return switch (result) {
             case SignedIn(IssuedTokens tokens) -> withTokens(tokens, isWeb(client), SignInRes::signedIn);
@@ -84,17 +84,17 @@ public class AuthController {
     /**
      * Signs in to the business chosen after a sign-in that returned several.
      *
+     * @param request the request, for the client IP
      * @param body    the selection token and the chosen business
      * @param client  the {@code X-Crateo-Client} header, if any
-     * @param request the request, for the client IP
      * @return {@code 200} with the session's tokens as {@code data}
      */
     @PostMapping("/sign-in/business")
-    public ResponseEntity<ApiResult<TokenRes>> selectBusiness(@Valid @RequestBody SelectBusinessReq body,
-                                                              @RequestHeader(name = HEADER_CRATEO_CLIENT,
-                                                                      required = false)
-                                                              @Nullable String client,
-                                                              HttpServletRequest request) {
+    public ResponseEntity<ApiResult<TokenRes>> selectBusiness(
+            HttpServletRequest request,
+            @Valid @RequestBody SelectBusinessReq body,
+            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false) @Nullable String client
+    ) {
         IssuedTokens tokens = signInService.selectBusiness(body.selectionToken(), body.businessId(),
                 request.getRemoteAddr());
         return withTokens(tokens, isWeb(client), Function.identity());
@@ -104,16 +104,17 @@ public class AuthController {
      * Exchanges the refresh token (cookie for the web app, body otherwise) for a new access token and the next
      * refresh token.
      *
+     * @param request the request, for the cookie and the client IP
      * @param body    the refresh token, for clients other than the web app
      * @param client  the {@code X-Crateo-Client} header, if any
-     * @param request the request, for the cookie and the client IP
      * @return {@code 200} with the new tokens as {@code data}
      */
     @PostMapping("/token/refresh")
-    public ResponseEntity<ApiResult<TokenRes>> refresh(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
-                                                       @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                                       @Nullable String client,
-                                                       HttpServletRequest request) {
+    public ResponseEntity<ApiResult<TokenRes>> refresh(
+            HttpServletRequest request,
+            @Valid @RequestBody(required = false) @Nullable RefreshReq body,
+            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false) @Nullable String client
+    ) {
         boolean web = isWeb(client);
         IssuedTokens tokens = sessionService.refresh(refreshToken(web, body, request), request.getRemoteAddr());
         return withTokens(tokens, web, Function.identity());
@@ -123,16 +124,17 @@ public class AuthController {
      * Ends the session of the refresh token (cookie for the web app, body otherwise), and deletes the web app's
      * cookie. Succeeds even when the token is missing or already unknown.
      *
+     * @param request the request, for the cookie and the client IP
      * @param body    the refresh token, for clients other than the web app
      * @param client  the {@code X-Crateo-Client} header, if any
-     * @param request the request, for the cookie and the client IP
      * @return {@code 204}
      */
     @PostMapping("/sign-out")
-    public ResponseEntity<Void> signOut(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
-                                        @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
-                                        @Nullable String client,
-                                        HttpServletRequest request) {
+    public ResponseEntity<Void> signOut(
+            HttpServletRequest request,
+            @Valid @RequestBody(required = false) @Nullable RefreshReq body,
+            @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false) @Nullable String client
+    ) {
         boolean web = isWeb(client);
         sessionService.signOut(refreshToken(web, body, request), request.getRemoteAddr());
         ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent();
@@ -177,8 +179,7 @@ public class AuthController {
      * @param <T>    the {@code data} type
      * @return the response
      */
-    private <T> ResponseEntity<ApiResult<T>> withTokens(IssuedTokens tokens, boolean web,
-                                                        Function<TokenRes, T> wrap) {
+    private <T> ResponseEntity<ApiResult<T>> withTokens(IssuedTokens tokens, boolean web, Function<TokenRes, T> wrap) {
         ResponseEntity.BodyBuilder response = noStore();
         if (web) {
             response.header(HttpHeaders.SET_COOKIE, refreshCookies.store(tokens.refresh()));

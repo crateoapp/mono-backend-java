@@ -16,6 +16,7 @@ import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 
 import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -25,7 +26,6 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.Nullable;
 
 /**
  * A user's access to one business, mapped to {@code membership}. Its roles are {@code MembershipRole} rows. The
@@ -41,7 +41,7 @@ public class Membership extends AssignedIdEntity {
 
     @TenantId
     @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private @Nullable UUID businessId;
+    private UUID businessId;
 
     @Column(name = COLUMN_USER_ID, nullable = false, updatable = false)
     private UUID userId;
@@ -62,7 +62,6 @@ public class Membership extends AssignedIdEntity {
     /**
      * Required by JPA.
      */
-    @SuppressWarnings("NullAway.Init")
     protected Membership() {
     }
 
@@ -101,5 +100,50 @@ public class Membership extends AssignedIdEntity {
      */
     public MembershipStatus getStatus() {
         return MembershipStatus.valueOf(status);
+    }
+
+    /**
+     * Returns the business, the tenant.
+     *
+     * @return the {@code businessId}
+     */
+    public UUID getBusinessId() {
+        return businessId;
+    }
+
+    /**
+     * Returns the member.
+     *
+     * @return the {@code userId}
+     */
+    public UUID getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns when the membership was created.
+     *
+     * @return the {@code createdAt}
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns when the membership was last changed.
+     *
+     * @return the {@code updatedAt}
+     */
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the optimistic-lock version.
+     *
+     * @return the {@code version}
+     */
+    public long getVersion() {
+        return version;
     }
 }

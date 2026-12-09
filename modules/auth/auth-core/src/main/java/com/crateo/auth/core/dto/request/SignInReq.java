@@ -7,6 +7,7 @@ import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
 import com.crateo.auth.core.util.Emails;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.NonNull;
 
 /**
  * Body of {@code POST /sign-in}. The email's format is checked after it is trimmed, by {@code Emails.normalize}, so
@@ -26,6 +27,7 @@ public record SignInReq(
      *
      * @return the masked description
      */
+    @NonNull
     @Override
     public String toString() {
         return String.format(SIGN_IN_REQUEST_TO_STRING_FORMAT, Emails.mask(email));
