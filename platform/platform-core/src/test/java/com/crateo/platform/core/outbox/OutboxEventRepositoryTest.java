@@ -7,7 +7,6 @@ import static com.crateo.platform.core.outbox.OutboxTestFixtures.EVENT_TYPE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.TOPIC;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.event;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.event.EventEnvelope;
@@ -22,8 +21,7 @@ import java.time.ZoneOffset;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests {@code OutboxEventRepository} without a database: the statement and its arguments, in column order, and the
- * constructor check.
+ * Tests {@code OutboxEventRepository} without a database: the statement and its arguments, in column order.
  */
 class OutboxEventRepositoryTest {
 
@@ -35,7 +33,7 @@ class OutboxEventRepositoryTest {
     private static final int ARG_COUNT = 8;
 
     private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
-    private final OutboxEventRepository repository = new OutboxEventRepository(jdbc);
+    private final OutboxEventRepository outboxEventRepository = new OutboxEventRepository(jdbc);
 
     /**
      * Verifies the row is inserted with the IDs as {@code BINARY(16)} bytes, the routing columns, the given payload
@@ -46,7 +44,7 @@ class OutboxEventRepositoryTest {
         TenantId tenant = TenantId.of(Ids.newId());
         EventEnvelope<StockCounted> envelope = EventEnvelope.wrap(event(), tenant, AGGREGATE_VERSION, NOW, null, null);
 
-        repository.insert(TOPIC, envelope, PAYLOAD_JSON);
+        outboxEventRepository.insert(TOPIC, envelope, PAYLOAD_JSON);
 
         Update update = jdbc.single();
         assertThat(update.sql()).isEqualTo(INSERT_OUTBOX_EVENT_SQL);
@@ -55,13 +53,5 @@ class OutboxEventRepositoryTest {
         assertThat((byte[]) update.args().get(BUSINESS_ID_ARG)).containsExactly(UuidBytes.toBytes(tenant.value()));
         assertThat(update.args().subList(FIRST_TEXT_ARG, ARG_COUNT)).containsExactly(AGGREGATE_TYPE, AGGREGATE_ID,
                 EVENT_TYPE, TOPIC, PAYLOAD_JSON, LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
-    }
-
-    /**
-     * Verifies the template is required.
-     */
-    @Test
-    void constructorRejectsNullTemplate() {
-        expectValidationFailure(() -> new OutboxEventRepository(null));
     }
 }

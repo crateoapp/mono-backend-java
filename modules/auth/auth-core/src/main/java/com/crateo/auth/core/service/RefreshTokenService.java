@@ -5,6 +5,7 @@ import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LEN
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.Rotation;
 import com.crateo.auth.core.model.TokenOwner;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,8 +33,7 @@ public interface RefreshTokenService {
      * @param userId     the user
      * @param businessId the business the session is for
      * @return the token, shown to the client once
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when an
-     *                                                             argument is null
+     * @throws ConstraintViolationException when an argument is null
      */
     IssuedToken issue(@NotNull UUID userId, @NotNull UUID businessId);
 
@@ -47,8 +47,7 @@ public interface RefreshTokenService {
      *
      * @param token the refresh token the client sent
      * @return {@code Rotated} with the next token and the current access, or {@code Rejected} with the reason
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code token} is blank or too long
+     * @throws ConstraintViolationException when {@code token} is blank or too long
      */
     Rotation rotate(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token);
 
@@ -57,8 +56,7 @@ public interface RefreshTokenService {
      *
      * @param token the refresh token the client sent
      * @return who the token belonged to, or empty when it is unknown
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code token} is blank or too long
+     * @throws ConstraintViolationException when {@code token} is blank or too long
      */
     Optional<TokenOwner> revoke(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token);
 }

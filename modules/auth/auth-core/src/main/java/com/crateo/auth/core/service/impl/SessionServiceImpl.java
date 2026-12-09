@@ -1,12 +1,6 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.TokenConstants.DETAIL_INVALID_REFRESH_TOKEN;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_ACCESS;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_ACCESS_TOKENS;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_AUDIT;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_CLIENT_IP;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_RATE_LIMITER;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_REFRESH_TOKENS;
 import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LENGTH;
 
 import com.crateo.auth.api.AuthErrorCode;
@@ -26,10 +20,8 @@ import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SessionService;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.tenant.TenantContext;
-import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 import java.util.Optional;
 import org.apache.commons.lang3.StringUtils;
@@ -42,69 +34,59 @@ import org.springframework.stereotype.Service;
  * refusal and every sign-out is written to the security audit log; successful refreshes are not, to keep the log to
  * what an investigation needs.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code SessionService}. The
- * {@code Guards} checks remain for direct calls that bypass the proxy.
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code SessionService}.
  */
 @Service
 public class SessionServiceImpl implements SessionService {
 
-    private final AccessTokenService accessTokens;
-    private final RefreshTokenService refreshTokens;
-    private final RateLimitService rateLimiter;
-    private final SecurityAuditService audit;
+    private final AccessTokenService accessTokenService;
+    private final RefreshTokenService refreshTokenService;
+    private final RateLimitService rateLimitService;
+    private final SecurityAuditService securityAuditService;
 
     /**
      * Creates the service.
      *
-     * @param accessTokens  issues access tokens
-     * @param refreshTokens issues, rotates and revokes refresh tokens
-     * @param rateLimiter   limits refresh and sign-out requests per client IP
-     * @param audit         the security audit log
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
+     * @param accessTokenService   issues access tokens
+     * @param refreshTokenService  issues, rotates and revokes refresh tokens
+     * @param rateLimitService     limits refresh and sign-out requests per client IP
+     * @param securityAuditService the security audit log
      */
-    public SessionServiceImpl(@NotNull AccessTokenService accessTokens, @NotNull RefreshTokenService refreshTokens,
-                              @NotNull RateLimitService rateLimiter, @NotNull SecurityAuditService audit) {
-        Guards.requireNonNull(accessTokens, FIELD_ACCESS_TOKENS);
-        Guards.requireNonNull(refreshTokens, FIELD_REFRESH_TOKENS);
-        Guards.requireNonNull(rateLimiter, FIELD_RATE_LIMITER);
-        Guards.requireNonNull(audit, FIELD_AUDIT);
-        this.accessTokens = accessTokens;
-        this.refreshTokens = refreshTokens;
-        this.rateLimiter = rateLimiter;
-        this.audit = audit;
+    public SessionServiceImpl(AccessTokenService accessTokenService, RefreshTokenService refreshTokenService,
+                              RateLimitService rateLimitService, SecurityAuditService securityAuditService) {
+        this.accessTokenService = accessTokenService;
+        this.refreshTokenService = refreshTokenService;
+        this.rateLimitService = rateLimitService;
+        this.securityAuditService = securityAuditService;
     }
 
     @Override
     public IssuedTokens start(SessionAccess access) {
-        Guards.requireNonNull(access, FIELD_ACCESS);
         IssuedToken refresh = TenantContext.callAsSystem(
-                () -> refreshTokens.issue(access.userId(), access.businessId()));
-        return new IssuedTokens(access.businessId(), accessTokens.issue(access), refresh);
+                () -> refreshTokenService.issue(access.userId(), access.businessId()));
+        return new IssuedTokens(access.businessId(), accessTokenService.issue(access), refresh);
     }
 
     @Override
     public IssuedTokens refresh(@Nullable String token, String clientIp) {
-        Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
-        rateLimiter.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
+        rateLimitService.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
         String wellFormed = wellFormed(token).orElseThrow(SessionServiceImpl::invalidRefreshToken);
-        Rotation rotation = TenantContext.callAsSystem(() -> refreshTokens.rotate(wellFormed));
+        Rotation rotation = TenantContext.callAsSystem(() -> refreshTokenService.rotate(wellFormed));
         return switch (rotation) {
             case Rotated rotated -> new IssuedTokens(rotated.access().businessId(),
-                    accessTokens.issue(rotated.access()), rotated.refresh());
+                    accessTokenService.issue(rotated.access()), rotated.refresh());
             case Rejected rejected -> throw rejectRefresh(rejected, clientIp);
         };
     }
 
     @Override
     public void signOut(@Nullable String token, String clientIp) {
-        Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
-        rateLimiter.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
+        rateLimitService.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
         Optional<String> wellFormed = wellFormed(token);
         if (wellFormed.isEmpty()) {
             return;
         }
-        TenantContext.runAsSystem(() -> refreshTokens.revoke(wellFormed.get())
+        TenantContext.runAsSystem(() -> refreshTokenService.revoke(wellFormed.get())
                 .ifPresent(owner -> record(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, owner, clientIp)));
     }
 
@@ -144,10 +126,10 @@ public class SessionServiceImpl implements SessionService {
      */
     private void record(AuditAction action, AuditOutcome outcome, @Nullable TokenOwner owner, String clientIp) {
         if (Objects.isNull(owner)) {
-            audit.record(new AuditEntry(action, outcome, null, null, clientIp));
+            securityAuditService.record(new AuditEntry(action, outcome, null, null, clientIp));
             return;
         }
-        audit.record(new AuditEntry(action, outcome, owner.userId(), owner.businessId(), clientIp));
+        securityAuditService.record(new AuditEntry(action, outcome, owner.userId(), owner.businessId(), clientIp));
     }
 
     /**

@@ -33,15 +33,15 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = AI_TRANSACTION_MANAGER)
 public class AiPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
+    private final ModulePersistenceFactory modulePersistenceFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
      */
-    public AiPersistenceConfig(ModulePersistenceFactory persistence) {
-        this.persistence = persistence;
+    public AiPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
     }
 
     /**
@@ -51,7 +51,7 @@ public class AiPersistenceConfig {
      */
     @Bean(name = AI_DATA_SOURCE)
     HikariDataSource aiDataSource() {
-        return persistence.dataSource(AI_MODULE);
+        return modulePersistenceFactory.dataSource(AI_MODULE);
     }
 
     /**
@@ -62,7 +62,7 @@ public class AiPersistenceConfig {
      */
     @Bean(name = AI_LIQUIBASE)
     SpringLiquibase aiLiquibase(@Qualifier(AI_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(AI_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(AI_MODULE, dataSource);
     }
 
     /**
@@ -75,7 +75,7 @@ public class AiPersistenceConfig {
     @DependsOn(AI_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean aiEntityManagerFactory(
             @Qualifier(AI_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(AI_MODULE, dataSource, AI_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(AI_MODULE, dataSource, AI_CORE_PACKAGE);
     }
 
     /**
@@ -87,6 +87,6 @@ public class AiPersistenceConfig {
     @Bean(name = AI_TRANSACTION_MANAGER)
     JpaTransactionManager aiTransactionManager(
             @Qualifier(AI_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 }

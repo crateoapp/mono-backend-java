@@ -1,10 +1,8 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_JDBC;
 import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
 
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.persistence.UuidBytes;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -33,10 +31,8 @@ final class ProcessedEventRepository {
      * Creates the repository on the module's pool.
      *
      * @param jdbc runs the statement on the module's pool
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code jdbc} is null
      */
-    ProcessedEventRepository(@NotNull JdbcTemplate jdbc) {
-        Guards.requireNonNull(jdbc, FIELD_JDBC);
+    ProcessedEventRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

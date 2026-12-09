@@ -18,7 +18,6 @@ import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -42,22 +41,23 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = TRANSACTION_TRANSACTION_MANAGER)
 public class TransactionPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final IdempotencyFactory idempotency;
-    private final OutboxFactory outbox;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final IdempotencyFactory idempotencyFactory;
+    private final OutboxFactory outboxFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
-     * @param idempotency the shared factory that builds each module's command idempotency
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
+     *                                 processed events
+     * @param idempotencyFactory       the shared factory that builds each module's command idempotency
      */
-    public TransactionPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
-                                @NotNull IdempotencyFactory idempotency) {
-        this.persistence = persistence;
-        this.idempotency = idempotency;
-        this.outbox = outbox;
+    public TransactionPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory,
+                                        OutboxFactory outboxFactory, IdempotencyFactory idempotencyFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.idempotencyFactory = idempotencyFactory;
+        this.outboxFactory = outboxFactory;
     }
 
     /**
@@ -67,7 +67,7 @@ public class TransactionPersistenceConfig {
      */
     @Bean(name = TRANSACTION_DATA_SOURCE)
     HikariDataSource transactionDataSource() {
-        return persistence.dataSource(TRANSACTION_MODULE);
+        return modulePersistenceFactory.dataSource(TRANSACTION_MODULE);
     }
 
     /**
@@ -78,7 +78,7 @@ public class TransactionPersistenceConfig {
      */
     @Bean(name = TRANSACTION_LIQUIBASE)
     SpringLiquibase transactionLiquibase(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(TRANSACTION_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(TRANSACTION_MODULE, dataSource);
     }
 
     /**
@@ -91,7 +91,7 @@ public class TransactionPersistenceConfig {
     @DependsOn(TRANSACTION_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean transactionEntityManagerFactory(
             @Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(TRANSACTION_MODULE, dataSource, TRANSACTION_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(TRANSACTION_MODULE, dataSource, TRANSACTION_CORE_PACKAGE);
     }
 
     /**
@@ -103,7 +103,7 @@ public class TransactionPersistenceConfig {
     @Bean(name = TRANSACTION_TRANSACTION_MANAGER)
     JpaTransactionManager transactionTransactionManager(
             @Qualifier(TRANSACTION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -115,7 +115,7 @@ public class TransactionPersistenceConfig {
      */
     @Bean(name = TRANSACTION_OUTBOX_WRITER)
     OutboxWriter transactionOutboxWriter(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
-        return outbox.outboxWriter(TRANSACTION_MODULE, dataSource);
+        return outboxFactory.outboxWriter(TRANSACTION_MODULE, dataSource);
     }
 
     /**
@@ -127,7 +127,7 @@ public class TransactionPersistenceConfig {
      */
     @Bean(name = TRANSACTION_PROCESSED_EVENTS)
     ProcessedEvents transactionProcessedEvents(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
-        return outbox.processedEvents(TRANSACTION_MODULE, dataSource);
+        return outboxFactory.processedEvents(TRANSACTION_MODULE, dataSource);
     }
 
     /**
@@ -139,6 +139,6 @@ public class TransactionPersistenceConfig {
      */
     @Bean(name = TRANSACTION_COMMAND_IDEMPOTENCY)
     CommandIdempotency transactionCommandIdempotency(@Qualifier(TRANSACTION_DATA_SOURCE) DataSource dataSource) {
-        return idempotency.commandIdempotency(TRANSACTION_MODULE, dataSource);
+        return idempotencyFactory.commandIdempotency(TRANSACTION_MODULE, dataSource);
     }
 }

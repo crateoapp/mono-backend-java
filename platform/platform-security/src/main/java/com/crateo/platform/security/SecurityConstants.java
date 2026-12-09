@@ -76,15 +76,10 @@ public final class SecurityConstants {
     public static final String FIELD_TENANT = "tenant";
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
-    public static final String FIELD_REDIS = "redis";
     public static final String FIELD_TIMEOUT = "timeout";
     public static final String FIELD_PERMISSION = "permission";
     public static final String FIELD_ROLE = "role";
     public static final String FIELD_LOCATION_IDS = "locationIds";
-    public static final String FIELD_PUBLIC_PATHS = "publicPaths";
-    public static final String FIELD_HEADER_RESOLVER = "headerResolver";
-    public static final String FIELD_EXCEPTION_RESOLVER = "exceptionResolver";
-    public static final String FIELD_AUTH_VERSION_CHECK = "authVersionCheck";
     public static final String FIELD_ISSUER = "issuer";
     public static final String FIELD_AUDIENCE = "audience";
     public static final String FIELD_CLOCK_SKEW = "clockSkew";

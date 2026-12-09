@@ -3,7 +3,6 @@ package com.crateo.platform.core.outbox;
 import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -20,7 +19,7 @@ import org.springframework.dao.DuplicateKeyException;
 
 /**
  * Tests {@code ProcessedEventRepository} without a database: the statement and its arguments, a duplicate key
- * becoming {@code false}, other errors propagating, and the constructor check.
+ * becoming {@code false}, and other errors propagating.
  */
 class ProcessedEventRepositoryTest {
 
@@ -31,7 +30,7 @@ class ProcessedEventRepositoryTest {
     private static final int ARG_COUNT = 3;
 
     private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
-    private final ProcessedEventRepository repository = new ProcessedEventRepository(jdbc);
+    private final ProcessedEventRepository processedEventRepository = new ProcessedEventRepository(jdbc);
 
     /**
      * Verifies a new marker is inserted with the event ID as bytes, the consumer and the time in UTC.
@@ -40,7 +39,7 @@ class ProcessedEventRepositoryTest {
     void insertsMarker() {
         UUID eventId = Ids.newId();
 
-        assertThat(repository.insert(eventId, CONSUMER, NOW)).isTrue();
+        assertThat(processedEventRepository.insert(eventId, CONSUMER, NOW)).isTrue();
 
         Update update = jdbc.single();
         assertThat(update.sql()).isEqualTo(INSERT_PROCESSED_EVENT_SQL);
@@ -57,7 +56,7 @@ class ProcessedEventRepositoryTest {
     void duplicateReturnsFalse() {
         jdbc.failWith(new DuplicateKeyException(DUPLICATE));
 
-        assertThat(repository.insert(Ids.newId(), CONSUMER, NOW)).isFalse();
+        assertThat(processedEventRepository.insert(Ids.newId(), CONSUMER, NOW)).isFalse();
     }
 
     /**
@@ -69,14 +68,6 @@ class ProcessedEventRepositoryTest {
         jdbc.failWith(failure);
         UUID eventId = Ids.newId();
 
-        assertThatThrownBy(() -> repository.insert(eventId, CONSUMER, NOW)).isSameAs(failure);
-    }
-
-    /**
-     * Verifies the template is required.
-     */
-    @Test
-    void constructorRejectsNullTemplate() {
-        expectValidationFailure(() -> new ProcessedEventRepository(null));
+        assertThatThrownBy(() -> processedEventRepository.insert(eventId, CONSUMER, NOW)).isSameAs(failure);
     }
 }

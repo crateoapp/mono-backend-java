@@ -1,19 +1,10 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_CLOCK;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_DECODER;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_PROPERTIES;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_SIGNER;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_TOKEN;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_USER_ID;
-
 import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.service.SelectionTokenService;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.id.Ids;
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -38,13 +29,13 @@ import org.springframework.security.oauth2.jwt.JwtException;
  *
  * <p>Built by {@code AuthConfiguration}, which keeps its decoder out of the context so it never competes with
  * {@code platform-security}'s {@code JwtDecoder}. The constraints, {@code @Validated} and the method documentation
- * live on {@code SelectionTokenService}. The {@code Guards} checks remain for direct calls that bypass the proxy.
+ * live on {@code SelectionTokenService}.
  */
 public class SelectionTokenServiceImpl implements SelectionTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(SelectionTokenServiceImpl.class);
 
-    private final JwtSigner signer;
+    private final JwtSigner jwtSigner;
     private final JwtDecoder decoder;
     private final Clock clock;
     private final String issuer;
@@ -54,22 +45,16 @@ public class SelectionTokenServiceImpl implements SelectionTokenService {
     /**
      * Creates the issuer and checker.
      *
-     * @param signer     the JWT signer
+     * @param jwtSigner  the JWT signer
      * @param decoder    a decoder that checks the signature against the published keys, the lifetime, the issuer and
      *                   the selection audience
      * @param clock      the clock that stamps {@code iat} and {@code exp}
      * @param properties the auth settings
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
      */
-    public SelectionTokenServiceImpl(@NotNull JwtSigner signer, @NotNull JwtDecoder decoder, @NotNull Clock clock,
-                                     @NotNull AuthProperties properties) {
-        Guards.requireNonNull(signer, FIELD_SIGNER);
-        Guards.requireNonNull(decoder, FIELD_DECODER);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
+    public SelectionTokenServiceImpl(JwtSigner jwtSigner, JwtDecoder decoder, Clock clock,
+                                     AuthProperties properties) {
         AuthProperties.Tokens tokens = properties.tokens();
-        this.signer = signer;
+        this.jwtSigner = jwtSigner;
         this.decoder = decoder;
         this.clock = clock;
         this.issuer = tokens.issuer();
@@ -79,7 +64,6 @@ public class SelectionTokenServiceImpl implements SelectionTokenService {
 
     @Override
     public IssuedToken issue(UUID userId) {
-        Guards.requireNonNull(userId, FIELD_USER_ID);
         Instant now = clock.instant();
         Instant expiresAt = now.plus(ttl);
         JwtClaimsSet claims = JwtClaimsSet.builder()
@@ -90,12 +74,11 @@ public class SelectionTokenServiceImpl implements SelectionTokenService {
                 .expiresAt(expiresAt)
                 .id(Ids.newId().toString())
                 .build();
-        return new IssuedToken(signer.sign(claims), expiresAt);
+        return new IssuedToken(jwtSigner.sign(claims), expiresAt);
     }
 
     @Override
     public Optional<UUID> verify(String token) {
-        Guards.requireNotBlank(token, FIELD_TOKEN);
         try {
             Jwt jwt = decoder.decode(token);
             return Optional.ofNullable(jwt.getSubject()).map(UUID::fromString);

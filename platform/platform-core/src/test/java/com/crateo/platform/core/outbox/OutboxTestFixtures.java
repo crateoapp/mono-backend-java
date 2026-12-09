@@ -45,16 +45,16 @@ final class OutboxTestFixtures {
     }
 
     /**
-     * Returns the {@code CurrentActor} provider Spring would inject: holding {@code actor}, or empty when it is
-     * {@code null} (no {@code CurrentActor} bean, as before the security PR).
+     * Returns the {@code CurrentActor} provider Spring would inject: holding {@code currentActor}, or empty when
+     * it is {@code null} (no {@code CurrentActor} bean, as before the security PR).
      *
-     * @param actor the actor bean, or {@code null} for none
+     * @param currentActor the actor bean, or {@code null} for none
      * @return the provider
      */
-    static ObjectProvider<CurrentActor> actorProvider(@Nullable CurrentActor actor) {
+    static ObjectProvider<CurrentActor> actorProvider(@Nullable CurrentActor currentActor) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        if (Objects.nonNull(actor)) {
-            beans.addBean(FIELD_CURRENT_ACTOR, actor);
+        if (Objects.nonNull(currentActor)) {
+            beans.addBean(FIELD_CURRENT_ACTOR, currentActor);
         }
         return beans.getBeanProvider(CurrentActor.class);
     }

@@ -1,13 +1,6 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
-import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST_HASHER;
-
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
@@ -21,8 +14,7 @@ import tools.jackson.databind.json.JsonMapper;
  * JSON mapper, request hasher and clock. The {@code <Module>PersistenceConfig} of every such module calls this.
  *
  * <p>{@code @Validated}: Spring checks every argument constraint before the method runs. This needs a proxyable
- * class, so it stays a plain non-final class; the {@code CommandIdempotency} constructor repeats the checks with
- * {@code Guards}.
+ * class, so it stays a plain non-final class.
  */
 @Validated
 public class IdempotencyFactory {
@@ -37,13 +29,8 @@ public class IdempotencyFactory {
      * @param jsonMapper    stores and reads back results
      * @param requestHasher fingerprints requests
      * @param clock         gives record times
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when any argument is null
      */
-    public IdempotencyFactory(@NotNull JsonMapper jsonMapper, @NotNull RequestHasher requestHasher,
-                              @NotNull Clock clock) {
-        Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
-        Guards.requireNonNull(requestHasher, FIELD_REQUEST_HASHER);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
+    public IdempotencyFactory(JsonMapper jsonMapper, RequestHasher requestHasher, Clock clock) {
         this.jsonMapper = jsonMapper;
         this.requestHasher = requestHasher;
         this.clock = clock;
@@ -56,12 +43,9 @@ public class IdempotencyFactory {
      * @param module     the module, e.g. {@code inventory}
      * @param dataSource the module's pool
      * @return the command idempotency
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank or
-     *                         {@code dataSource} is null
+     * @throws ConstraintViolationException when {@code module} is blank or {@code dataSource} is null
      */
     public CommandIdempotency commandIdempotency(@NotBlank String module, @NotNull DataSource dataSource) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
         return new CommandIdempotency(module, dataSource, new IdempotencyRecordRepository(new JdbcTemplate(dataSource)),
                 jsonMapper, requestHasher, clock);
     }

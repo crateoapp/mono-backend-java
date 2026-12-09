@@ -1,21 +1,22 @@
 package com.crateo.auth.core.constant;
 
 /**
- * Constants for the auth REST API: its routes, the refresh cookie, the client header value, and response caching.
+ * Constants for the auth REST API: the refresh cookie, the client header value, and response caching. Route paths
+ * are not here: controllers write them on their mappings.
+ *
+ * <p>The default refresh-cookie path is hardcoded on purpose (Sonar {@code S1075}): it is the public auth route
+ * prefix, fixed by AGENTS.md rule 12 ({@code /api/v1/<module>/**}), not a per-environment setting.
  */
+@SuppressWarnings("java:S1075")
 public final class AuthWebConstants {
-
-    /* ---------- Routes (all open without a token: crateo.security.public-paths) ---------- */
-    public static final String AUTH_PUBLIC_PATH = "/api/v1/auth/public";
-    public static final String SIGN_IN_PATH = "/sign-in";
-    public static final String SELECT_BUSINESS_PATH = "/sign-in/business";
-    public static final String REFRESH_PATH = "/token/refresh";
-    public static final String SIGN_OUT_PATH = "/sign-out";
-    /** Where {@code crateo.security.jwt.jwk-set-uri} points (design doc §8). */
-    public static final String JWKS_PATH = "/.well-known/jwks.json";
 
     /* ---------- Refresh cookie (web app only) ---------- */
     public static final String DEFAULT_REFRESH_COOKIE_NAME = "crateo_refresh";
+    /**
+     * Where the browser sends the refresh cookie: the public auth routes, so it reaches refresh and sign-out and no
+     * other API. Must stay the prefix of {@code AuthController}'s mapping.
+     */
+    public static final String DEFAULT_REFRESH_COOKIE_PATH = "/api/v1/auth/public";
     public static final String DEFAULT_REFRESH_COOKIE_SECURE = "true";
     public static final String SAME_SITE_STRICT = "Strict";
     /** {@code X-Crateo-Client} value of the web app, which gets its refresh token in the cookie, not the body. */
@@ -37,12 +38,6 @@ public final class AuthWebConstants {
                     + "refreshTokenExpiresAt=%s]";
     public static final String SELECTION_RESPONSE_TO_STRING_FORMAT =
             "SelectionRes[selectionToken=****, expiresAt=%s, businessIds=%s]";
-
-    /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_REQUEST = "request";
-    public static final String FIELD_REFRESH = "refresh";
-    public static final String FIELD_CLOCK = "clock";
-    public static final String FIELD_PROPERTIES = "properties";
 
     /**
      * Not instantiable.

@@ -1,10 +1,6 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_REPOSITORY;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_USERS;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_USER_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 
 import com.crateo.auth.core.config.AuthTransactional;
@@ -14,9 +10,7 @@ import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.MembershipRepo;
 import com.crateo.auth.core.service.MembershipService;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.security.Role;
-import jakarta.validation.constraints.NotNull;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,55 +26,45 @@ import org.springframework.stereotype.Service;
  * <p>Callers run these reads in {@code TenantContext.callAsSystem}: sign-in and refresh know no tenant yet, and every
  * query filters by user (and business) explicitly.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code MembershipService}. The
- * {@code Guards} checks remain for direct calls that bypass the proxy.
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code MembershipService}.
  */
 @Service
 public class MembershipServiceImpl implements MembershipService {
 
-    private final MembershipRepo repository;
-    private final AppUserRepo users;
+    private final MembershipRepo membershipRepo;
+    private final AppUserRepo appUserRepo;
 
     /**
      * Creates the service.
      *
-     * @param repository the membership rows
-     * @param users      the user rows, for the authorization version
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
+     * @param membershipRepo the membership rows
+     * @param appUserRepo    the user rows, for the authorization version
      */
-    public MembershipServiceImpl(@NotNull MembershipRepo repository, @NotNull AppUserRepo users) {
-        Guards.requireNonNull(repository, FIELD_REPOSITORY);
-        Guards.requireNonNull(users, FIELD_USERS);
-        this.repository = repository;
-        this.users = users;
+    public MembershipServiceImpl(MembershipRepo membershipRepo, AppUserRepo appUserRepo) {
+        this.membershipRepo = membershipRepo;
+        this.appUserRepo = appUserRepo;
     }
 
     @Override
     @AuthTransactional(readOnly = true)
     public Map<UUID, Map<String, Role>> activeAccess(UUID userId) {
-        Guards.requireNonNull(userId, FIELD_USER_ID);
-        return byBusiness(repository.findGrants(userId, MembershipStatus.ACTIVE.name()));
+        return byBusiness(membershipRepo.findGrants(userId, MembershipStatus.ACTIVE.name()));
     }
 
     @Override
     @AuthTransactional(readOnly = true)
     public Optional<Map<String, Role>> activeAccess(UUID userId, UUID businessId) {
-        Guards.requireNonNull(userId, FIELD_USER_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
         return activeAcl(userId, businessId);
     }
 
     @Override
     @AuthTransactional(readOnly = true)
     public Optional<SessionAccess> sessionAccess(UUID userId, UUID businessId) {
-        Guards.requireNonNull(userId, FIELD_USER_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
         Optional<Map<String, Role>> acl = activeAcl(userId, businessId);
         if (acl.isEmpty()) {
             return Optional.empty();
         }
-        return users.findById(userId)
+        return appUserRepo.findById(userId)
                 .map(user -> new SessionAccess(userId, businessId, acl.get(), user.getAuthVersion()));
     }
 
@@ -93,7 +77,7 @@ public class MembershipServiceImpl implements MembershipService {
      * @return the role per location, or empty when there is no active membership with a role
      */
     private Optional<Map<String, Role>> activeAcl(UUID userId, UUID businessId) {
-        List<MembershipGrant> grants = repository.findGrants(userId, businessId, MembershipStatus.ACTIVE.name());
+        List<MembershipGrant> grants = membershipRepo.findGrants(userId, businessId, MembershipStatus.ACTIVE.name());
         return Optional.ofNullable(byBusiness(grants).get(businessId));
     }
 

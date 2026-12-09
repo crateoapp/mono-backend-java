@@ -8,7 +8,6 @@ import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
 import io.lettuce.core.SocketOptions;
-import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.Objects;
 import java.util.stream.Stream;
@@ -43,8 +42,8 @@ public class RateLimitConfiguration {
      * @throws IllegalStateException when Redis is not configured as a single standalone (or primary) endpoint
      */
     @Bean(destroyMethod = REDIS_CLIENT_SHUTDOWN)
-    RedisClient authRateLimitRedisClient(@NotNull DataRedisConnectionDetails details,
-                                         @NotNull DataRedisProperties redis, @NotNull AuthProperties properties) {
+    RedisClient authRateLimitRedisClient(DataRedisConnectionDetails details, DataRedisProperties redis,
+                                         AuthProperties properties) {
         Duration timeout = properties.rateLimit().redisTimeout();
         RedisClient client = RedisClient.create(redisUri(details, redis, timeout));
         client.setOptions(ClientOptions.builder()

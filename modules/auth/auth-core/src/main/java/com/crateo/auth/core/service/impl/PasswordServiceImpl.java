@@ -1,21 +1,14 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.PasswordConstants.DETAIL_SIGN_IN_BUSY;
-import static com.crateo.auth.core.constant.PasswordConstants.FIELD_ENCODER;
-import static com.crateo.auth.core.constant.PasswordConstants.FIELD_PASSWORD;
-import static com.crateo.auth.core.constant.PasswordConstants.FIELD_PASSWORD_HASH;
-import static com.crateo.auth.core.constant.PasswordConstants.FIELD_PROPERTIES;
-import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGTH;
 import static com.crateo.auth.core.constant.PasswordConstants.MSG_NO_HASH;
 import static com.crateo.auth.core.constant.PasswordConstants.USE_CPU_COUNT;
 
 import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.service.PasswordService;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
-import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.Semaphore;
@@ -35,8 +28,8 @@ import org.springframework.stereotype.Service;
  * <p>{@code matchDummy} lets a sign-in for an unknown email spend the same time as one with a wrong password, so the
  * response time never reveals whether an account exists.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code PasswordService}. The
- * {@code Guards} checks remain for direct calls that bypass the proxy.
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code PasswordService}; its
+ * {@code @Size} on {@code password} keeps one call from making the server hash megabytes.
  */
 @Service
 public class PasswordServiceImpl implements PasswordService {
@@ -53,12 +46,8 @@ public class PasswordServiceImpl implements PasswordService {
      *
      * @param encoder    the Argon2id encoder
      * @param properties the auth settings
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
      */
-    public PasswordServiceImpl(@NotNull PasswordEncoder encoder, @NotNull AuthProperties properties) {
-        Guards.requireNonNull(encoder, FIELD_ENCODER);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
+    public PasswordServiceImpl(PasswordEncoder encoder, AuthProperties properties) {
         AuthProperties.Password settings = properties.password();
         int concurrency = concurrency(settings.maxConcurrent());
         this.encoder = encoder;
@@ -71,34 +60,17 @@ public class PasswordServiceImpl implements PasswordService {
 
     @Override
     public String hash(String password) {
-        requireValidPassword(password);
         return withSlot(() -> encode(encoder, password));
     }
 
     @Override
-    public boolean matches(String password,
-                           String passwordHash) {
-        requireValidPassword(password);
-        Guards.requireNotBlank(passwordHash, FIELD_PASSWORD_HASH);
+    public boolean matches(String password, String passwordHash) {
         return withSlot(() -> encoder.matches(password, passwordHash));
     }
 
     @Override
     public void matchDummy(String password) {
-        requireValidPassword(password);
         withSlot(() -> encoder.matches(password, dummyHash));
-    }
-
-    /**
-     * Checks {@code password} is not blank and at most {@code MAX_PASSWORD_LENGTH} characters, so one call can't make
-     * the server hash megabytes.
-     *
-     * @param password the password
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when it is blank or too long
-     */
-    private static void requireValidPassword(String password) {
-        Guards.requireNotBlank(password, FIELD_PASSWORD);
-        Guards.requireMaxLength(password, MAX_PASSWORD_LENGTH, FIELD_PASSWORD);
     }
 
     /**

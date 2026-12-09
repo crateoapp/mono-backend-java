@@ -18,7 +18,6 @@ import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -42,22 +41,23 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = ORDER_TRANSACTION_MANAGER)
 public class OrderPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final IdempotencyFactory idempotency;
-    private final OutboxFactory outbox;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final IdempotencyFactory idempotencyFactory;
+    private final OutboxFactory outboxFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
-     * @param idempotency the shared factory that builds each module's command idempotency
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
+     *                                 processed events
+     * @param idempotencyFactory       the shared factory that builds each module's command idempotency
      */
-    public OrderPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
-                                @NotNull IdempotencyFactory idempotency) {
-        this.persistence = persistence;
-        this.idempotency = idempotency;
-        this.outbox = outbox;
+    public OrderPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory, OutboxFactory outboxFactory,
+                                  IdempotencyFactory idempotencyFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.idempotencyFactory = idempotencyFactory;
+        this.outboxFactory = outboxFactory;
     }
 
     /**
@@ -67,7 +67,7 @@ public class OrderPersistenceConfig {
      */
     @Bean(name = ORDER_DATA_SOURCE)
     HikariDataSource orderDataSource() {
-        return persistence.dataSource(ORDER_MODULE);
+        return modulePersistenceFactory.dataSource(ORDER_MODULE);
     }
 
     /**
@@ -78,7 +78,7 @@ public class OrderPersistenceConfig {
      */
     @Bean(name = ORDER_LIQUIBASE)
     SpringLiquibase orderLiquibase(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(ORDER_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(ORDER_MODULE, dataSource);
     }
 
     /**
@@ -91,7 +91,7 @@ public class OrderPersistenceConfig {
     @DependsOn(ORDER_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean orderEntityManagerFactory(
             @Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(ORDER_MODULE, dataSource, ORDER_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(ORDER_MODULE, dataSource, ORDER_CORE_PACKAGE);
     }
 
     /**
@@ -103,7 +103,7 @@ public class OrderPersistenceConfig {
     @Bean(name = ORDER_TRANSACTION_MANAGER)
     JpaTransactionManager orderTransactionManager(
             @Qualifier(ORDER_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -115,7 +115,7 @@ public class OrderPersistenceConfig {
      */
     @Bean(name = ORDER_OUTBOX_WRITER)
     OutboxWriter orderOutboxWriter(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
-        return outbox.outboxWriter(ORDER_MODULE, dataSource);
+        return outboxFactory.outboxWriter(ORDER_MODULE, dataSource);
     }
 
     /**
@@ -127,7 +127,7 @@ public class OrderPersistenceConfig {
      */
     @Bean(name = ORDER_PROCESSED_EVENTS)
     ProcessedEvents orderProcessedEvents(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
-        return outbox.processedEvents(ORDER_MODULE, dataSource);
+        return outboxFactory.processedEvents(ORDER_MODULE, dataSource);
     }
 
     /**
@@ -139,6 +139,6 @@ public class OrderPersistenceConfig {
      */
     @Bean(name = ORDER_COMMAND_IDEMPOTENCY)
     CommandIdempotency orderCommandIdempotency(@Qualifier(ORDER_DATA_SOURCE) DataSource dataSource) {
-        return idempotency.commandIdempotency(ORDER_MODULE, dataSource);
+        return idempotencyFactory.commandIdempotency(ORDER_MODULE, dataSource);
     }
 }

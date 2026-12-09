@@ -1,13 +1,8 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.retention.RetentionConstants.FIELD_CLEANERS;
-import static com.crateo.platform.core.retention.RetentionConstants.FIELD_PROPERTIES;
 import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_JOB_NAME;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.job.CronJob;
-import jakarta.validation.constraints.NotNull;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.ZoneId;
@@ -29,7 +24,7 @@ public class RetentionJob implements CronJob {
 
     private static final Logger log = LoggerFactory.getLogger(RetentionJob.class);
 
-    private final List<RetentionCleaner> cleaners;
+    private final List<RetentionCleaner> retentionCleaners;
     private final String cron;
     private final ZoneId zone;
     private final RetentionProperties.Lock lock;
@@ -37,16 +32,12 @@ public class RetentionJob implements CronJob {
     /**
      * Creates the job.
      *
-     * @param cleaners   one cleaner per module that has a retained table
-     * @param properties the bound {@code crateo.retention} settings, for the schedule and the lock
-     * @throws CrateoException   with {@code COMMON_VALIDATION_FAILED} when {@code cleaners} or {@code properties} is
-     *                           null
+     * @param retentionCleaners one cleaner per module that has a retained table
+     * @param properties        the bound {@code crateo.retention} settings, for the schedule and the lock
      * @throws DateTimeException when {@code properties.zone()} is not a valid time zone
      */
-    public RetentionJob(@NotNull List<RetentionCleaner> cleaners, @NotNull RetentionProperties properties) {
-        Guards.requireNonNull(cleaners, FIELD_CLEANERS);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
-        this.cleaners = List.copyOf(cleaners);
+    public RetentionJob(List<RetentionCleaner> retentionCleaners, RetentionProperties properties) {
+        this.retentionCleaners = List.copyOf(retentionCleaners);
         this.cron = properties.cron();
         this.zone = ZoneId.of(properties.zone());
         this.lock = properties.lock();
@@ -92,19 +83,19 @@ public class RetentionJob implements CronJob {
      */
     @Override
     public void run() {
-        cleaners.forEach(RetentionJob::purge);
+        retentionCleaners.forEach(RetentionJob::purge);
     }
 
     /**
      * Runs one module's cleaner, logging a database failure instead of letting it stop the other modules.
      *
-     * @param cleaner the module's cleaner
+     * @param retentionCleaner the module's cleaner
      */
-    private static void purge(RetentionCleaner cleaner) {
+    private static void purge(RetentionCleaner retentionCleaner) {
         try {
-            cleaner.purge();
+            retentionCleaner.purge();
         } catch (DataAccessException e) {
-            log.error("Retention cleanup of {} failed; the next run retries it", cleaner.module(), e);
+            log.error("Retention cleanup of {} failed; the next run retries it", retentionCleaner.module(), e);
         }
     }
 }

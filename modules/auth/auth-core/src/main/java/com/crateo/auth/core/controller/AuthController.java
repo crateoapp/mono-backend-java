@@ -1,11 +1,6 @@
 package com.crateo.auth.core.controller;
 
-import static com.crateo.auth.core.constant.AuthWebConstants.AUTH_PUBLIC_PATH;
 import static com.crateo.auth.core.constant.AuthWebConstants.CLIENT_WEB;
-import static com.crateo.auth.core.constant.AuthWebConstants.REFRESH_PATH;
-import static com.crateo.auth.core.constant.AuthWebConstants.SELECT_BUSINESS_PATH;
-import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_PATH;
-import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_OUT_PATH;
 import static com.crateo.platform.security.SecurityConstants.HEADER_CRATEO_CLIENT;
 
 import com.crateo.auth.core.component.RefreshCookies;
@@ -23,7 +18,6 @@ import com.crateo.auth.core.service.SessionService;
 import com.crateo.auth.core.service.SignInService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 import java.util.Objects;
 import java.util.function.Function;
 import org.jspecify.annotations.Nullable;
@@ -44,25 +38,25 @@ import org.springframework.web.bind.annotation.RestController;
  * trusted proxy ({@code server.forward-headers-strategy: native}).
  */
 @RestController
-@RequestMapping(AUTH_PUBLIC_PATH)
+@RequestMapping("/api/v1/auth/public")
 public class AuthController {
 
-    private final SignInService signIn;
-    private final SessionService sessions;
-    private final RefreshCookies cookies;
+    private final SignInService signInService;
+    private final SessionService sessionService;
+    private final RefreshCookies refreshCookies;
 
     /**
      * Creates the controller.
      *
-     * @param signIn   signs users in
-     * @param sessions refreshes and ends sessions
-     * @param cookies  the web app's refresh-token cookie
+     * @param signInService  signs users in
+     * @param sessionService refreshes and ends sessions
+     * @param refreshCookies the web app's refresh-token cookie
      */
-    public AuthController(@NotNull SignInService signIn, @NotNull SessionService sessions,
-                          @NotNull RefreshCookies cookies) {
-        this.signIn = signIn;
-        this.sessions = sessions;
-        this.cookies = cookies;
+    public AuthController(SignInService signInService, SessionService sessionService,
+                          RefreshCookies refreshCookies) {
+        this.signInService = signInService;
+        this.sessionService = sessionService;
+        this.refreshCookies = refreshCookies;
     }
 
     /**
@@ -73,12 +67,12 @@ public class AuthController {
      * @param request the request, for the client IP
      * @return {@code 200} with the sign-in result
      */
-    @PostMapping(SIGN_IN_PATH)
+    @PostMapping("/sign-in")
     public ResponseEntity<SignInRes> signIn(@Valid @RequestBody SignInReq body,
                                             @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
                                             @Nullable String client,
                                             HttpServletRequest request) {
-        SignInResult result = signIn.signIn(body.email(), body.password(), request.getRemoteAddr());
+        SignInResult result = signInService.signIn(body.email(), body.password(), request.getRemoteAddr());
         return switch (result) {
             case SignedIn signedIn -> withTokens(signedIn.tokens(), isWeb(client), SignInRes::signedIn);
             case SelectionRequired selection -> noStore()
@@ -94,12 +88,12 @@ public class AuthController {
      * @param request the request, for the client IP
      * @return {@code 200} with the session's tokens
      */
-    @PostMapping(SELECT_BUSINESS_PATH)
+    @PostMapping("/sign-in/business")
     public ResponseEntity<TokenRes> selectBusiness(@Valid @RequestBody SelectBusinessReq body,
                                                    @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
                                                    @Nullable String client,
                                                    HttpServletRequest request) {
-        IssuedTokens tokens = signIn.selectBusiness(body.selectionToken(), body.businessId(),
+        IssuedTokens tokens = signInService.selectBusiness(body.selectionToken(), body.businessId(),
                 request.getRemoteAddr());
         return withTokens(tokens, isWeb(client), Function.identity());
     }
@@ -113,13 +107,13 @@ public class AuthController {
      * @param request the request, for the cookie and the client IP
      * @return {@code 200} with the new tokens
      */
-    @PostMapping(REFRESH_PATH)
+    @PostMapping("/token/refresh")
     public ResponseEntity<TokenRes> refresh(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
                                             @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
                                             @Nullable String client,
                                             HttpServletRequest request) {
         boolean web = isWeb(client);
-        IssuedTokens tokens = sessions.refresh(refreshToken(web, body, request), request.getRemoteAddr());
+        IssuedTokens tokens = sessionService.refresh(refreshToken(web, body, request), request.getRemoteAddr());
         return withTokens(tokens, web, Function.identity());
     }
 
@@ -132,16 +126,16 @@ public class AuthController {
      * @param request the request, for the cookie and the client IP
      * @return {@code 204}
      */
-    @PostMapping(SIGN_OUT_PATH)
+    @PostMapping("/sign-out")
     public ResponseEntity<Void> signOut(@Valid @RequestBody(required = false) @Nullable RefreshReq body,
                                         @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false)
                                         @Nullable String client,
                                         HttpServletRequest request) {
         boolean web = isWeb(client);
-        sessions.signOut(refreshToken(web, body, request), request.getRemoteAddr());
+        sessionService.signOut(refreshToken(web, body, request), request.getRemoteAddr());
         ResponseEntity.HeadersBuilder<?> response = ResponseEntity.noContent();
         if (web) {
-            response.header(HttpHeaders.SET_COOKIE, cookies.clear());
+            response.header(HttpHeaders.SET_COOKIE, refreshCookies.clear());
         }
         return response.build();
     }
@@ -166,7 +160,7 @@ public class AuthController {
      */
     private @Nullable String refreshToken(boolean web, @Nullable RefreshReq body, HttpServletRequest request) {
         if (web) {
-            return cookies.read(request).orElse(null);
+            return refreshCookies.read(request).orElse(null);
         }
         return Objects.isNull(body) ? null : body.refreshToken();
     }
@@ -185,7 +179,7 @@ public class AuthController {
                                              Function<TokenRes, T> wrap) {
         ResponseEntity.BodyBuilder response = noStore();
         if (web) {
-            response.header(HttpHeaders.SET_COOKIE, cookies.store(tokens.refresh()));
+            response.header(HttpHeaders.SET_COOKIE, refreshCookies.store(tokens.refresh()));
         }
         return response.body(wrap.apply(TokenRes.of(tokens, !web)));
     }

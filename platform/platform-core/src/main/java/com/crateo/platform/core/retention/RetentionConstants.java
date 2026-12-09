@@ -46,9 +46,6 @@ public final class RetentionConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TABLES = "tables";
-    public static final String FIELD_RETAINED_TABLE = "retainedTable";
-    public static final String FIELD_PROPERTIES = "properties";
-    public static final String FIELD_CLEANERS = "cleaners";
 
     /**
      * Not instantiable.

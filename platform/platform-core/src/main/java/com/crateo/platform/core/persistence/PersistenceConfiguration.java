@@ -1,6 +1,5 @@
 package com.crateo.platform.core.persistence;
 
-import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +19,7 @@ public class PersistenceConfiguration {
      * @return the factory
      */
     @Bean
-    ModulePersistenceFactory modulePersistenceFactory(@NotNull CrateoDatabaseProperties properties) {
+    ModulePersistenceFactory modulePersistenceFactory(CrateoDatabaseProperties properties) {
         return new ModulePersistenceFactory(properties);
     }
 }

@@ -54,12 +54,7 @@ public final class RateLimitConstants {
     /** Startup failure when the Redis connection details give no standalone endpoint. */
     public static final String MSG_STANDALONE_REDIS_REQUIRED =
             "Sign-in rate limits need a standalone (or primary) Redis endpoint, but none is configured";
-    public static final String FIELD_SCOPE = "scope";
     public static final String FIELD_CLIENT_IP = "clientIp";
-    public static final String FIELD_EMAIL = "email";
-    public static final String FIELD_CLIENT = "client";
-    public static final String FIELD_BUCKETS = "buckets";
-    public static final String FIELD_PROPERTIES = "properties";
 
     /**
      * Not instantiable.

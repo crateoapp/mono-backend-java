@@ -2,11 +2,6 @@ package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_BUCKETS;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT_IP;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_EMAIL;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_PROPERTIES;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_SCOPE;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
 
@@ -16,13 +11,11 @@ import com.crateo.auth.core.enums.RateLimitScope;
 import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.util.ClientIps;
 import com.crateo.auth.core.util.Sha256;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.BucketExceptions.BucketExecutionException;
 import io.lettuce.core.RedisException;
-import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
 import org.slf4j.Logger;
@@ -38,41 +31,34 @@ import org.springframework.stereotype.Service;
  * the request goes ahead without the check and a warning is logged. Sign-in stays available, but is unprotected from
  * brute force until Redis is back.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code RateLimitService}. The
- * {@code Guards} checks remain for direct calls that bypass the proxy.
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code RateLimitService}.
  */
 @Service
 public class RateLimitServiceImpl implements RateLimitService {
 
     private static final Logger log = LoggerFactory.getLogger(RateLimitServiceImpl.class);
 
-    private final RateLimitBuckets buckets;
+    private final RateLimitBuckets rateLimitBuckets;
     private final BucketConfiguration ipLimit;
     private final BucketConfiguration failureLimit;
 
     /**
      * Creates the limiter from {@code crateo.auth.rate-limit}.
      *
-     * @param buckets    the shared buckets in Redis
-     * @param properties the auth settings
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
+     * @param rateLimitBuckets the shared buckets in Redis
+     * @param properties       the auth settings
      */
-    public RateLimitServiceImpl(@NotNull RateLimitBuckets buckets, @NotNull AuthProperties properties) {
-        Guards.requireNonNull(buckets, FIELD_BUCKETS);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
+    public RateLimitServiceImpl(RateLimitBuckets rateLimitBuckets, AuthProperties properties) {
         AuthProperties.RateLimit limits = properties.rateLimit();
-        this.buckets = buckets;
+        this.rateLimitBuckets = rateLimitBuckets;
         this.ipLimit = limit(limits.ipCapacity(), limits.ipRefillPeriod());
         this.failureLimit = limit(limits.maxFailures(), limits.lockout());
     }
 
     @Override
     public void requireIpAllowed(RateLimitScope scope, String clientIp) {
-        Guards.requireNonNull(scope, FIELD_SCOPE);
-        Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
         String key = String.format(IP_BUCKET_KEY_FORMAT, scope.name(), ClientIps.limitKey(clientIp));
-        if (!allowedUnlessRedisFails(() -> buckets.bucket(key, ipLimit).tryConsume(ONE_TOKEN))) {
+        if (!allowedUnlessRedisFails(() -> rateLimitBuckets.bucket(key, ipLimit).tryConsume(ONE_TOKEN))) {
             log.info("Refused a {} request: its IP is over the limit", scope);
             throw tooManyAttempts();
         }
@@ -80,9 +66,8 @@ public class RateLimitServiceImpl implements RateLimitService {
 
     @Override
     public void reserveAttempt(String email) {
-        Guards.requireNotBlank(email, FIELD_EMAIL);
         String key = failuresKey(email);
-        if (!allowedUnlessRedisFails(() -> buckets.bucket(key, failureLimit).tryConsume(ONE_TOKEN))) {
+        if (!allowedUnlessRedisFails(() -> rateLimitBuckets.bucket(key, failureLimit).tryConsume(ONE_TOKEN))) {
             log.info("Refused a sign-in: the email is locked after repeated failures");
             throw tooManyAttempts();
         }
@@ -90,16 +75,14 @@ public class RateLimitServiceImpl implements RateLimitService {
 
     @Override
     public void refundAttempt(String email) {
-        Guards.requireNotBlank(email, FIELD_EMAIL);
         String key = failuresKey(email);
-        unlessRedisFails(() -> buckets.bucket(key, failureLimit).addTokens(ONE_TOKEN));
+        unlessRedisFails(() -> rateLimitBuckets.bucket(key, failureLimit).addTokens(ONE_TOKEN));
     }
 
     @Override
     public void clearFailures(String email) {
-        Guards.requireNotBlank(email, FIELD_EMAIL);
         String key = failuresKey(email);
-        unlessRedisFails(() -> buckets.remove(key));
+        unlessRedisFails(() -> rateLimitBuckets.remove(key));
     }
 
     /**

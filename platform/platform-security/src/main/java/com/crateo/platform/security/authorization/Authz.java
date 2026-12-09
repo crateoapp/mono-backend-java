@@ -1,13 +1,11 @@
 package com.crateo.platform.security.authorization;
 
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
-import static com.crateo.platform.security.SecurityConstants.FIELD_PERMISSION;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.security.Permission;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.security.authentication.CrateoAuthentication;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Map;
@@ -20,6 +18,7 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * The permission checks every module uses (design doc §8), registered as the {@code authz} bean so
@@ -30,7 +29,10 @@ import org.slf4j.LoggerFactory;
  * the {@code PermissionMatrix}. Fails closed: no signed-in user, or no location to check, means no. It does not check
  * tenancy: a location of another business passes for an Owner, and the module's tenant-scoped lookup then finds
  * nothing (404). Each check walks the {@code acl}, which holds a handful of entries.
+ *
+ * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
  */
+@Validated
 public class Authz {
 
     private static final Logger log = LoggerFactory.getLogger(Authz.class);
@@ -42,10 +44,9 @@ public class Authz {
      *
      * @param permission the permission
      * @return {@code true} when some role in the user's {@code acl} holds {@code permission}
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code permission} is null
+     * @throws ConstraintViolationException when {@code permission} is null
      */
     public boolean can(@NotNull Permission permission) {
-        Guards.requireNonNull(permission, FIELD_PERMISSION);
         boolean allowed = grantsOf(permission).findAny().isPresent();
         logRefusal(allowed, permission, null);
         return allowed;
@@ -58,10 +59,9 @@ public class Authz {
      * @param permission the permission
      * @param locationId the location acted on; null is never allowed
      * @return {@code true} when the user may use {@code permission} at {@code locationId}
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code permission} is null
+     * @throws ConstraintViolationException when {@code permission} is null
      */
     public boolean can(@NotNull Permission permission, @Nullable UUID locationId) {
-        Guards.requireNonNull(permission, FIELD_PERMISSION);
         boolean allowed = Objects.nonNull(locationId)
                 && grantsOf(permission).anyMatch(grant -> grant.covers(locationId.toString()));
         logRefusal(allowed, permission, locationId);
@@ -74,10 +74,9 @@ public class Authz {
      * @param permission the permission
      * @return every location when a grant reaches them all; otherwise the assigned locations that grant it, none when
      *         no role grants it or no user is signed in
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code permission} is null
+     * @throws ConstraintViolationException when {@code permission} is null
      */
     public LocationAccess locations(@NotNull Permission permission) {
-        Guards.requireNonNull(permission, FIELD_PERMISSION);
         List<Grant> grants = grantsOf(permission).toList();
         if (grants.stream().anyMatch(Grant::everywhere)) {
             return LocationAccess.all();

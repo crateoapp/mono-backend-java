@@ -60,8 +60,6 @@ public final class UserConstants {
     public static final String FIELD_ID = "id";
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
-    public static final String FIELD_REPOSITORY = "repository";
-    public static final String FIELD_USERS = "users";
 
     /**
      * Not instantiable.

@@ -3,8 +3,8 @@ package com.crateo.auth.core.config;
 import static com.crateo.auth.core.constant.AuditConstants.DEFAULT_AUDIT_IP_RETENTION;
 import static com.crateo.auth.core.constant.AuditConstants.MIN_AUDIT_IP_RETENTION_DAYS;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_PROPERTIES_PREFIX;
-import static com.crateo.auth.core.constant.AuthWebConstants.AUTH_PUBLIC_PATH;
 import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_NAME;
+import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_PATH;
 import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_SECURE;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_CRON;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_ZONE;
@@ -186,7 +186,7 @@ public record AuthProperties(
      */
     public record RefreshCookie(
             @DefaultValue(DEFAULT_REFRESH_COOKIE_NAME) @NotBlank String name,
-            @DefaultValue(AUTH_PUBLIC_PATH) @NotBlank String path,
+            @DefaultValue(DEFAULT_REFRESH_COOKIE_PATH) @NotBlank String path,
             @DefaultValue(DEFAULT_REFRESH_COOKIE_SECURE) boolean secure
     ) {
     }

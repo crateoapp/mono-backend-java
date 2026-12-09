@@ -1,19 +1,9 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
-import static com.crateo.platform.core.CoreConstants.FIELD_WORK;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_OPERATION;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST_HASHER;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_RESULT_TYPE;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.MAX_OPERATION_LENGTH;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_IDEMPOTENCY_KEY_REUSED;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_IDEMPOTENCY_RESPONSE_MISSING;
 
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
@@ -21,6 +11,7 @@ import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.retention.AbstractRetainedRecords;
 import com.crateo.platform.core.retention.RetainedTable;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -47,8 +38,6 @@ import tools.jackson.databind.json.JsonMapper;
  * (including when the work throws), the record goes too and a retry runs normally. Failures are never stored.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
- * The constructor is called with {@code new}, so its constraints are documentation and the {@code Guards} checks
- * enforce them.
  */
 @Validated
 public class CommandIdempotency extends AbstractRetainedRecords {
@@ -69,17 +58,10 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      * @param jsonMapper                  stores and reads back results
      * @param requestHasher               fingerprints requests
      * @param clock                       gives {@code created_at}
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank or any other argument
-     *                         is null
      */
-    CommandIdempotency(@NotBlank String module, @NotNull DataSource dataSource,
-                       @NotNull IdempotencyRecordRepository idempotencyRecordRepository,
-                       @NotNull JsonMapper jsonMapper, @NotNull RequestHasher requestHasher, @NotNull Clock clock) {
+    CommandIdempotency(String module, DataSource dataSource, IdempotencyRecordRepository idempotencyRecordRepository,
+                       JsonMapper jsonMapper, RequestHasher requestHasher, Clock clock) {
         super(module, dataSource, RetainedTable.IDEMPOTENCY_RECORD);
-        Guards.requireNonNull(idempotencyRecordRepository, FIELD_REPOSITORY);
-        Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
-        Guards.requireNonNull(requestHasher, FIELD_REQUEST_HASHER);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
         this.idempotencyRecordRepository = idempotencyRecordRepository;
         this.jsonMapper = jsonMapper;
         this.requestHasher = requestHasher;
@@ -87,8 +69,8 @@ public class CommandIdempotency extends AbstractRetainedRecords {
     }
 
     /**
-     * Runs {@code work} once per tenant, {@code operation} and {@code key}: checks the arguments, that a transaction of
-     * this module is active and that a tenant is set, then claims the record. On the first call it runs {@code work},
+     * Runs {@code work} once per tenant, {@code operation} and {@code key}: checks that a transaction of this module is
+     * active and that a tenant is set, then claims the record. On the first call it runs {@code work},
      * stores its result as JSON and returns it. On a repeat with the same {@code request} it returns the stored result,
      * read back as {@code resultType}, without running {@code work}.
      *
@@ -99,18 +81,15 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      * @param work       the command's work, run at most once per key
      * @param <R>        the result type, a record or other JSON-serialisable value
      * @return the result of the first call
-     * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code operation} is blank or
-     *                               longer than its column, or another argument is null; with
-     *                               {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already used for
-     *                               {@code operation} with a different request
-     * @throws IllegalStateException when no transaction of this module is active, or no tenant is set
+     * @throws ConstraintViolationException when {@code operation} is blank or longer than its column, or another
+     *                                      argument is null
+     * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already
+     *                                      used for {@code operation} with a different request
+     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
      */
     public <R extends @Nullable Object> R call(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation,
                                                @NotNull IdempotencyKey key, @NotNull Object request,
                                                @NotNull Class<R> resultType, @NotNull Supplier<R> work) {
-        requireValid(operation, key, request);
-        Guards.requireNonNull(resultType, FIELD_RESULT_TYPE);
-        Guards.requireNonNull(work, FIELD_WORK);
         return execute(operation, key, request, work, (id, stored) -> replay(id, stored, resultType));
     }
 
@@ -123,16 +102,14 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      * @param key       the command's idempotency key
      * @param request   the command; a repeat must be equal to it
      * @param work      the command's work, run at most once per key
-     * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code operation} is blank or
-     *                               longer than its column, or another argument is null; with
-     *                               {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already used for
-     *                               {@code operation} with a different request
-     * @throws IllegalStateException when no transaction of this module is active, or no tenant is set
+     * @throws ConstraintViolationException when {@code operation} is blank or longer than its column, or another
+     *                                      argument is null
+     * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already
+     *                                      used for {@code operation} with a different request
+     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
      */
     public void run(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation, @NotNull IdempotencyKey key,
                     @NotNull Object request, @NotNull Runnable work) {
-        requireValid(operation, key, request);
-        Guards.requireNonNull(work, FIELD_WORK);
         this.<@Nullable Void>execute(operation, key, request, () -> {
             work.run();
             return null;
@@ -140,23 +117,7 @@ public class CommandIdempotency extends AbstractRetainedRecords {
     }
 
     /**
-     * Checks the arguments every call shares.
-     *
-     * @param operation the operation
-     * @param key       the idempotency key
-     * @param request   the request
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code operation} is blank or too long, or
-     *                         {@code key} or {@code request} is null
-     */
-    private static void requireValid(String operation, IdempotencyKey key, Object request) {
-        Guards.requireNotBlank(operation, FIELD_OPERATION);
-        Guards.requireMaxLength(operation, MAX_OPERATION_LENGTH, FIELD_OPERATION);
-        Guards.requireNonNull(key, FIELD_IDEMPOTENCY_KEY);
-        Guards.requireNonNull(request, FIELD_REQUEST);
-    }
-
-    /**
-     * The flow {@code call} and {@code run} share, after their argument checks: checks the transaction and tenant,
+     * The flow {@code call} and {@code run} share: checks the transaction and tenant,
      * hashes {@code request} and claims the record. On the first call it runs {@code work}, stores its result and
      * returns it; on a repeat it checks the stored request matches and returns what {@code onRepeat} makes of the
      * stored record, without running {@code work}.

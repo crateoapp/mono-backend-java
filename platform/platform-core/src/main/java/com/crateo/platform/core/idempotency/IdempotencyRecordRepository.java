@@ -1,6 +1,5 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_JDBC;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.COLUMN_REQUEST_HASH;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.COLUMN_RESPONSE;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
@@ -8,7 +7,6 @@ import static com.crateo.platform.core.idempotency.IdempotencyConstants.SELECT_I
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
 
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.sql.ResultSet;
@@ -44,10 +42,8 @@ final class IdempotencyRecordRepository {
      * Creates the repository on the module's pool.
      *
      * @param jdbc runs the statements on the module's pool
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code jdbc} is null
      */
-    IdempotencyRecordRepository(@NotNull JdbcTemplate jdbc) {
-        Guards.requireNonNull(jdbc, FIELD_JDBC);
+    IdempotencyRecordRepository(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 

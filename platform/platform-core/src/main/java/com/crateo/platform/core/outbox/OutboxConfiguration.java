@@ -1,7 +1,6 @@
 package com.crateo.platform.core.outbox;
 
 import com.crateo.platform.core.actor.CurrentActor;
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
@@ -24,8 +23,7 @@ public class OutboxConfiguration {
      * @return the factory
      */
     @Bean
-    OutboxFactory outboxFactory(@NotNull JsonMapper jsonMapper, @NotNull Clock clock,
-                                @NotNull ObjectProvider<CurrentActor> currentActor) {
+    OutboxFactory outboxFactory(JsonMapper jsonMapper, Clock clock, ObjectProvider<CurrentActor> currentActor) {
         return new OutboxFactory(jsonMapper, clock, currentActor);
     }
 }

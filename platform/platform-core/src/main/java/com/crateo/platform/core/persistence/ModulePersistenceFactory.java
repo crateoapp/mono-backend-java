@@ -1,8 +1,6 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_PACKAGE_TO_SCAN;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_FORMAT;
@@ -11,12 +9,11 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAM
 import static com.crateo.platform.core.persistence.PersistenceConstants.TRANSACTION_ISOLATION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.UTC;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.tenant.TenantIdentifierResolver;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
@@ -42,11 +39,12 @@ import org.springframework.validation.annotation.Validated;
  * transaction manager. Every module's {@code <Module>PersistenceConfig} calls this, so all nine are configured the
  * same way. Spring Boot's JPA and Liquibase autoconfiguration step aside once these beans exist, which is why the
  * Hibernate settings Boot would normally apply are set here explicitly. Every module also gets the
- * {@code TenantIdentifierResolver}, so its {@code @TenantId} entities are filtered by the current {@code TenantContext}.
+ * {@code TenantIdentifierResolver}, so its {@code @TenantId} entities are filtered by the current
+ * {@code TenantContext}.
  *
  * <p>{@code @Validated}: Spring checks every argument constraint before the method runs and throws
  * {@code ConstraintViolationException} on a violation. This needs a proxyable class, so it must stay a plain non-final
- * class, never a record. The {@code Guards} checks inside remain for direct calls that bypass the proxy.
+ * class, never a record.
  */
 @Validated
 public class ModulePersistenceFactory {
@@ -70,7 +68,7 @@ public class ModulePersistenceFactory {
      *
      * @param properties the shared server and per-module database settings
      */
-    public ModulePersistenceFactory(@NotNull CrateoDatabaseProperties properties) {
+    public ModulePersistenceFactory(CrateoDatabaseProperties properties) {
         this.properties = properties;
     }
 
@@ -81,9 +79,9 @@ public class ModulePersistenceFactory {
      *
      * @param module the module name, e.g. {@code inventory}
      * @return the started pool; Spring closes it on shutdown
-     * @throws CrateoException          with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank
-     * @throws IllegalStateException    when {@code crateo.db.modules} has no entry for {@code module}
-     * @throws IllegalArgumentException when Hikari rejects a setting
+     * @throws ConstraintViolationException when {@code module} is blank
+     * @throws IllegalStateException        when {@code crateo.db.modules} has no entry for {@code module}
+     * @throws IllegalArgumentException     when Hikari rejects a setting
      */
     public HikariDataSource dataSource(@NotBlank String module) {
         ModuleDatabaseProperties settings = properties.module(module);
@@ -105,10 +103,9 @@ public class ModulePersistenceFactory {
      * @param module     the module name, e.g. {@code inventory}
      * @param dataSource the module's own pool
      * @return the Liquibase bean
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank
+     * @throws ConstraintViolationException when {@code module} is blank or {@code dataSource} is null
      */
     public SpringLiquibase liquibase(@NotBlank String module, @NotNull DataSource dataSource) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
         SpringLiquibase liquibase = new AnalyticsDisabledSpringLiquibase();
         liquibase.setDataSource(dataSource);
         liquibase.setChangeLog(String.format(CHANGELOG_PATH_FORMAT, module));
@@ -123,13 +120,11 @@ public class ModulePersistenceFactory {
      * @param dataSource    the module's own pool
      * @param packageToScan the module's {@code core} package, e.g. {@code com.crateo.inventory.core}
      * @return the factory bean
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} or {@code packageToScan} is
-     *                         blank
+     * @throws ConstraintViolationException when {@code module} or {@code packageToScan} is blank, or
+     *                                      {@code dataSource} is null
      */
     public LocalContainerEntityManagerFactoryBean entityManagerFactory(
             @NotBlank String module, @NotNull DataSource dataSource, @NotBlank String packageToScan) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNotBlank(packageToScan, FIELD_PACKAGE_TO_SCAN);
         LocalContainerEntityManagerFactoryBean factory = new LocalContainerEntityManagerFactoryBean();
         factory.setPersistenceUnitName(module);
         factory.setDataSource(dataSource);

@@ -2,6 +2,7 @@ package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.SessionAccess;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.validation.annotation.Validated;
@@ -21,8 +22,7 @@ public interface AccessTokenService {
      *
      * @param access the user, business, roles and authorization version
      * @return the token and its expiry
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code access} is null
+     * @throws ConstraintViolationException when {@code access} is null or invalid
      */
     IssuedToken issue(@NotNull @Valid SessionAccess access);
 }

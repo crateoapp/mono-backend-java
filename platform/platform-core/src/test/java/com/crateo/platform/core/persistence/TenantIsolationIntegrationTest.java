@@ -82,16 +82,16 @@ class TenantIsolationIntegrationTest {
     @BeforeAll
     static void setUp() throws Exception {
         createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
-        ModulePersistenceFactory factory = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
-                MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(),
+        ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(
+                MYSQL.getHost(), MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(),
                 Map.of(MODULE, moduleSettings(SCHEMA, USER, PASSWORD))));
-        dataSource = factory.dataSource(MODULE);
-        SpringLiquibase liquibase = factory.liquibase(MODULE, dataSource);
+        dataSource = modulePersistenceFactory.dataSource(MODULE);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(MODULE, dataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
         liquibase.afterPropertiesSet();
-        entityManagerFactory = factory.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
+        entityManagerFactory = modulePersistenceFactory.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
         entityManagerFactory.afterPropertiesSet();
-        transactionManager = factory.transactionManager(entityManagerFactory.getObject());
+        transactionManager = modulePersistenceFactory.transactionManager(entityManagerFactory.getObject());
         transactionManager.afterPropertiesSet();
         transaction = new TransactionTemplate(transactionManager);
     }

@@ -16,18 +16,9 @@ public final class SignInConstants {
     public static final String DETAIL_INVALID_BUSINESS_SELECTION = "Sign in again and choose one of your businesses";
 
     /* ---------- Field names used in validation messages ---------- */
-
-    public static final String FIELD_SELECTION_TOKEN = "selectionToken";
     public static final String FIELD_TOKENS = "tokens";
     public static final String FIELD_SELECTION = "selection";
     public static final String FIELD_BUSINESS_IDS = "businessIds";
-    public static final String FIELD_AUDIT = "audit";
-    public static final String FIELD_HASHER = "hasher";
-    public static final String FIELD_MEMBERSHIPS = "memberships";
-    public static final String FIELD_RATE_LIMITER = "rateLimiter";
-    public static final String FIELD_SELECTION_TOKENS = "selectionTokens";
-    public static final String FIELD_SESSIONS = "sessions";
-    public static final String FIELD_USERS = "users";
 
     /**
      * Not instantiable.

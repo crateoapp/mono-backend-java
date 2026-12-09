@@ -10,7 +10,6 @@ import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.LOCATION_ID;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.OWNER_EVERYWHERE;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.authentication;
-import static com.crateo.platform.security.testsupport.SecurityFixtures.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.security.Role;
@@ -25,7 +24,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
 /**
  * Tests the {@code authz} checks against the signed-in user's {@code acl}: a role for every location, different roles
  * at different locations, permissions held everywhere versus at assigned locations, and failing closed without a
- * user or a location.
+ * user or a location. The {@code null} permission check runs only through the Spring proxy, so
+ * {@code MethodValidationTest} covers it.
  */
 class AuthzTest {
 
@@ -137,17 +137,6 @@ class AuthzTest {
 
         assertThat(authz.can(PRODUCT_EDIT)).isFalse();
         assertThat(authz.can(STOCK_ADJUST, IKEJA)).isFalse();
-    }
-
-    /**
-     * Verifies a null permission is refused by every check.
-     */
-    @Test
-    @SuppressWarnings("DataFlowIssue")
-    void nullPermissionIsRefused() {
-        expectValidationFailure(() -> authz.can(null));
-        expectValidationFailure(() -> authz.can(null, IKEJA));
-        expectValidationFailure(() -> authz.locations(null));
     }
 
     /**

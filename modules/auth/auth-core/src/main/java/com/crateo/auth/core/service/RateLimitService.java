@@ -2,6 +2,7 @@ package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.enums.RateLimitScope;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.validation.annotation.Validated;
@@ -27,8 +28,8 @@ public interface RateLimitService {
      *
      * @param scope    the endpoint group
      * @param clientIp the caller's IP address
-     * @throws CrateoException with {@code COMMON_RATE_LIMITED} when the bucket is empty, or
-     *                         {@code COMMON_VALIDATION_FAILED} when an argument is null or blank
+     * @throws ConstraintViolationException when an argument is null or blank
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the bucket is empty
      */
     void requireIpAllowed(@NotNull RateLimitScope scope, @NotBlank String clientIp);
 
@@ -40,8 +41,8 @@ public interface RateLimitService {
      * {@code refundAttempt}.
      *
      * @param email the normalised address
-     * @throws CrateoException with {@code COMMON_RATE_LIMITED} when the email has no attempts left, or
-     *                         {@code COMMON_VALIDATION_FAILED} when {@code email} is blank
+     * @throws ConstraintViolationException when {@code email} is blank
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the email has no attempts left
      */
     void reserveAttempt(@NotBlank String email);
 
@@ -50,7 +51,7 @@ public interface RateLimitService {
      * freed up in time), so a busy server never locks a user out. Never fills the bucket beyond its capacity.
      *
      * @param email the normalised address
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code email} is blank
+     * @throws ConstraintViolationException when {@code email} is blank
      */
     void refundAttempt(@NotBlank String email);
 
@@ -58,7 +59,7 @@ public interface RateLimitService {
      * Forgets {@code email}'s failures after a successful sign-in, so its bucket starts full again.
      *
      * @param email the normalised address
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code email} is blank
+     * @throws ConstraintViolationException when {@code email} is blank
      */
     void clearFailures(@NotBlank String email);
 }

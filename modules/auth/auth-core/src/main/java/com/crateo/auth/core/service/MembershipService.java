@@ -2,6 +2,7 @@ package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.platform.contracts.security.Role;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
 import java.util.Optional;
@@ -26,8 +27,7 @@ public interface MembershipService {
      *
      * @param userId the user
      * @return the role per location, keyed by business; empty when the user has no active membership with a role
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code userId} is null
+     * @throws ConstraintViolationException when {@code userId} is null
      */
     Map<UUID, Map<String, Role>> activeAccess(@NotNull UUID userId);
 
@@ -37,8 +37,7 @@ public interface MembershipService {
      * @param userId     the user
      * @param businessId the business
      * @return the role per location, or empty when there is no active membership with a role
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when an
-     *                                                             argument is null
+     * @throws ConstraintViolationException when an argument is null
      */
     Optional<Map<String, Role>> activeAccess(@NotNull UUID userId, @NotNull UUID businessId);
 
@@ -49,8 +48,7 @@ public interface MembershipService {
      * @param userId     the user
      * @param businessId the business
      * @return the session's access, or empty when the user is gone or has no active membership with a role there
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when an
-     *                                                             argument is null
+     * @throws ConstraintViolationException when an argument is null
      */
     Optional<SessionAccess> sessionAccess(@NotNull UUID userId, @NotNull UUID businessId);
 }

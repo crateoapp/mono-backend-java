@@ -17,7 +17,6 @@ import static com.crateo.platform.core.job.JobConstants.MSG_JOB_INVALID_LOCK_TTL
 import static com.crateo.platform.core.job.JobConstants.MSG_JOB_INVALID_NAME;
 import static com.crateo.platform.core.job.TestJob.NAME;
 import static com.crateo.platform.core.job.TestJob.OTHER_NAME;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -62,19 +61,8 @@ class CronJobRegistryTest {
     private static final int TOO_MANY_ATTEMPTS = MAX_JOB_LOCK_ATTEMPTS + 1;
     private static final double SMALL_MULTIPLIER = 0.5;
 
-    private final RedisJobLock lock = mock(RedisJobLock.class);
+    private final RedisJobLock redisJobLock = mock(RedisJobLock.class);
     private final ScheduledTaskRegistrar registrar = new ScheduledTaskRegistrar();
-
-    /**
-     * Verifies the constructor rejects a {@code null} job provider or lock.
-     */
-    @Test
-    void constructorRejectsNullArguments() {
-        ObjectProvider<CronJob> jobs = provider();
-
-        expectValidationFailure(() -> new CronJobRegistry(null, lock));
-        expectValidationFailure(() -> new CronJobRegistry(jobs, null));
-    }
 
     /**
      * Verifies every valid job is registered on its own cron expression, and each scheduled run first tries that
@@ -84,15 +72,15 @@ class CronJobRegistryTest {
     void registersEveryValidJobBehindItsLock() {
         TestJob first = TestJob.valid();
         TestJob second = TestJob.valid().withName(OTHER_NAME).withCron(OTHER_CRON);
-        when(lock.tryAcquire(anyString(), any())).thenReturn(Optional.empty());
+        when(redisJobLock.tryAcquire(anyString(), any())).thenReturn(Optional.empty());
 
         configure(first, second);
 
         List<CronTask> tasks = registrar.getCronTaskList();
         assertThat(tasks).extracting(CronTask::getExpression).containsExactly(first.cron(), second.cron());
         tasks.forEach(task -> task.getRunnable().run());
-        verify(lock).tryAcquire(first.lockKey(), first.lockTtl());
-        verify(lock).tryAcquire(second.lockKey(), second.lockTtl());
+        verify(redisJobLock).tryAcquire(first.lockKey(), first.lockTtl());
+        verify(redisJobLock).tryAcquire(second.lockKey(), second.lockTtl());
     }
 
     /**
@@ -230,7 +218,7 @@ class CronJobRegistryTest {
      * @param jobs the jobs
      */
     private void configure(CronJob... jobs) {
-        new CronJobRegistry(provider(jobs), lock).configureTasks(registrar);
+        new CronJobRegistry(provider(jobs), redisJobLock).configureTasks(registrar);
     }
 
     /**

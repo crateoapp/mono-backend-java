@@ -5,6 +5,7 @@ import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGT
 import com.crateo.auth.core.model.IssuedTokens;
 import com.crateo.auth.core.model.SignInResult;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -39,11 +40,13 @@ public interface SignInService {
      * @param password the password
      * @param clientIp the caller's IP address
      * @return {@code SignedIn} for a user with one active business, or {@code SelectionRequired} with the businesses
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when an argument is blank or the email is
-     *                         malformed, {@code COMMON_RATE_LIMITED} when the IP or the email has no attempts left,
-     *                         {@code AUTH_INVALID_CREDENTIALS} when the email or password is wrong or the user has no
-     *                         active business, or {@code AUTH_SIGN_IN_BUSY} when no password check slot frees up in
-     *                         time
+     * @throws ConstraintViolationException when an argument is blank or {@code password} is longer than
+     *                                      {@code MAX_PASSWORD_LENGTH}
+     * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when the email is malformed,
+     *                                      {@code COMMON_RATE_LIMITED} when the IP or the email has no attempts left,
+     *                                      {@code AUTH_INVALID_CREDENTIALS} when the email or password is wrong or the
+     *                                      user has no active business, or {@code AUTH_SIGN_IN_BUSY} when no
+     *                                      password check slot frees up in time
      */
     SignInResult signIn(@NotBlank String email, @NotBlank @Size(max = MAX_PASSWORD_LENGTH) String password,
                         @NotBlank String clientIp);
@@ -57,10 +60,10 @@ public interface SignInService {
      * @param businessId     the chosen business
      * @param clientIp       the caller's IP address
      * @return the session's tokens
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when an argument is null or blank,
-     *                         {@code COMMON_RATE_LIMITED} when the IP has no requests left, or
-     *                         {@code AUTH_INVALID_BUSINESS_SELECTION} when the token is invalid or expired, or the
-     *                         user has no active membership in {@code businessId}
+     * @throws ConstraintViolationException when an argument is null or blank
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the IP has no requests left, or
+     *                                      {@code AUTH_INVALID_BUSINESS_SELECTION} when the token is invalid or
+     *                                      expired, or the user has no active membership in {@code businessId}
      */
     IssuedTokens selectBusiness(@NotBlank String selectionToken, @NotNull UUID businessId, @NotBlank String clientIp);
 }

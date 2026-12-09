@@ -1,6 +1,7 @@
 package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.AuditEntry;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.validation.annotation.Validated;
@@ -18,8 +19,7 @@ public interface SecurityAuditService {
      * Records {@code entry} in its own short transaction, or in the caller's when there is one.
      *
      * @param entry what happened
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code entry} is null
+     * @throws ConstraintViolationException when {@code entry} is null or invalid
      */
     void record(@NotNull @Valid AuditEntry entry);
 }

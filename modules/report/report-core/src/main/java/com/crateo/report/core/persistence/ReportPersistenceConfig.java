@@ -13,7 +13,6 @@ import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -37,18 +36,19 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = REPORT_TRANSACTION_MANAGER)
 public class ReportPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final OutboxFactory outbox;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final OutboxFactory outboxFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
+     *                                 processed events
      */
-    public ReportPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
-        this.persistence = persistence;
-        this.outbox = outbox;
+    public ReportPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory, OutboxFactory outboxFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.outboxFactory = outboxFactory;
     }
 
     /**
@@ -58,7 +58,7 @@ public class ReportPersistenceConfig {
      */
     @Bean(name = REPORT_DATA_SOURCE)
     HikariDataSource reportDataSource() {
-        return persistence.dataSource(REPORT_MODULE);
+        return modulePersistenceFactory.dataSource(REPORT_MODULE);
     }
 
     /**
@@ -69,7 +69,7 @@ public class ReportPersistenceConfig {
      */
     @Bean(name = REPORT_LIQUIBASE)
     SpringLiquibase reportLiquibase(@Qualifier(REPORT_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(REPORT_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(REPORT_MODULE, dataSource);
     }
 
     /**
@@ -82,7 +82,7 @@ public class ReportPersistenceConfig {
     @DependsOn(REPORT_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean reportEntityManagerFactory(
             @Qualifier(REPORT_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(REPORT_MODULE, dataSource, REPORT_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(REPORT_MODULE, dataSource, REPORT_CORE_PACKAGE);
     }
 
     /**
@@ -94,7 +94,7 @@ public class ReportPersistenceConfig {
     @Bean(name = REPORT_TRANSACTION_MANAGER)
     JpaTransactionManager reportTransactionManager(
             @Qualifier(REPORT_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -106,6 +106,6 @@ public class ReportPersistenceConfig {
      */
     @Bean(name = REPORT_PROCESSED_EVENTS)
     ProcessedEvents reportProcessedEvents(@Qualifier(REPORT_DATA_SOURCE) DataSource dataSource) {
-        return outbox.processedEvents(REPORT_MODULE, dataSource);
+        return outboxFactory.processedEvents(REPORT_MODULE, dataSource);
     }
 }

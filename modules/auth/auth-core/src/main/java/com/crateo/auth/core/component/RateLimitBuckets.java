@@ -1,10 +1,6 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_PROPERTIES;
-
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.platform.contracts.Guards;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.distributed.BucketProxy;
 import io.github.bucket4j.distributed.ExpirationAfterWriteStrategy;
@@ -49,12 +45,8 @@ public class RateLimitBuckets implements DisposableBean {
      *
      * @param client     the rate-limit Redis client
      * @param properties the auth settings, for the per-call timeout
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
      */
-    public RateLimitBuckets(@NotNull RedisClient client, @NotNull AuthProperties properties) {
-        Guards.requireNonNull(client, FIELD_CLIENT);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
+    public RateLimitBuckets(RedisClient client, AuthProperties properties) {
         this.client = client;
         this.timeout = properties.rateLimit().redisTimeout();
     }

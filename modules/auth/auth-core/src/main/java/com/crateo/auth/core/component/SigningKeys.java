@@ -2,7 +2,6 @@ package com.crateo.auth.core.component;
 
 import static com.crateo.auth.core.constant.TokenConstants.EMPTY;
 import static com.crateo.auth.core.constant.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_PROPERTIES;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
 import static com.crateo.auth.core.constant.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
 import static com.crateo.auth.core.constant.TokenConstants.MSG_INVALID_SIGNING_KEY;
@@ -13,14 +12,12 @@ import static com.crateo.auth.core.constant.TokenConstants.RSA_ALGORITHM;
 
 import com.crateo.auth.core.config.AuthProperties.SigningKey;
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.id.Ids;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
-import jakarta.validation.constraints.NotNull;
 import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.KeyPair;
@@ -64,11 +61,8 @@ public class SigningKeys {
      * @throws IllegalStateException when no key is configured and ephemeral keys are off, or a key is not a PKCS#8
      *                               PEM RSA private key of at least {@code MIN_RSA_KEY_BITS} bits, or two keys share an
      *                               ID; the message never contains key material
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
      */
-    public SigningKeys(@NotNull AuthProperties properties) {
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
+    public SigningKeys(AuthProperties properties) {
         List<RSAKey> keys = load(properties.keys());
         this.active = keys.getFirst();
         this.publicKeys = new JWKSet(keys.stream().map(RSAKey::toPublicJWK).map(JWK.class::cast).toList());

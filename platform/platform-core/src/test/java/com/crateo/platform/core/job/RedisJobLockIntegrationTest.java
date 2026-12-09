@@ -37,7 +37,7 @@ class RedisJobLockIntegrationTest {
 
     private static LettuceConnectionFactory connections;
     private static StringRedisTemplate redis;
-    private static RedisJobLock lock;
+    private static RedisJobLock redisJobLock;
 
     /**
      * Connects to the container and builds the lock.
@@ -49,7 +49,7 @@ class RedisJobLockIntegrationTest {
         connections.afterPropertiesSet();
         connections.start();
         redis = new StringRedisTemplate(connections);
-        lock = new RedisJobLock(redis);
+        redisJobLock = new RedisJobLock(redis);
     }
 
     /**
@@ -73,11 +73,11 @@ class RedisJobLockIntegrationTest {
      */
     @Test
     void onlyOneHolderAtATime() {
-        String token = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String token = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
 
-        assertThat(lock.tryAcquire(KEY, TTL)).isEmpty();
-        assertThat(lock.release(KEY, token)).isTrue();
-        assertThat(lock.tryAcquire(KEY, TTL)).isPresent();
+        assertThat(redisJobLock.tryAcquire(KEY, TTL)).isEmpty();
+        assertThat(redisJobLock.release(KEY, token)).isTrue();
+        assertThat(redisJobLock.tryAcquire(KEY, TTL)).isPresent();
     }
 
     /**
@@ -85,7 +85,7 @@ class RedisJobLockIntegrationTest {
      */
     @Test
     void lockHasTokenAndTtl() {
-        String token = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String token = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
 
         assertThat(redis.opsForValue().get(KEY)).isEqualTo(token);
         assertThat(redis.getExpire(KEY, TimeUnit.MILLISECONDS)).isPositive().isLessThanOrEqualTo(TTL.toMillis());
@@ -96,9 +96,9 @@ class RedisJobLockIntegrationTest {
      */
     @Test
     void wrongTokenDoesNotRelease() {
-        String token = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String token = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
 
-        assertThat(lock.release(KEY, OTHER_TOKEN)).isFalse();
+        assertThat(redisJobLock.release(KEY, OTHER_TOKEN)).isFalse();
         assertThat(redis.opsForValue().get(KEY)).isEqualTo(token);
     }
 
@@ -107,11 +107,11 @@ class RedisJobLockIntegrationTest {
      */
     @Test
     void expiredHolderDoesNotFreeNextHoldersLock() {
-        String expired = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String expired = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
         redis.delete(KEY);
-        String next = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String next = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
 
-        assertThat(lock.release(KEY, expired)).isFalse();
+        assertThat(redisJobLock.release(KEY, expired)).isFalse();
         assertThat(redis.opsForValue().get(KEY)).isEqualTo(next);
     }
 
@@ -120,9 +120,9 @@ class RedisJobLockIntegrationTest {
      */
     @Test
     void releasingMissingLockReturnsFalse() {
-        String token = lock.tryAcquire(KEY, TTL).orElseThrow();
+        String token = redisJobLock.tryAcquire(KEY, TTL).orElseThrow();
         redis.delete(KEY);
 
-        assertThat(lock.release(KEY, token)).isFalse();
+        assertThat(redisJobLock.release(KEY, token)).isFalse();
     }
 }

@@ -12,7 +12,6 @@ import com.crateo.auth.core.service.impl.SelectionTokenServiceImpl;
 import com.crateo.platform.security.authentication.JwtValidators;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.Map;
@@ -46,7 +45,7 @@ public class AuthConfiguration {
      * @return the encoder
      */
     @Bean
-    PasswordEncoder passwordEncoder(@NotNull AuthProperties properties) {
+    PasswordEncoder passwordEncoder(AuthProperties properties) {
         AuthProperties.Password cost = properties.password();
         Argon2PasswordEncoder argon2 = new Argon2PasswordEncoder(SALT_BYTES, HASH_BYTES, cost.parallelism(),
                 cost.memoryKib(), cost.iterations());
@@ -57,12 +56,12 @@ public class AuthConfiguration {
      * Creates the encoder that signs every token with the active key only; the other configured keys are published
      * for checking but never sign.
      *
-     * @param keys the signing keys
+     * @param signingKeys the signing keys
      * @return the encoder
      */
     @Bean
-    JwtEncoder authJwtEncoder(@NotNull SigningKeys keys) {
-        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(keys.active())));
+    JwtEncoder authJwtEncoder(SigningKeys signingKeys) {
+        return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(signingKeys.active())));
     }
 
     /**
@@ -71,23 +70,24 @@ public class AuthConfiguration {
      * the same checks as an access token, but against the selection audience and with no clock skew: AuthModule both
      * issues and checks it, and only {@code exp} is compared.
      *
-     * @param signer     the JWT signer
-     * @param keys       the signing keys, whose public halves check the signature
-     * @param clock      the clock for issue times and expiry checks
-     * @param properties the auth settings
+     * @param jwtSigner   the JWT signer
+     * @param signingKeys the signing keys, whose public halves check the signature
+     * @param clock       the clock for issue times and expiry checks
+     * @param properties  the auth settings
      * @return the selection tokens
      * @throws IllegalStateException when the two audiences are equal
      */
     @Bean
-    SelectionTokenService selectionTokens(@NotNull JwtSigner signer, @NotNull SigningKeys keys, @NotNull Clock clock,
-                                          @NotNull AuthProperties properties) {
+    SelectionTokenService selectionTokenService(JwtSigner jwtSigner, SigningKeys signingKeys, Clock clock,
+                                                AuthProperties properties) {
         AuthProperties.Tokens tokens = properties.tokens();
         if (tokens.selectionAudience().equals(tokens.audience())) {
             throw new IllegalStateException(String.format(MSG_SAME_AUDIENCE, tokens.audience()));
         }
-        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(new ImmutableJWKSet<>(keys.publicKeys())).build();
+        NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(new ImmutableJWKSet<>(signingKeys.publicKeys()))
+                .build();
         decoder.setJwtValidator(JwtValidators.standard(tokens.issuer(), tokens.selectionAudience(), Duration.ZERO,
                 clock));
-        return new SelectionTokenServiceImpl(signer, decoder, clock, properties);
+        return new SelectionTokenServiceImpl(jwtSigner, decoder, clock, properties);
     }
 }

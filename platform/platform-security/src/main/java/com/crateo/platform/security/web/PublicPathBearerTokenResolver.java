@@ -1,12 +1,6 @@
 package com.crateo.platform.security.web;
 
-import static com.crateo.platform.security.SecurityConstants.FIELD_HEADER_RESOLVER;
-import static com.crateo.platform.security.SecurityConstants.FIELD_PUBLIC_PATHS;
-
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.servlet.http.HttpServletRequest;
-import jakarta.validation.constraints.NotNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -30,12 +24,8 @@ public class PublicPathBearerTokenResolver implements BearerTokenResolver {
      *
      * @param publicPaths    matches the requests open without a token
      * @param headerResolver reads the token from the {@code Authorization} header elsewhere
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when an argument is null
      */
-    public PublicPathBearerTokenResolver(@NotNull RequestMatcher publicPaths,
-                                         @NotNull BearerTokenResolver headerResolver) {
-        Guards.requireNonNull(publicPaths, FIELD_PUBLIC_PATHS);
-        Guards.requireNonNull(headerResolver, FIELD_HEADER_RESOLVER);
+    public PublicPathBearerTokenResolver(RequestMatcher publicPaths, BearerTokenResolver headerResolver) {
         this.publicPaths = publicPaths;
         this.headerResolver = headerResolver;
     }

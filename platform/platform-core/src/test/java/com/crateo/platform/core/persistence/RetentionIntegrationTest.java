@@ -101,11 +101,11 @@ class RetentionIntegrationTest {
     @BeforeAll
     static void setUp() throws Exception {
         createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
-        ModulePersistenceFactory persistence = new ModulePersistenceFactory(new CrateoDatabaseProperties(
+        ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(
                 MYSQL.getHost(), MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(),
                 Map.of(MODULE, moduleSettings(SCHEMA, USER, PASSWORD))));
-        dataSource = persistence.dataSource(MODULE);
-        SpringLiquibase liquibase = persistence.liquibase(MODULE, dataSource);
+        dataSource = modulePersistenceFactory.dataSource(MODULE);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(MODULE, dataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
         liquibase.afterPropertiesSet();
         jdbc = new JdbcTemplate(dataSource);

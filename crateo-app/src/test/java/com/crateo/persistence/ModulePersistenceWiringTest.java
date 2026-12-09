@@ -290,10 +290,10 @@ class ModulePersistenceWiringTest {
         if (Objects.isNull(writerName)) {
             return;
         }
-        OutboxWriter writer = context.getBean(writerName, OutboxWriter.class);
+        OutboxWriter outboxWriter = context.getBean(writerName, OutboxWriter.class);
 
         UUID eventId = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
-                () -> writer.write(new WiringProbed(wiring.module()), AGGREGATE_VERSION)));
+                () -> outboxWriter.write(new WiringProbed(wiring.module()), AGGREGATE_VERSION)));
 
         assertThat(eventId).isNotNull();
     }
@@ -355,11 +355,11 @@ class ModulePersistenceWiringTest {
         if (Objects.isNull(idempotencyName)) {
             return;
         }
-        CommandIdempotency idempotency = context.getBean(idempotencyName, CommandIdempotency.class);
+        CommandIdempotency commandIdempotency = context.getBean(idempotencyName, CommandIdempotency.class);
         String request = wiring.module();
 
         String result = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
-                () -> idempotency.call(OPERATION, IdempotencyKey.of(Ids.newId()), request, String.class,
+                () -> commandIdempotency.call(OPERATION, IdempotencyKey.of(Ids.newId()), request, String.class,
                         () -> request)));
 
         assertThat(result).isEqualTo(request);

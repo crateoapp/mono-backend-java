@@ -1,13 +1,11 @@
 package com.crateo.platform.core.outbox;
 
 import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
-import static com.crateo.platform.core.outbox.OutboxConstants.MAX_CONSUMER_LENGTH;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CLOCK;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.MODULE;
 import static com.crateo.platform.core.outbox.OutboxTestFixtures.NOW;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -20,26 +18,21 @@ import com.crateo.platform.core.persistence.UuidBytes;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.UUID;
-import java.util.stream.Stream;
 import javax.sql.DataSource;
-import org.apache.commons.lang3.StringUtils;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 
 /**
  * Tests {@code ProcessedEvents} without a database: the marker row, a duplicate turning into {@code false}, other
- * database errors propagating, the transaction check, and argument validation.
+ * database errors propagating, and the transaction check. Argument constraints run only through the Spring proxy, so
+ * {@code OutboxConfigurationTest} covers them.
  */
 class ProcessedEventsTest {
 
     private static final int EVENT_ID_ARG = 0;
     private static final int CONSUMER_ARG = 1;
     private static final int PROCESSED_AT_ARG = 2;
-    private static final String BLANK = "   ";
     private static final String DUPLICATE = "Duplicate entry for key 'PRIMARY'";
     private static final String OTHER_FAILURE = "Column 'consumer' cannot be null";
 
@@ -101,58 +94,5 @@ class ProcessedEventsTest {
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
         assertThat(jdbc.updates()).isEmpty();
-    }
-
-    /**
-     * Verifies a blank or too-long consumer, or a {@code null} event ID, is rejected.
-     *
-     * @param call the call with one bad argument
-     */
-    @ParameterizedTest
-    @MethodSource("invalidMarkers")
-    void rejectsInvalidArgument(ThrowingCallable call) {
-        expectValidationFailure(call);
-    }
-
-    /**
-     * Verifies each constructor argument is required.
-     *
-     * @param construction the constructor call with one bad argument
-     */
-    @ParameterizedTest
-    @MethodSource("invalidConstructions")
-    void constructorRejectsMissingArgument(ThrowingCallable construction) {
-        expectValidationFailure(construction);
-    }
-
-    /**
-     * Returns calls that each pass one bad argument to {@code markProcessed}.
-     *
-     * @return the calls
-     */
-    static Stream<ThrowingCallable> invalidMarkers() {
-        DataSource dataSource = mock(DataSource.class);
-        ProcessedEvents processedEvents = new ProcessedEvents(MODULE, dataSource,
-                new ProcessedEventRepository(new RecordingJdbcTemplate()), CLOCK);
-        String tooLong = StringUtils.repeat('x', MAX_CONSUMER_LENGTH + 1);
-        return Stream.of(
-                () -> processedEvents.markProcessed(BLANK, Ids.newId()),
-                () -> processedEvents.markProcessed(tooLong, Ids.newId()),
-                () -> processedEvents.markProcessed(CONSUMER, null));
-    }
-
-    /**
-     * Returns constructor calls that each pass one blank or {@code null} argument.
-     *
-     * @return the calls
-     */
-    static Stream<ThrowingCallable> invalidConstructions() {
-        DataSource dataSource = mock(DataSource.class);
-        ProcessedEventRepository repository = new ProcessedEventRepository(new RecordingJdbcTemplate());
-        return Stream.of(
-                () -> new ProcessedEvents(BLANK, dataSource, repository, CLOCK),
-                () -> new ProcessedEvents(MODULE, null, repository, CLOCK),
-                () -> new ProcessedEvents(MODULE, dataSource, null, CLOCK),
-                () -> new ProcessedEvents(MODULE, dataSource, repository, null));
     }
 }

@@ -1,6 +1,5 @@
 package com.crateo.platform.core.idempotency;
 
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -20,7 +19,7 @@ public class IdempotencyConfiguration {
      * @return the request hasher
      */
     @Bean
-    RequestHasher requestHasher(@NotNull JsonMapper jsonMapper) {
+    RequestHasher requestHasher(JsonMapper jsonMapper) {
         return new RequestHasher(jsonMapper);
     }
 
@@ -33,8 +32,7 @@ public class IdempotencyConfiguration {
      * @return the factory
      */
     @Bean
-    IdempotencyFactory idempotencyFactory(@NotNull JsonMapper jsonMapper, @NotNull RequestHasher requestHasher,
-                                          @NotNull Clock clock) {
+    IdempotencyFactory idempotencyFactory(JsonMapper jsonMapper, RequestHasher requestHasher, Clock clock) {
         return new IdempotencyFactory(jsonMapper, requestHasher, clock);
     }
 }

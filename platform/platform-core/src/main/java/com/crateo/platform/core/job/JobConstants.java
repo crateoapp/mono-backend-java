@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 
 /**
  * Constants for cron jobs and their Redis lock: the job name shape, the lock key and release script, the lock
- * limits, and the job messages and field names.
+ * limits, and the job messages.
  */
 public final class JobConstants {
 
@@ -49,14 +49,6 @@ public final class JobConstants {
             "Job %s has a lock retry delay of %s; it must be between zero and %s";
     public static final String MSG_JOB_INVALID_LOCK_RETRY_MULTIPLIER =
             "Job %s has a lock retry multiplier of %s; it must be at least %s";
-
-    /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_JOBS = "jobs";
-    public static final String FIELD_JOB_LOCK = "jobLock";
-    public static final String FIELD_REDIS = "redis";
-    public static final String FIELD_LOCK_KEY = "lockKey";
-    public static final String FIELD_LOCK_TOKEN = "lockToken";
-    public static final String FIELD_LOCK_TTL = "lockTtl";
 
     /**
      * Not instantiable.

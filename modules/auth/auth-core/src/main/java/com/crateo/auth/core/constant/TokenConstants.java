@@ -72,26 +72,10 @@ public final class TokenConstants {
     public static final String DETAIL_INVALID_REFRESH_TOKEN = "Your session has ended; sign in again";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_TOKEN = "token";
-    public static final String FIELD_ACCESS = "access";
     public static final String FIELD_FAMILY_ID = "familyId";
     public static final String FIELD_TOKEN_HASH = "tokenHash";
     public static final String FIELD_EXPIRES_AT = "expiresAt";
-    public static final String FIELD_CLIENT_IP = "clientIp";
-    public static final String FIELD_CLAIMS = "claims";
-    public static final String FIELD_ENCODER = "encoder";
-    public static final String FIELD_DECODER = "decoder";
     public static final String FIELD_GRACE = "grace";
-    public static final String FIELD_ACCESS_TOKENS = "accessTokens";
-    public static final String FIELD_AUDIT = "audit";
-    public static final String FIELD_CLOCK = "clock";
-    public static final String FIELD_KEYS = "keys";
-    public static final String FIELD_MEMBERSHIPS = "memberships";
-    public static final String FIELD_PROPERTIES = "properties";
-    public static final String FIELD_RATE_LIMITER = "rateLimiter";
-    public static final String FIELD_REFRESH_TOKENS = "refreshTokens";
-    public static final String FIELD_REPOSITORY = "repository";
-    public static final String FIELD_SIGNER = "signer";
 
     /**
      * Not instantiable.

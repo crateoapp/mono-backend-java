@@ -3,6 +3,7 @@ package com.crateo.auth.core.service;
 import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGTH;
 
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.validation.annotation.Validated;
@@ -26,9 +27,8 @@ public interface PasswordService {
      *
      * @param password the password
      * @return the hash, prefixed {@code {argon2}}
-     * @throws CrateoException with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time, or
-     *                         {@code COMMON_VALIDATION_FAILED} when {@code password} is blank or longer than
-     *                         {@code MAX_PASSWORD_LENGTH}
+     * @throws ConstraintViolationException when {@code password} is blank or longer than {@code MAX_PASSWORD_LENGTH}
+     * @throws CrateoException              with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
     String hash(@NotBlank @Size(max = MAX_PASSWORD_LENGTH) String password);
 
@@ -38,9 +38,9 @@ public interface PasswordService {
      * @param password     the password as typed
      * @param passwordHash the stored hash
      * @return {@code true} when they match
-     * @throws CrateoException with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time, or
-     *                         {@code COMMON_VALIDATION_FAILED} when an argument is blank or {@code password} is
-     *                         longer than {@code MAX_PASSWORD_LENGTH}
+     * @throws ConstraintViolationException when an argument is blank or {@code password} is longer than
+     *                                      {@code MAX_PASSWORD_LENGTH}
+     * @throws CrateoException              with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
     boolean matches(@NotBlank @Size(max = MAX_PASSWORD_LENGTH) String password, @NotBlank String passwordHash);
 
@@ -48,9 +48,8 @@ public interface PasswordService {
      * Spends the time of one password check without a real hash, for an email that has no account.
      *
      * @param password the password as typed
-     * @throws CrateoException with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time, or
-     *                         {@code COMMON_VALIDATION_FAILED} when {@code password} is blank or longer than
-     *                         {@code MAX_PASSWORD_LENGTH}
+     * @throws ConstraintViolationException when {@code password} is blank or longer than {@code MAX_PASSWORD_LENGTH}
+     * @throws CrateoException              with {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
     void matchDummy(@NotBlank @Size(max = MAX_PASSWORD_LENGTH) String password);
 }

@@ -3,6 +3,7 @@ package com.crateo.auth.core.service;
 import com.crateo.auth.core.model.IssuedTokens;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -25,7 +26,7 @@ public interface SessionService {
      *
      * @param access what the access token carries
      * @return the session's tokens
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code access} is null
+     * @throws ConstraintViolationException when {@code access} is null or invalid
      */
     IssuedTokens start(@NotNull @Valid SessionAccess access);
 
@@ -37,9 +38,10 @@ public interface SessionService {
      * @param token    the refresh token from the cookie or the request body, if any
      * @param clientIp the caller's IP address
      * @return the new access token and the next refresh token of the family
-     * @throws CrateoException with {@code COMMON_RATE_LIMITED} when the IP has no requests left, or
-     *                         {@code AUTH_INVALID_REFRESH_TOKEN} when the token is missing, unknown, expired, revoked,
-     *                         reused, or the user lost access to the business
+     * @throws ConstraintViolationException when {@code clientIp} is blank
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the IP has no requests left, or
+     *                                      {@code AUTH_INVALID_REFRESH_TOKEN} when the token is missing, unknown,
+     *                                      expired, revoked, reused, or the user lost access to the business
      */
     IssuedTokens refresh(@Nullable String token, @NotBlank String clientIp);
 
@@ -50,7 +52,8 @@ public interface SessionService {
      *
      * @param token    the refresh token from the cookie or the request body, if any
      * @param clientIp the caller's IP address
-     * @throws CrateoException with {@code COMMON_RATE_LIMITED} when the IP has no requests left
+     * @throws ConstraintViolationException when {@code clientIp} is blank
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the IP has no requests left
      */
     void signOut(@Nullable String token, @NotBlank String clientIp);
 }

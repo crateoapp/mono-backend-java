@@ -13,11 +13,6 @@ public final class CoreConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_MODULE = "module";
-    public static final String FIELD_CLOCK = "clock";
-    public static final String FIELD_DATA_SOURCE = "dataSource";
-    public static final String FIELD_JDBC = "jdbc";
-    public static final String FIELD_REPOSITORY = "repository";
-    public static final String FIELD_JSON_MAPPER = "jsonMapper";
     public static final String FIELD_WORK = "work";
 
     /**

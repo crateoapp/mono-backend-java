@@ -1,7 +1,5 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.job.JobConstants.FIELD_JOBS;
-import static com.crateo.platform.core.job.JobConstants.FIELD_JOB_LOCK;
 import static com.crateo.platform.core.job.JobConstants.JOB_NAME_PATTERN;
 import static com.crateo.platform.core.job.JobConstants.MAX_JOB_LOCK_ATTEMPTS;
 import static com.crateo.platform.core.job.JobConstants.MAX_JOB_LOCK_RETRY_DELAY;
@@ -18,9 +16,6 @@ import static com.crateo.platform.core.job.JobConstants.MSG_JOB_INVALID_LOCK_RET
 import static com.crateo.platform.core.job.JobConstants.MSG_JOB_INVALID_LOCK_TTL;
 import static com.crateo.platform.core.job.JobConstants.MSG_JOB_INVALID_NAME;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
-import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.HashSet;
 import java.util.List;
@@ -54,21 +49,18 @@ public class CronJobRegistry implements SchedulingConfigurer {
 
     private static final Logger log = LoggerFactory.getLogger(CronJobRegistry.class);
 
-    private final ObjectProvider<CronJob> jobs;
-    private final RedisJobLock lock;
+    private final ObjectProvider<CronJob> cronJobs;
+    private final RedisJobLock redisJobLock;
 
     /**
      * Creates the registry.
      *
-     * @param jobs every {@code CronJob} bean, looked up when scheduling starts
-     * @param lock the Redis lock every run takes
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code jobs} or {@code lock} is null
+     * @param cronJobs     every {@code CronJob} bean, looked up when scheduling starts
+     * @param redisJobLock the Redis lock every run takes
      */
-    public CronJobRegistry(@NotNull ObjectProvider<CronJob> jobs, @NotNull RedisJobLock lock) {
-        Guards.requireNonNull(jobs, FIELD_JOBS);
-        Guards.requireNonNull(lock, FIELD_JOB_LOCK);
-        this.jobs = jobs;
-        this.lock = lock;
+    public CronJobRegistry(ObjectProvider<CronJob> cronJobs, RedisJobLock redisJobLock) {
+        this.cronJobs = cronJobs;
+        this.redisJobLock = redisJobLock;
     }
 
     /**
@@ -81,32 +73,32 @@ public class CronJobRegistry implements SchedulingConfigurer {
      */
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
-        List<CronJob> all = jobs.orderedStream().toList();
+        List<CronJob> all = cronJobs.orderedStream().toList();
         all.forEach(CronJobRegistry::requireValid);
         requireUniqueNames(all);
-        all.forEach(job -> register(registrar, job));
+        all.forEach(cronJob -> register(registrar, cronJob));
     }
 
     /**
      * Checks one job: its name first, since every other message names the job, then its cron expression and lock.
      *
-     * @param job the job
+     * @param cronJob the job
      * @throws IllegalStateException when the name, cron expression or lock settings are invalid
      */
-    private static void requireValid(CronJob job) {
-        requireValidName(job);
-        requireValidCron(job);
-        requireValidLock(job);
+    private static void requireValid(CronJob cronJob) {
+        requireValidName(cronJob);
+        requireValidCron(cronJob);
+        requireValidLock(cronJob);
     }
 
     /**
      * Checks the job's name is upper-case SNAKE_CASE, e.g. {@code RETENTION}.
      *
-     * @param job the job
+     * @param cronJob the job
      * @throws IllegalStateException when the name is null or not upper-case SNAKE_CASE
      */
-    private static void requireValidName(CronJob job) {
-        String name = job.name();
+    private static void requireValidName(CronJob cronJob) {
+        String name = cronJob.name();
         if (!JOB_NAME_PATTERN.matcher(name).matches()) {
             throw new IllegalStateException(String.format(MSG_JOB_INVALID_NAME, name));
         }
@@ -116,12 +108,12 @@ public class CronJobRegistry implements SchedulingConfigurer {
      * Checks the job's cron expression with the scheduler's own parser. Covers jobs whose expression doesn't come
      * from a {@code @ValidCron} setting, e.g. a constant.
      *
-     * @param job the job
+     * @param cronJob the job
      * @throws IllegalStateException when the cron expression is invalid
      */
-    private static void requireValidCron(CronJob job) {
-        if (!CronExpression.isValidExpression(job.cron())) {
-            throw new IllegalStateException(String.format(MSG_JOB_INVALID_CRON, job.name(), job.cron()));
+    private static void requireValidCron(CronJob cronJob) {
+        if (!CronExpression.isValidExpression(cronJob.cron())) {
+            throw new IllegalStateException(String.format(MSG_JOB_INVALID_CRON, cronJob.name(), cronJob.cron()));
         }
     }
 
@@ -130,31 +122,31 @@ public class CronJobRegistry implements SchedulingConfigurer {
      * {@code MIN_JOB_LOCK_ATTEMPTS} and {@code MAX_JOB_LOCK_ATTEMPTS} attempts, a retry delay between zero and
      * {@code MAX_JOB_LOCK_RETRY_DELAY}, and a multiplier of at least {@code MIN_JOB_LOCK_RETRY_MULTIPLIER}.
      *
-     * @param job the job
+     * @param cronJob the job
      * @throws IllegalStateException when a lock setting is missing or out of range
      */
-    private static void requireValidLock(CronJob job) {
-        if (StringUtils.isBlank(job.lockKey())) {
-            throw new IllegalStateException(String.format(MSG_JOB_BLANK_LOCK_KEY, job.name()));
+    private static void requireValidLock(CronJob cronJob) {
+        if (StringUtils.isBlank(cronJob.lockKey())) {
+            throw new IllegalStateException(String.format(MSG_JOB_BLANK_LOCK_KEY, cronJob.name()));
         }
-        Duration ttl = job.lockTtl();
+        Duration ttl = cronJob.lockTtl();
         if (ttl.compareTo(MIN_JOB_LOCK_TTL) < 0) {
             throw new IllegalStateException(
-                    String.format(MSG_JOB_INVALID_LOCK_TTL, job.name(), ttl, MIN_JOB_LOCK_TTL_SECONDS));
+                    String.format(MSG_JOB_INVALID_LOCK_TTL, cronJob.name(), ttl, MIN_JOB_LOCK_TTL_SECONDS));
         }
-        int attempts = job.lockAttempts();
+        int attempts = cronJob.lockAttempts();
         if (attempts < MIN_JOB_LOCK_ATTEMPTS || attempts > MAX_JOB_LOCK_ATTEMPTS) {
-            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_ATTEMPTS, job.name(), attempts,
+            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_ATTEMPTS, cronJob.name(), attempts,
                     MIN_JOB_LOCK_ATTEMPTS, MAX_JOB_LOCK_ATTEMPTS));
         }
-        Duration delay = job.lockRetryDelay();
+        Duration delay = cronJob.lockRetryDelay();
         if (delay.isNegative() || delay.compareTo(MAX_JOB_LOCK_RETRY_DELAY) > 0) {
-            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_RETRY_DELAY, job.name(), delay,
+            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_RETRY_DELAY, cronJob.name(), delay,
                     MAX_JOB_LOCK_RETRY_DELAY));
         }
-        double multiplier = job.lockRetryMultiplier();
+        double multiplier = cronJob.lockRetryMultiplier();
         if (Double.isNaN(multiplier) || multiplier < MIN_JOB_LOCK_RETRY_MULTIPLIER) {
-            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_RETRY_MULTIPLIER, job.name(),
+            throw new IllegalStateException(String.format(MSG_JOB_INVALID_LOCK_RETRY_MULTIPLIER, cronJob.name(),
                     multiplier, MIN_JOB_LOCK_RETRY_MULTIPLIER));
         }
     }
@@ -167,9 +159,9 @@ public class CronJobRegistry implements SchedulingConfigurer {
      */
     private static void requireUniqueNames(List<CronJob> all) {
         Set<String> names = new HashSet<>();
-        for (CronJob job : all) {
-            if (!names.add(job.name())) {
-                throw new IllegalStateException(String.format(MSG_JOB_DUPLICATE_NAME, job.name()));
+        for (CronJob cronJob : all) {
+            if (!names.add(cronJob.name())) {
+                throw new IllegalStateException(String.format(MSG_JOB_DUPLICATE_NAME, cronJob.name()));
             }
         }
     }
@@ -178,13 +170,14 @@ public class CronJobRegistry implements SchedulingConfigurer {
      * Registers one checked job, every run going through its lock.
      *
      * @param registrar Spring's registrar of scheduled tasks
-     * @param job       the job
+     * @param cronJob   the job
      */
-    private void register(ScheduledTaskRegistrar registrar, CronJob job) {
-        CronTrigger trigger = new CronTrigger(job.cron(), job.zone());
-        registrar.addCronTask(new CronTask(new LockedJobRun(job, lock), trigger));
+    private void register(ScheduledTaskRegistrar registrar, CronJob cronJob) {
+        CronTrigger trigger = new CronTrigger(cronJob.cron(), cronJob.zone());
+        registrar.addCronTask(new CronTask(new LockedJobRun(cronJob, redisJobLock), trigger));
         log.atInfo().setMessage("Scheduled job {} at '{}' {} with lock {}")
-                .addArgument(job::name).addArgument(job::cron).addArgument(job::zone).addArgument(job::lockKey)
+                .addArgument(cronJob::name).addArgument(cronJob::cron).addArgument(cronJob::zone)
+                .addArgument(cronJob::lockKey)
                 .log();
     }
 }

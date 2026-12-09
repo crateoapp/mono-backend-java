@@ -36,10 +36,6 @@ public final class PasswordConstants {
     /** Client-visible detail of {@code AUTH_SIGN_IN_BUSY}. */
     public static final String DETAIL_SIGN_IN_BUSY = "Sign-in is busy; try again in a moment";
     public static final String MSG_NO_HASH = "The password encoder returned no hash";
-    public static final String FIELD_PASSWORD = "password";
-    public static final String FIELD_PASSWORD_HASH = "passwordHash";
-    public static final String FIELD_ENCODER = "encoder";
-    public static final String FIELD_PROPERTIES = "properties";
 
     /**
      * Not instantiable.

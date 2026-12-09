@@ -10,7 +10,6 @@ import static com.crateo.platform.security.testsupport.SecurityFixtures.AUTH_VER
 import static com.crateo.platform.security.testsupport.SecurityFixtures.LOCATION_ID;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.TENANT;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.USER_ID;
-import static com.crateo.platform.security.testsupport.SecurityFixtures.expectValidationFailure;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.jwt;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.validClaims;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,7 +48,7 @@ class CrateoJwtConverterTest {
     private static final String UNKNOWN_ROLE = "ADMIN";
 
     private AuthVersionCheck authVersionCheck;
-    private CrateoJwtConverter converter;
+    private CrateoJwtConverter crateoJwtConverter;
 
     /**
      * Creates the converter with a revocation check that accepts every token.
@@ -57,7 +56,7 @@ class CrateoJwtConverterTest {
     @BeforeEach
     void setUp() {
         authVersionCheck = mock(AuthVersionCheck.class);
-        converter = new CrateoJwtConverter(authVersionCheck);
+        crateoJwtConverter = new CrateoJwtConverter(authVersionCheck);
     }
 
     /**
@@ -68,7 +67,7 @@ class CrateoJwtConverterTest {
     void validTokenBecomesAuthentication() {
         Jwt jwt = jwt(validClaims());
 
-        AbstractAuthenticationToken authentication = converter.convert(jwt);
+        AbstractAuthenticationToken authentication = crateoJwtConverter.convert(jwt);
 
         assertThat(authentication).isInstanceOfSatisfying(CrateoAuthentication.class, crateo -> {
             assertThat(crateo.crateoPrincipal())
@@ -89,7 +88,7 @@ class CrateoJwtConverterTest {
                 ALL_LOCATIONS, Role.SALES.name()));
         claims.put(CLAIM_AUTH_VERSION, (int) AUTH_VERSION);
 
-        CrateoPrincipal principal = ((CrateoAuthentication) converter.convert(jwt(claims))).crateoPrincipal();
+        CrateoPrincipal principal = ((CrateoAuthentication) crateoJwtConverter.convert(jwt(claims))).crateoPrincipal();
 
         assertThat(principal.acl())
                 .containsExactlyInAnyOrderEntriesOf(Map.of(LOCATION_ID.toString(), Role.MANAGER,
@@ -138,7 +137,7 @@ class CrateoJwtConverterTest {
         breakClaims.accept(claims);
         Jwt jwt = jwt(claims);
 
-        assertThatThrownBy(() -> converter.convert(jwt))
+        assertThatThrownBy(() -> crateoJwtConverter.convert(jwt))
                 .isInstanceOf(InvalidBearerTokenException.class)
                 .hasMessage(MSG_INVALID_CLAIMS)
                 .hasCauseInstanceOf(RuntimeException.class);
@@ -154,18 +153,9 @@ class CrateoJwtConverterTest {
                 .when(authVersionCheck).requireCurrent(any(CrateoPrincipal.class));
         Jwt jwt = jwt(validClaims());
 
-        assertThatThrownBy(() -> converter.convert(jwt))
+        assertThatThrownBy(() -> crateoJwtConverter.convert(jwt))
                 .isInstanceOf(InvalidBearerTokenException.class)
                 .hasMessage(MSG_TOKEN_REVOKED);
-    }
-
-    /**
-     * Verifies a null revocation check is refused.
-     */
-    @Test
-    @SuppressWarnings("DataFlowIssue")
-    void nullCheckIsRefused() {
-        expectValidationFailure(() -> new CrateoJwtConverter(null));
     }
 
     /**

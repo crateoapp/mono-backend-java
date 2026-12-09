@@ -17,9 +17,7 @@ public final class OutboxConstants {
             "INSERT INTO processed_event (event_id, consumer, processed_at) VALUES (?, ?, ?)";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_EVENT = "event";
     public static final String FIELD_TOPIC = "topic";
-    public static final String FIELD_CONSUMER = "consumer";
     public static final String FIELD_CURRENT_ACTOR = "currentActor";
 
     /**

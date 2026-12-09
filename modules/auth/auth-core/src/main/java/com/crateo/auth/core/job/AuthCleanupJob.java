@@ -10,7 +10,6 @@ import com.crateo.auth.core.repo.SecurityAuditEventRepo;
 import com.crateo.platform.core.job.CronJob;
 import com.crateo.platform.core.retention.RetentionProperties;
 import com.crateo.platform.core.tenant.TenantContext;
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,8 +32,8 @@ public class AuthCleanupJob implements CronJob {
 
     private static final Logger log = LoggerFactory.getLogger(AuthCleanupJob.class);
 
-    private final RefreshTokenRepo refreshTokens;
-    private final SecurityAuditEventRepo auditEvents;
+    private final RefreshTokenRepo refreshTokenRepo;
+    private final SecurityAuditEventRepo securityAuditEventRepo;
     private final Clock clock;
     private final AuthProperties.Cleanup settings;
     private final RetentionProperties.Lock lock;
@@ -43,17 +42,16 @@ public class AuthCleanupJob implements CronJob {
     /**
      * Creates the job.
      *
-     * @param refreshTokens the refresh-token rows
-     * @param auditEvents   the audit rows
-     * @param clock         the clock that decides what has expired
-     * @param properties    the auth settings, for the schedule, batch sizes and lock
+     * @param refreshTokenRepo       the refresh-token rows
+     * @param securityAuditEventRepo the audit rows
+     * @param clock                  the clock that decides what has expired
+     * @param properties             the auth settings, for the schedule, batch sizes and lock
      * @throws java.time.DateTimeException when {@code crateo.auth.cleanup.zone} is not a valid time zone
      */
-    public AuthCleanupJob(@NotNull RefreshTokenRepo refreshTokens,
-                          @NotNull SecurityAuditEventRepo auditEvents, @NotNull Clock clock,
-                          @NotNull AuthProperties properties) {
-        this.refreshTokens = refreshTokens;
-        this.auditEvents = auditEvents;
+    public AuthCleanupJob(RefreshTokenRepo refreshTokenRepo, SecurityAuditEventRepo securityAuditEventRepo,
+                          Clock clock, AuthProperties properties) {
+        this.refreshTokenRepo = refreshTokenRepo;
+        this.securityAuditEventRepo = securityAuditEventRepo;
         this.clock = clock;
         this.settings = properties.cleanup();
         this.lock = settings.lock();
@@ -102,8 +100,8 @@ public class AuthCleanupJob implements CronJob {
     public void run() {
         Instant now = clock.instant();
         TenantContext.runAsSystem(() -> {
-            purge(TASK_EXPIRED_REFRESH_TOKENS, limit -> refreshTokens.deleteExpired(now, limit));
-            purge(TASK_AUDIT_CLIENT_IPS, limit -> auditEvents.clearExpiredClientIps(now, limit));
+            purge(TASK_EXPIRED_REFRESH_TOKENS, limit -> refreshTokenRepo.deleteExpired(now, limit));
+            purge(TASK_AUDIT_CLIENT_IPS, limit -> securityAuditEventRepo.clearExpiredClientIps(now, limit));
         });
     }
 

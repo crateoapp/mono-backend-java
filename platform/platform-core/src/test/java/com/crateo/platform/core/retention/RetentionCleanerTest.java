@@ -16,14 +16,13 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 
 /**
- * Tests {@code RetentionCleaner} without a database: its argument checks, that a database failure reaches
+ * Tests {@code RetentionCleaner} without a database: its tables check, that a database failure reaches
  * {@code RetentionJob}, and that it keeps its own copy of the tables. {@code RetentionIntegrationTest} covers the
  * deletes on MySQL.
  */
 class RetentionCleanerTest {
 
     private static final String MODULE = "alpha";
-    private static final String BLANK = "   ";
     private static final String NO_CONNECTION = "no connection";
 
     private final DataSource dataSource = mock(DataSource.class);
@@ -32,18 +31,14 @@ class RetentionCleanerTest {
     private final Clock clock = Clock.systemUTC();
 
     /**
-     * Verifies the constructor rejects a blank module, no tables, and every {@code null} argument.
+     * Verifies the constructor rejects {@code null} or empty tables, which {@code EnumSet.copyOf} could not copy.
      */
     @Test
-    void constructorRejectsInvalidArguments() {
+    void constructorRejectsMissingTables() {
         Set<RetainedTable> none = EnumSet.noneOf(RetainedTable.class);
 
-        expectValidationFailure(() -> new RetentionCleaner(BLANK, dataSource, tables, properties, clock));
-        expectValidationFailure(() -> new RetentionCleaner(MODULE, null, tables, properties, clock));
         expectValidationFailure(() -> new RetentionCleaner(MODULE, dataSource, null, properties, clock));
         expectValidationFailure(() -> new RetentionCleaner(MODULE, dataSource, none, properties, clock));
-        expectValidationFailure(() -> new RetentionCleaner(MODULE, dataSource, tables, null, clock));
-        expectValidationFailure(() -> new RetentionCleaner(MODULE, dataSource, tables, properties, null));
     }
 
     /**
@@ -63,9 +58,9 @@ class RetentionCleanerTest {
     @Test
     void databaseFailureReachesCaller() throws SQLException {
         when(dataSource.getConnection()).thenThrow(new SQLException(NO_CONNECTION));
-        RetentionCleaner cleaner = new RetentionCleaner(MODULE, dataSource, tables, properties, clock);
+        RetentionCleaner retentionCleaner = new RetentionCleaner(MODULE, dataSource, tables, properties, clock);
 
-        assertThatThrownBy(cleaner::purge).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(retentionCleaner::purge).isInstanceOf(DataAccessException.class);
     }
 
     /**
@@ -77,10 +72,10 @@ class RetentionCleanerTest {
     @Test
     void keepsOwnCopyOfTables() throws SQLException {
         Set<RetainedTable> callerTables = new HashSet<>(tables);
-        RetentionCleaner cleaner = new RetentionCleaner(MODULE, dataSource, callerTables, properties, clock);
+        RetentionCleaner retentionCleaner = new RetentionCleaner(MODULE, dataSource, callerTables, properties, clock);
         callerTables.clear();
         when(dataSource.getConnection()).thenThrow(new SQLException(NO_CONNECTION));
 
-        assertThatThrownBy(cleaner::purge).isInstanceOf(DataAccessException.class);
+        assertThatThrownBy(retentionCleaner::purge).isInstanceOf(DataAccessException.class);
     }
 }

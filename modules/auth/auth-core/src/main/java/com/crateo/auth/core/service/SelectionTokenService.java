@@ -1,6 +1,7 @@
 package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.IssuedToken;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.Optional;
@@ -26,8 +27,7 @@ public interface SelectionTokenService {
      *
      * @param userId the user who just proved their password
      * @return the token and its expiry
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code userId} is null
+     * @throws ConstraintViolationException when {@code userId} is null
      */
     IssuedToken issue(@NotNull UUID userId);
 
@@ -36,8 +36,7 @@ public interface SelectionTokenService {
      *
      * @param token the selection token
      * @return the user, or empty when the token is malformed, forged, expired, or not a selection token
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code token} is blank
+     * @throws ConstraintViolationException when {@code token} is blank
      */
     Optional<UUID> verify(@NotBlank String token);
 }

@@ -5,7 +5,6 @@ import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_I
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.KEY;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.NOW;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.OPERATION;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -22,8 +21,8 @@ import org.springframework.dao.DuplicateKeyException;
 
 /**
  * Tests {@code IdempotencyRecordRepository}'s writes without a database: the claim and response statements and their
- * arguments, a duplicate claim becoming {@code false}, other errors propagating, and the constructor check. Reading a
- * record back is covered against MySQL by {@code IdempotencyIntegrationTest}.
+ * arguments, a duplicate claim becoming {@code false}, and other errors propagating. Reading a record back is covered
+ * against MySQL by {@code IdempotencyIntegrationTest}.
  */
 class IdempotencyRecordRepositoryTest {
 
@@ -42,7 +41,7 @@ class IdempotencyRecordRepositoryTest {
     private static final int RESPONSE_KEY_ARG = 3;
 
     private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
-    private final IdempotencyRecordRepository repository = new IdempotencyRecordRepository(jdbc);
+    private final IdempotencyRecordRepository idempotencyRecordRepository = new IdempotencyRecordRepository(jdbc);
     private final TenantId tenant = TenantId.of(Ids.newId());
     private final RecordId id = new RecordId(tenant, OPERATION, KEY);
 
@@ -51,7 +50,7 @@ class IdempotencyRecordRepositoryTest {
      */
     @Test
     void claimInsertsRecord() {
-        assertThat(repository.claim(id, REQUEST_HASH, NOW)).isTrue();
+        assertThat(idempotencyRecordRepository.claim(id, REQUEST_HASH, NOW)).isTrue();
 
         Update update = jdbc.single();
         assertThat(update.sql()).isEqualTo(INSERT_IDEMPOTENCY_RECORD_SQL);
@@ -69,7 +68,7 @@ class IdempotencyRecordRepositoryTest {
     void duplicateClaimReturnsFalse() {
         jdbc.failWith(new DuplicateKeyException(DUPLICATE));
 
-        assertThat(repository.claim(id, REQUEST_HASH, NOW)).isFalse();
+        assertThat(idempotencyRecordRepository.claim(id, REQUEST_HASH, NOW)).isFalse();
     }
 
     /**
@@ -80,7 +79,7 @@ class IdempotencyRecordRepositoryTest {
         DataIntegrityViolationException failure = new DataIntegrityViolationException(OTHER_FAILURE);
         jdbc.failWith(failure);
 
-        assertThatThrownBy(() -> repository.claim(id, REQUEST_HASH, NOW)).isSameAs(failure);
+        assertThatThrownBy(() -> idempotencyRecordRepository.claim(id, REQUEST_HASH, NOW)).isSameAs(failure);
     }
 
     /**
@@ -88,7 +87,7 @@ class IdempotencyRecordRepositoryTest {
      */
     @Test
     void storeResponseUpdatesByPrimaryKey() {
-        repository.storeResponse(id, RESPONSE_JSON);
+        idempotencyRecordRepository.storeResponse(id, RESPONSE_JSON);
 
         Update update = jdbc.single();
         assertThat(update.sql()).isEqualTo(UPDATE_IDEMPOTENCY_RESPONSE_SQL);
@@ -97,13 +96,5 @@ class IdempotencyRecordRepositoryTest {
                 .containsExactly(UuidBytes.toBytes(tenant.value()));
         assertThat(update.args().get(RESPONSE_OPERATION_ARG)).isEqualTo(OPERATION);
         assertThat(update.args().get(RESPONSE_KEY_ARG)).isEqualTo(KEY.value());
-    }
-
-    /**
-     * Verifies the template is required.
-     */
-    @Test
-    void constructorRejectsNullTemplate() {
-        expectValidationFailure(() -> new IdempotencyRecordRepository(null));
     }
 }

@@ -1,11 +1,8 @@
 package com.crateo.auth.core.controller;
 
-import static com.crateo.auth.core.constant.AuthWebConstants.AUTH_PUBLIC_PATH;
 import static com.crateo.auth.core.constant.AuthWebConstants.JWKS_CACHE_SECONDS;
-import static com.crateo.auth.core.constant.AuthWebConstants.JWKS_PATH;
 
 import com.crateo.auth.core.component.SigningKeys;
-import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.Map;
 import org.springframework.http.CacheControl;
@@ -19,18 +16,18 @@ import org.springframework.web.bind.annotation.RestController;
  * Every module validates access tokens against it.
  */
 @RestController
-@RequestMapping(AUTH_PUBLIC_PATH)
+@RequestMapping("/api/v1/auth/public")
 public class JwksController {
 
-    private final SigningKeys keys;
+    private final SigningKeys signingKeys;
 
     /**
      * Creates the controller.
      *
-     * @param keys the signing keys
+     * @param signingKeys the signing keys
      */
-    public JwksController(@NotNull SigningKeys keys) {
-        this.keys = keys;
+    public JwksController(SigningKeys signingKeys) {
+        this.signingKeys = signingKeys;
     }
 
     /**
@@ -38,10 +35,10 @@ public class JwksController {
      *
      * @return the JWK set as JSON
      */
-    @GetMapping(JWKS_PATH)
+    @GetMapping("/.well-known/jwks.json")
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofSeconds(JWKS_CACHE_SECONDS)).cachePublic())
-                .body(keys.publicKeys().toJSONObject());
+                .body(signingKeys.publicKeys().toJSONObject());
     }
 }

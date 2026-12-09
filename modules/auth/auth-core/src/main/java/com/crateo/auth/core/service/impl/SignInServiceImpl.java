@@ -1,19 +1,7 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.constant.PasswordConstants.FIELD_PASSWORD;
 import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_BUSINESS_SELECTION;
 import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_CREDENTIALS;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_AUDIT;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_HASHER;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_MEMBERSHIPS;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_RATE_LIMITER;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_SELECTION_TOKEN;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_SELECTION_TOKENS;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_SESSIONS;
-import static com.crateo.auth.core.constant.SignInConstants.FIELD_USERS;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_CLIENT_IP;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_EMAIL;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 
 import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.auth.core.entity.AppUser;
@@ -35,11 +23,9 @@ import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.auth.core.service.SessionService;
 import com.crateo.auth.core.service.SignInService;
 import com.crateo.auth.core.util.Emails;
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.core.tenant.TenantContext;
-import jakarta.validation.constraints.NotNull;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -60,79 +46,63 @@ import org.springframework.stereotype.Service;
  * <p>The work runs in {@code TenantContext.callAsSystem}: these requests carry no access token, and every query filters
  * by user explicitly. No transaction is open while a password is hashed.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code SignInService}. The {@code Guards}
- * checks remain for direct calls that bypass the proxy.
+ * <p>The constraints, {@code @Validated} and the method documentation live on {@code SignInService}.
  */
 @Service
 public class SignInServiceImpl implements SignInService {
 
-    private final AppUserRepo users;
-    private final MembershipService memberships;
-    private final PasswordService hasher;
-    private final RateLimitService rateLimiter;
-    private final SessionService sessions;
-    private final SelectionTokenService selectionTokens;
-    private final SecurityAuditService audit;
+    private final AppUserRepo appUserRepo;
+    private final MembershipService membershipService;
+    private final PasswordService passwordService;
+    private final RateLimitService rateLimitService;
+    private final SessionService sessionService;
+    private final SelectionTokenService selectionTokenService;
+    private final SecurityAuditService securityAuditService;
 
     /**
      * Creates the service.
      *
-     * @param users           the user rows
-     * @param memberships     reads each user's active businesses and roles
-     * @param hasher          checks passwords
-     * @param rateLimiter     limits sign-ins per client IP and per email
-     * @param sessions        starts sessions
-     * @param selectionTokens issues and checks business-selection tokens
-     * @param audit           the security audit log
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null
+     * @param appUserRepo           the user rows
+     * @param membershipService     reads each user's active businesses and roles
+     * @param passwordService       checks passwords
+     * @param rateLimitService      limits sign-ins per client IP and per email
+     * @param sessionService        starts sessions
+     * @param selectionTokenService issues and checks business-selection tokens
+     * @param securityAuditService  the security audit log
      */
-    public SignInServiceImpl(@NotNull AppUserRepo users, @NotNull MembershipService memberships,
-                             @NotNull PasswordService hasher, @NotNull RateLimitService rateLimiter,
-                             @NotNull SessionService sessions, @NotNull SelectionTokenService selectionTokens,
-                             @NotNull SecurityAuditService audit) {
-        Guards.requireNonNull(users, FIELD_USERS);
-        Guards.requireNonNull(memberships, FIELD_MEMBERSHIPS);
-        Guards.requireNonNull(hasher, FIELD_HASHER);
-        Guards.requireNonNull(rateLimiter, FIELD_RATE_LIMITER);
-        Guards.requireNonNull(sessions, FIELD_SESSIONS);
-        Guards.requireNonNull(selectionTokens, FIELD_SELECTION_TOKENS);
-        Guards.requireNonNull(audit, FIELD_AUDIT);
-        this.users = users;
-        this.memberships = memberships;
-        this.hasher = hasher;
-        this.rateLimiter = rateLimiter;
-        this.sessions = sessions;
-        this.selectionTokens = selectionTokens;
-        this.audit = audit;
+    public SignInServiceImpl(AppUserRepo appUserRepo, MembershipService membershipService,
+                             PasswordService passwordService, RateLimitService rateLimitService,
+                             SessionService sessionService, SelectionTokenService selectionTokenService,
+                             SecurityAuditService securityAuditService) {
+        this.appUserRepo = appUserRepo;
+        this.membershipService = membershipService;
+        this.passwordService = passwordService;
+        this.rateLimitService = rateLimitService;
+        this.sessionService = sessionService;
+        this.selectionTokenService = selectionTokenService;
+        this.securityAuditService = securityAuditService;
     }
 
     @Override
     public SignInResult signIn(String email, String password, String clientIp) {
-        Guards.requireNotBlank(email, FIELD_EMAIL);
-        Guards.requireNotBlank(password, FIELD_PASSWORD);
-        Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
-        rateLimiter.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
+        rateLimitService.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
         String normalized = Emails.normalize(email);
         return TenantContext.callAsSystem(() -> {
             reserveAttempt(normalized, clientIp);
             AppUser user = authenticate(normalized, password, clientIp);
-            rateLimiter.clearFailures(normalized);
+            rateLimitService.clearFailures(normalized);
             return openSession(user, clientIp);
         });
     }
 
     @Override
     public IssuedTokens selectBusiness(String selectionToken, UUID businessId, String clientIp) {
-        Guards.requireNotBlank(selectionToken, FIELD_SELECTION_TOKEN);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
-        Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
-        rateLimiter.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
-        Optional<UUID> userId = selectionTokens.verify(selectionToken);
+        rateLimitService.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
+        Optional<UUID> userId = selectionTokenService.verify(selectionToken);
         return TenantContext.callAsSystem(() -> {
-            SessionAccess access = userId.flatMap(user -> memberships.sessionAccess(user, businessId))
+            SessionAccess access = userId.flatMap(user -> membershipService.sessionAccess(user, businessId))
                     .orElseThrow(() -> invalidSelection(userId.orElse(null), businessId, clientIp));
-            IssuedTokens tokens = sessions.start(access);
+            IssuedTokens tokens = sessionService.start(access);
             record(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), businessId, clientIp);
             return tokens;
         });
@@ -147,7 +117,7 @@ public class SignInServiceImpl implements SignInService {
      */
     private void reserveAttempt(String email, String clientIp) {
         try {
-            rateLimiter.reserveAttempt(email);
+            rateLimitService.reserveAttempt(email);
         } catch (CrateoException locked) {
             record(AuditAction.SIGN_IN, AuditOutcome.LOCKED_OUT, null, null, clientIp);
             throw locked;
@@ -170,7 +140,7 @@ public class SignInServiceImpl implements SignInService {
             return checkPassword(email, password, clientIp);
         } catch (CrateoException e) {
             if (e.errorCode() == AuthErrorCode.SIGN_IN_BUSY) {
-                rateLimiter.refundAttempt(email);
+                rateLimitService.refundAttempt(email);
             }
             throw e;
         }
@@ -189,13 +159,13 @@ public class SignInServiceImpl implements SignInService {
      *                         or {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
     private AppUser checkPassword(String email, String password, String clientIp) {
-        Optional<AppUser> found = users.findByEmail(email);
+        Optional<AppUser> found = appUserRepo.findByEmail(email);
         if (found.isEmpty()) {
-            hasher.matchDummy(password);
+            passwordService.matchDummy(password);
             throw failedSignIn(null, clientIp);
         }
         AppUser user = found.get();
-        if (!hasher.matches(password, user.getPasswordHash())) {
+        if (!passwordService.matches(password, user.getPasswordHash())) {
             throw failedSignIn(user.getId(), clientIp);
         }
         return user;
@@ -211,19 +181,19 @@ public class SignInServiceImpl implements SignInService {
      * @throws CrateoException with {@code AUTH_INVALID_CREDENTIALS} when the user has no active business
      */
     private SignInResult openSession(AppUser user, String clientIp) {
-        Map<UUID, Map<String, Role>> access = memberships.activeAccess(user.getId());
+        Map<UUID, Map<String, Role>> access = membershipService.activeAccess(user.getId());
         if (access.isEmpty()) {
             record(AuditAction.SIGN_IN, AuditOutcome.NO_ACTIVE_MEMBERSHIP, user.getId(), null, clientIp);
             throw invalidCredentials();
         }
         if (access.size() > 1) {
             record(AuditAction.SIGN_IN, AuditOutcome.BUSINESS_SELECTION_REQUIRED, user.getId(), null, clientIp);
-            return new SelectionRequired(selectionTokens.issue(user.getId()), sorted(access));
+            return new SelectionRequired(selectionTokenService.issue(user.getId()), sorted(access));
         }
         Map.Entry<UUID, Map<String, Role>> only = access.entrySet().iterator().next();
         SessionAccess session = new SessionAccess(user.getId(), only.getKey(), only.getValue(),
                 user.getAuthVersion());
-        IssuedTokens tokens = sessions.start(session);
+        IssuedTokens tokens = sessionService.start(session);
         record(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.getId(), only.getKey(), clientIp);
         return new SignedIn(tokens);
     }
@@ -276,7 +246,7 @@ public class SignInServiceImpl implements SignInService {
      */
     private void record(AuditAction action, AuditOutcome outcome, @Nullable UUID userId, @Nullable UUID businessId,
                         String clientIp) {
-        audit.record(new AuditEntry(action, outcome, userId, businessId, clientIp));
+        securityAuditService.record(new AuditEntry(action, outcome, userId, businessId, clientIp));
     }
 
     /**

@@ -1,7 +1,6 @@
 package com.crateo.platform.security.web;
 
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
-import static com.crateo.platform.security.testsupport.SecurityFixtures.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.same;
@@ -31,7 +30,7 @@ class SecurityFailureResponderTest {
     private static final String REASON = "Jwt expired at 2026-12-08T10:15:00Z";
 
     private HandlerExceptionResolver exceptionResolver;
-    private SecurityFailureResponder responder;
+    private SecurityFailureResponder securityFailureResponder;
     private MockHttpServletRequest request;
     private MockHttpServletResponse response;
 
@@ -41,7 +40,7 @@ class SecurityFailureResponderTest {
     @BeforeEach
     void setUp() {
         exceptionResolver = mock(HandlerExceptionResolver.class);
-        responder = new SecurityFailureResponder(exceptionResolver);
+        securityFailureResponder = new SecurityFailureResponder(exceptionResolver);
         request = new MockHttpServletRequest();
         response = new MockHttpServletResponse();
     }
@@ -56,7 +55,7 @@ class SecurityFailureResponderTest {
         BadCredentialsException failure = new BadCredentialsException(REASON);
         when(exceptionResolver.resolveException(request, response, null, failure)).thenReturn(new ModelAndView());
 
-        responder.commence(request, response, failure);
+        securityFailureResponder.commence(request, response, failure);
 
         assertThat(response.getHeader(HttpHeaders.WWW_AUTHENTICATE)).isEqualTo(BEARER_CHALLENGE);
         verify(exceptionResolver).resolveException(same(request), same(response), isNull(), same(failure));
@@ -73,7 +72,7 @@ class SecurityFailureResponderTest {
         AccessDeniedException failure = new AccessDeniedException(REASON);
         when(exceptionResolver.resolveException(request, response, null, failure)).thenReturn(new ModelAndView());
 
-        responder.handle(request, response, failure);
+        securityFailureResponder.handle(request, response, failure);
 
         verify(exceptionResolver).resolveException(same(request), same(response), isNull(), same(failure));
         assertThat(response.getHeader(HttpHeaders.WWW_AUTHENTICATE)).isNull();
@@ -86,7 +85,7 @@ class SecurityFailureResponderTest {
      */
     @Test
     void unresolvedAuthenticationFailureGets401() throws IOException {
-        responder.commence(request, response, new BadCredentialsException(REASON));
+        securityFailureResponder.commence(request, response, new BadCredentialsException(REASON));
 
         assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
     }
@@ -98,17 +97,8 @@ class SecurityFailureResponderTest {
      */
     @Test
     void unresolvedAccessDeniedGets403() throws IOException {
-        responder.handle(request, response, new AccessDeniedException(REASON));
+        securityFailureResponder.handle(request, response, new AccessDeniedException(REASON));
 
         assertThat(response.getStatus()).isEqualTo(HttpStatus.FORBIDDEN.value());
-    }
-
-    /**
-     * Verifies a null resolver is refused.
-     */
-    @Test
-    @SuppressWarnings("DataFlowIssue")
-    void nullResolverIsRefused() {
-        expectValidationFailure(() -> new SecurityFailureResponder(null));
     }
 }

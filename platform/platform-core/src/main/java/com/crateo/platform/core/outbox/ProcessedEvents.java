@@ -1,16 +1,11 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_ID;
-import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
-import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CONSUMER;
 import static com.crateo.platform.core.outbox.OutboxConstants.MAX_CONSUMER_LENGTH;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.retention.AbstractRetainedRecords;
 import com.crateo.platform.core.retention.RetainedTable;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -30,8 +25,6 @@ import org.springframework.validation.annotation.Validated;
  * returns {@code false}. If the transaction rolls back, the marker goes too and the redelivery is handled normally.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
- * The constructor is called with {@code new}, so its constraints are documentation and the {@code Guards} checks
- * enforce them.
  */
 @Validated
 public class ProcessedEvents extends AbstractRetainedRecords {
@@ -47,36 +40,29 @@ public class ProcessedEvents extends AbstractRetainedRecords {
      * @param module                   the module, e.g. {@code notification}
      * @param dataSource               the module's pool, whose transaction every marker must join
      * @param processedEventRepository writes {@code processed_event} on {@code dataSource}
-     * @param clock      gives {@code processed_at}
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank or any other argument
-     *                         is null
+     * @param clock                    gives {@code processed_at}
      */
-    ProcessedEvents(@NotBlank String module, @NotNull DataSource dataSource,
-                    @NotNull ProcessedEventRepository processedEventRepository, @NotNull Clock clock) {
+    ProcessedEvents(String module, DataSource dataSource, ProcessedEventRepository processedEventRepository,
+                    Clock clock) {
         super(module, dataSource, RetainedTable.PROCESSED_EVENT);
-        Guards.requireNonNull(processedEventRepository, FIELD_REPOSITORY);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
         this.processedEventRepository = processedEventRepository;
         this.clock = clock;
     }
 
     /**
-     * Marks {@code eventId} as processed by {@code consumer}: checks the arguments and that a transaction of this
-     * module is active, then inserts the marker. Returns {@code false} when the marker already exists, i.e. the event
+     * Marks {@code eventId} as processed by {@code consumer}: checks that a transaction of this module is active, then
+     * inserts the marker. Returns {@code false} when the marker already exists, i.e. the event
      * is a duplicate and the caller must skip it. If another transaction is inserting the same marker at the same
      * time, this waits for it and then returns {@code false}, so only one of them runs the side effect.
      *
      * @param consumer the consumer's stable name, e.g. {@code notification.invoice-issued}
      * @param eventId  the event's {@code eventId}
      * @return {@code true} the first time, {@code false} for a duplicate
-     * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code consumer} is blank or longer than
-     *                               its column, or {@code eventId} is null
-     * @throws IllegalStateException when no transaction of this module is active
+     * @throws ConstraintViolationException when {@code consumer} is blank or longer than its column, or
+     *                                      {@code eventId} is null
+     * @throws IllegalStateException        when no transaction of this module is active
      */
     public boolean markProcessed(@NotBlank @Size(max = MAX_CONSUMER_LENGTH) String consumer, @NotNull UUID eventId) {
-        Guards.requireNotBlank(consumer, FIELD_CONSUMER);
-        Guards.requireMaxLength(consumer, MAX_CONSUMER_LENGTH, FIELD_CONSUMER);
-        Guards.requireNonNull(eventId, FIELD_EVENT_ID);
         ModuleTransactions.requireActive(module(), dataSource());
         boolean inserted = processedEventRepository.insert(eventId, consumer, clock.instant());
         if (!inserted) {

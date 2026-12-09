@@ -1,6 +1,5 @@
 package com.crateo.platform.security.web;
 
-import static com.crateo.platform.security.testsupport.SecurityFixtures.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -21,7 +20,7 @@ class PublicPathBearerTokenResolverTest {
 
     private RequestMatcher publicPaths;
     private BearerTokenResolver headerResolver;
-    private PublicPathBearerTokenResolver resolver;
+    private PublicPathBearerTokenResolver publicPathBearerTokenResolver;
     private MockHttpServletRequest request;
 
     /**
@@ -31,7 +30,7 @@ class PublicPathBearerTokenResolverTest {
     void setUp() {
         publicPaths = mock(RequestMatcher.class);
         headerResolver = mock(BearerTokenResolver.class);
-        resolver = new PublicPathBearerTokenResolver(publicPaths, headerResolver);
+        publicPathBearerTokenResolver = new PublicPathBearerTokenResolver(publicPaths, headerResolver);
         request = new MockHttpServletRequest();
         when(headerResolver.resolve(request)).thenReturn(TOKEN);
     }
@@ -43,7 +42,7 @@ class PublicPathBearerTokenResolverTest {
     void publicPathGetsNoToken() {
         when(publicPaths.matches(request)).thenReturn(true);
 
-        assertThat(resolver.resolve(request)).isNull();
+        assertThat(publicPathBearerTokenResolver.resolve(request)).isNull();
         verifyNoInteractions(headerResolver);
     }
 
@@ -54,16 +53,6 @@ class PublicPathBearerTokenResolverTest {
     void otherPathGetsHeaderToken() {
         when(publicPaths.matches(request)).thenReturn(false);
 
-        assertThat(resolver.resolve(request)).isEqualTo(TOKEN);
-    }
-
-    /**
-     * Verifies null collaborators are refused.
-     */
-    @Test
-    @SuppressWarnings("DataFlowIssue")
-    void nullArgumentsAreRefused() {
-        expectValidationFailure(() -> new PublicPathBearerTokenResolver(null, headerResolver));
-        expectValidationFailure(() -> new PublicPathBearerTokenResolver(publicPaths, null));
+        assertThat(publicPathBearerTokenResolver.resolve(request)).isEqualTo(TOKEN);
     }
 }

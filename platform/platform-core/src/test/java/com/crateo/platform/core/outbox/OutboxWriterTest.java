@@ -52,14 +52,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.slf4j.MDC;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests {@code OutboxWriter} without a database: the row it inserts and the envelope JSON, the optional actor and
- * trace ID, the transaction and tenant checks, and argument validation. The writer uses a real
+ * trace ID, the transaction and tenant checks, and the event's column checks. Argument constraints run only through
+ * the Spring proxy, so {@code OutboxConfigurationTest} covers them. The writer uses a real
  * {@code OutboxEventRepository} over a {@code RecordingJdbcTemplate} in place of the database; {@code inTransactionOf}
  * sets the thread up as the module's transaction manager would.
  */
@@ -75,7 +75,6 @@ class OutboxWriterTest {
     private static final int CREATED_AT_ARG = 7;
     private static final int ARG_COUNT = 8;
     private static final long AGGREGATE_VERSION = 3L;
-    private static final long NEGATIVE_VERSION = -1L;
     private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
     private static final String BLANK = "   ";
     private static final String EVENT_ID = "eventId";
@@ -184,9 +183,9 @@ class OutboxWriterTest {
      */
     @Test
     void eachWriteGetsNewEventId() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
-        assertThat(writeAsTenant(writer)).isNotEqualTo(writeAsTenant(writer));
+        assertThat(writeAsTenant(outboxWriter)).isNotEqualTo(writeAsTenant(outboxWriter));
         assertThat(jdbc.updates()).hasSize(2);
     }
 
@@ -195,9 +194,10 @@ class OutboxWriterTest {
      */
     @Test
     void refusesWriteWithoutTransaction() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
-        expectNoModuleTransaction(() -> TenantContext.runAs(tenant, () -> writer.write(event(), AGGREGATE_VERSION)));
+        expectNoModuleTransaction(() -> TenantContext.runAs(tenant,
+                () -> outboxWriter.write(event(), AGGREGATE_VERSION)));
     }
 
     /**
@@ -205,10 +205,10 @@ class OutboxWriterTest {
      */
     @Test
     void refusesWriteInAnotherModulesTransaction() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
         expectNoModuleTransaction(() -> inTransactionOf(mock(DataSource.class), () -> TenantContext.callAs(tenant,
-                () -> writer.write(event(), AGGREGATE_VERSION))));
+                () -> outboxWriter.write(event(), AGGREGATE_VERSION))));
     }
 
     /**
@@ -217,11 +217,11 @@ class OutboxWriterTest {
      */
     @Test
     void refusesWriteWithResourceButNoActualTransaction() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
         TransactionSynchronizationManager.bindResource(dataSource, new Object());
         try {
             expectNoModuleTransaction(() -> TenantContext.runAs(tenant,
-                    () -> writer.write(event(), AGGREGATE_VERSION)));
+                    () -> outboxWriter.write(event(), AGGREGATE_VERSION)));
         } finally {
             TransactionSynchronizationManager.unbindResource(dataSource);
         }
@@ -232,9 +232,9 @@ class OutboxWriterTest {
      */
     @Test
     void refusesWriteWithoutTenant() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
-        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> writer.write(event(), AGGREGATE_VERSION)))
+        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> outboxWriter.write(event(), AGGREGATE_VERSION)))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(jdbc.updates()).isEmpty();
     }
@@ -244,33 +244,11 @@ class OutboxWriterTest {
      */
     @Test
     void refusesWriteAsSystem() {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
         assertThatThrownBy(() -> inTransactionOf(dataSource, () -> TenantContext.callAsSystem(
-                () -> writer.write(event(), AGGREGATE_VERSION))))
+                () -> outboxWriter.write(event(), AGGREGATE_VERSION))))
                 .isInstanceOf(IllegalStateException.class);
-        assertThat(jdbc.updates()).isEmpty();
-    }
-
-    /**
-     * Verifies a {@code null} event is rejected before the transaction check.
-     */
-    @Test
-    void rejectsNullEvent() {
-        OutboxWriter writer = writer(null);
-
-        expectValidationFailure(() -> writer.write(null, AGGREGATE_VERSION));
-    }
-
-    /**
-     * Verifies a negative aggregate version is rejected and nothing is inserted.
-     */
-    @Test
-    void rejectsNegativeAggregateVersion() {
-        OutboxWriter writer = writer(null);
-
-        expectValidationFailure(() -> inTransactionOf(dataSource, () -> TenantContext.callAs(tenant,
-                () -> writer.write(event(), NEGATIVE_VERSION))));
         assertThat(jdbc.updates()).isEmpty();
     }
 
@@ -284,21 +262,10 @@ class OutboxWriterTest {
     @ParameterizedTest
     @MethodSource("eventsThatDoNotFit")
     void rejectsFieldThatDoesNotFitItsColumn(StockCounted invalid, String field) {
-        OutboxWriter writer = writer(null);
+        OutboxWriter outboxWriter = writer(null);
 
-        expectValidationFailure(() -> writer.write(invalid, AGGREGATE_VERSION));
-        assertThatThrownBy(() -> writer.write(invalid, AGGREGATE_VERSION)).hasMessageContaining(field);
-    }
-
-    /**
-     * Verifies each constructor argument is required.
-     *
-     * @param construction the constructor call with one bad argument
-     */
-    @ParameterizedTest
-    @MethodSource("invalidConstructions")
-    void constructorRejectsMissingArgument(ThrowingCallable construction) {
-        expectValidationFailure(construction);
+        expectValidationFailure(() -> outboxWriter.write(invalid, AGGREGATE_VERSION));
+        assertThatThrownBy(() -> outboxWriter.write(invalid, AGGREGATE_VERSION)).hasMessageContaining(field);
     }
 
     /**
@@ -323,25 +290,6 @@ class OutboxWriterTest {
     }
 
     /**
-     * Returns constructor calls that each pass one blank or {@code null} argument.
-     *
-     * @return the calls
-     */
-    static Stream<ThrowingCallable> invalidConstructions() {
-        DataSource dataSource = mock(DataSource.class);
-        OutboxEventRepository repository = new OutboxEventRepository(new RecordingJdbcTemplate());
-        JsonMapper jsonMapper = JsonMapper.builder().build();
-        ObjectProvider<CurrentActor> actor = actorProvider(null);
-        return Stream.of(
-                () -> new OutboxWriter(BLANK, dataSource, repository, jsonMapper, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, null, repository, jsonMapper, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, dataSource, null, jsonMapper, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, dataSource, repository, null, CLOCK, actor),
-                () -> new OutboxWriter(MODULE, dataSource, repository, jsonMapper, null, actor),
-                () -> new OutboxWriter(MODULE, dataSource, repository, jsonMapper, CLOCK, null));
-    }
-
-    /**
      * Returns a string one character longer than {@code maxLength}.
      *
      * @param maxLength the column size
@@ -352,25 +300,25 @@ class OutboxWriterTest {
     }
 
     /**
-     * Returns a writer on this test's pool and template, with {@code actor} as the {@code CurrentActor} bean.
+     * Returns a writer on this test's pool and template, with {@code currentActor} as the {@code CurrentActor} bean.
      *
-     * @param actor the actor bean, or {@code null} for none
+     * @param currentActor the actor bean, or {@code null} for none
      * @return the writer
      */
-    private OutboxWriter writer(@Nullable CurrentActor actor) {
+    private OutboxWriter writer(@Nullable CurrentActor currentActor) {
         return new OutboxWriter(MODULE, dataSource, new OutboxEventRepository(jdbc), jsonMapper, CLOCK,
-                actorProvider(actor));
+                actorProvider(currentActor));
     }
 
     /**
      * Writes the sample event as this test's tenant inside a transaction of the module.
      *
-     * @param writer the writer
+     * @param outboxWriter the writer
      * @return the event ID
      */
-    private UUID writeAsTenant(OutboxWriter writer) {
+    private UUID writeAsTenant(OutboxWriter outboxWriter) {
         return inTransactionOf(dataSource, () -> TenantContext.callAs(tenant,
-                () -> writer.write(event(), AGGREGATE_VERSION)));
+                () -> outboxWriter.write(event(), AGGREGATE_VERSION)));
     }
 
     /**

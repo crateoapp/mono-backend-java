@@ -25,7 +25,6 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import jakarta.servlet.DispatcherType;
-import jakarta.validation.constraints.NotNull;
 import java.net.MalformedURLException;
 import java.time.Clock;
 import java.util.List;
@@ -89,20 +88,20 @@ public class SecurityConfiguration {
      * Builds the security filter chain. CSRF protection is off on purpose (Sonar {@code S4502}): see the class
      * documentation.
      *
-     * @param http       Spring Security's builder
-     * @param properties the bound {@code crateo.security} settings
-     * @param jwtDecoder checks access tokens
-     * @param converter  turns a checked token into the signed-in user
-     * @param responder  answers refused requests with a {@code ProblemDetail}
-     * @param cors       the CORS rules
+     * @param http                     Spring Security's builder
+     * @param properties               the bound {@code crateo.security} settings
+     * @param jwtDecoder               checks access tokens
+     * @param crateoJwtConverter       turns a checked token into the signed-in user
+     * @param securityFailureResponder answers refused requests with a {@code ProblemDetail}
+     * @param cors                     the CORS rules
      * @return the chain
      */
     @Bean
     @SuppressWarnings("java:S4502")
-    SecurityFilterChain securityFilterChain(@NotNull HttpSecurity http, @NotNull CrateoSecurityProperties properties,
-                                            @NotNull JwtDecoder jwtDecoder, @NotNull CrateoJwtConverter converter,
-                                            @NotNull SecurityFailureResponder responder,
-                                            @NotNull CorsConfigurationSource cors) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, CrateoSecurityProperties properties,
+                                            JwtDecoder jwtDecoder, CrateoJwtConverter crateoJwtConverter,
+                                            SecurityFailureResponder securityFailureResponder,
+                                            CorsConfigurationSource cors) {
         RequestMatcher publicPaths = publicPaths(properties.publicPaths());
         return http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -120,12 +119,12 @@ public class SecurityConfiguration {
                 .oauth2ResourceServer(resourceServer -> resourceServer
                         .bearerTokenResolver(new PublicPathBearerTokenResolver(publicPaths,
                                 new DefaultBearerTokenResolver()))
-                        .authenticationEntryPoint(responder)
-                        .accessDeniedHandler(responder)
-                        .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
+                        .authenticationEntryPoint(securityFailureResponder)
+                        .accessDeniedHandler(securityFailureResponder)
+                        .jwt(jwt -> jwt.decoder(jwtDecoder).jwtAuthenticationConverter(crateoJwtConverter)))
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint(responder)
-                        .accessDeniedHandler(responder))
+                        .authenticationEntryPoint(securityFailureResponder)
+                        .accessDeniedHandler(securityFailureResponder))
                 .addFilterAfter(new RequestScopeFilter(), BearerTokenAuthenticationFilter.class)
                 .build();
     }
@@ -141,8 +140,7 @@ public class SecurityConfiguration {
      * @throws MalformedURLException when {@code crateo.security.jwt.jwk-set-uri} is not a valid URL
      */
     @Bean
-    JwtDecoder jwtDecoder(@NotNull CrateoSecurityProperties properties, @NotNull Clock clock)
-            throws MalformedURLException {
+    JwtDecoder jwtDecoder(CrateoSecurityProperties properties, Clock clock) throws MalformedURLException {
         JwtSettings settings = properties.jwt();
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withJwkSource(jwkSource(settings))
                 .jwsAlgorithm(SignatureAlgorithm.RS256)
@@ -161,8 +159,7 @@ public class SecurityConfiguration {
      * @return the check
      */
     @Bean
-    AuthVersionCheck authVersionCheck(@NotNull ReactiveStringRedisTemplate redis,
-                                      @NotNull CrateoSecurityProperties properties) {
+    AuthVersionCheck authVersionCheck(ReactiveStringRedisTemplate redis, CrateoSecurityProperties properties) {
         Revocation revocation = properties.revocation();
         return new AuthVersionCheck(redis, revocation.enabled(), revocation.timeout());
     }
@@ -174,7 +171,7 @@ public class SecurityConfiguration {
      * @return the converter
      */
     @Bean
-    CrateoJwtConverter crateoJwtConverter(@NotNull AuthVersionCheck authVersionCheck) {
+    CrateoJwtConverter crateoJwtConverter(AuthVersionCheck authVersionCheck) {
         return new CrateoJwtConverter(authVersionCheck);
     }
 
@@ -186,7 +183,7 @@ public class SecurityConfiguration {
      */
     @Bean
     SecurityFailureResponder securityFailureResponder(
-            @NotNull @Qualifier(HANDLER_EXCEPTION_RESOLVER) HandlerExceptionResolver exceptionResolver) {
+            @Qualifier(HANDLER_EXCEPTION_RESOLVER) HandlerExceptionResolver exceptionResolver) {
         return new SecurityFailureResponder(exceptionResolver);
     }
 
@@ -218,7 +215,7 @@ public class SecurityConfiguration {
      * @return the CORS rules
      */
     @Bean
-    CorsConfigurationSource corsConfigurationSource(@NotNull CrateoSecurityProperties properties) {
+    CorsConfigurationSource corsConfigurationSource(CrateoSecurityProperties properties) {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(properties.cors().allowedOrigins());
         cors.setAllowedMethods(Stream.of(HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH,

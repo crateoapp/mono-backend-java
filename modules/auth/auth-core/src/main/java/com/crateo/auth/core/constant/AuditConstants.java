@@ -28,9 +28,6 @@ public final class AuditConstants {
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_ENTRY = "entry";
     public static final String FIELD_IP_RETENTION = "ipRetention";
-    public static final String FIELD_CLOCK = "clock";
-    public static final String FIELD_PROPERTIES = "properties";
-    public static final String FIELD_REPOSITORY = "repository";
 
     /**
      * Not instantiable.
