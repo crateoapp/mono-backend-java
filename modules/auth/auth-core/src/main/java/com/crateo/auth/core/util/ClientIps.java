@@ -13,7 +13,7 @@ import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Optional;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 
 /**
  * Turns a client IP address into the key its rate limits are counted under: an IPv4 address as it is, an IPv6 address
@@ -39,7 +39,7 @@ public final class ClientIps {
      */
     public static String limitKey(@NotBlank String clientIp) {
         Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
-        if (!StringUtils.contains(clientIp, IPV6_SEPARATOR)) {
+        if (!Strings.CS.contains(clientIp, IPV6_SEPARATOR)) {
             return clientIp;
         }
         return ipv6Key(clientIp).orElse(clientIp);

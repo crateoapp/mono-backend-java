@@ -15,6 +15,7 @@ import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -22,7 +23,6 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The role a membership holds at one location, or at every location ({@code UserConstants.ALL_LOCATIONS_ID}), mapped
@@ -41,7 +41,7 @@ public class MembershipRole extends AssignedIdEntity {
 
     @TenantId
     @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private @Nullable UUID businessId;
+    private UUID businessId;
 
     @Column(name = COLUMN_LOCATION_ID, nullable = false, updatable = false)
     private UUID locationId;
@@ -52,7 +52,6 @@ public class MembershipRole extends AssignedIdEntity {
     /**
      * Required by JPA.
      */
-    @SuppressWarnings("NullAway.Init")
     protected MembershipRole() {
     }
 
@@ -93,5 +92,32 @@ public class MembershipRole extends AssignedIdEntity {
      */
     public Role getRole() {
         return Role.valueOf(role);
+    }
+
+    /**
+     * Returns the membership this role belongs to.
+     *
+     * @return the {@code membershipId}
+     */
+    public UUID getMembershipId() {
+        return membershipId;
+    }
+
+    /**
+     * Returns the business, the tenant.
+     *
+     * @return the {@code businessId}
+     */
+    public UUID getBusinessId() {
+        return businessId;
+    }
+
+    /**
+     * Returns the location the role applies to.
+     *
+     * @return the {@code locationId}
+     */
+    public UUID getLocationId() {
+        return locationId;
     }
 }

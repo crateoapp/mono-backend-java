@@ -24,13 +24,16 @@ import org.springframework.validation.annotation.Validated;
  * The MySQL server shared by every module, and each module's own settings, bound from {@code crateo.db}. Validated at
  * startup, so a missing or out-of-range value stops the app before it opens any connection.
  *
- * @param host          the MySQL host
- * @param port          the MySQL port
- * @param urlParameters JDBC URL parameters appended to every module's URL, e.g. {@code connectionTimeZone=UTC}; may
- *                      be empty
- * @param pool          connection-pool timeouts shared by every module; defaults apply when {@code crateo.db.pool}
- *                      is absent
- * @param modules       each module's settings, keyed by module name ({@code auth}, {@code inventory}, ...)
+ * @param host           the MySQL host
+ * @param port           the MySQL port
+ * @param urlParameters  JDBC URL parameters appended to every module's URL, e.g. {@code connectionTimeZone=UTC}; may
+ *                       be empty
+ * @param pool           connection-pool timeouts shared by every module; defaults apply when {@code crateo.db.pool}
+ *                       is absent
+ * @param modules        each module's settings, keyed by module name ({@code auth}, {@code inventory}, ...)
+ * @param validateSchema whether Hibernate checks every module's mapped tables and columns against its migrated schema
+ *                       at startup ({@code crateo.db.validate-schema}); {@code false} when absent. Tests turn it on,
+ *                       so an entity that drifts from its Liquibase changeSet fails CI
  */
 @Validated
 @ConfigurationProperties(prefix = DB_PROPERTIES_PREFIX)
@@ -39,7 +42,8 @@ public record CrateoDatabaseProperties(
         @Min(MIN_PORT) @Max(MAX_PORT) int port,
         @NotNull String urlParameters,
         @DefaultValue @Valid @NotNull PoolProperties pool,
-        @NotEmpty Map<String, @Valid ModuleDatabaseProperties> modules
+        @NotEmpty Map<String, @Valid ModuleDatabaseProperties> modules,
+        boolean validateSchema
 ) {
 
     /**

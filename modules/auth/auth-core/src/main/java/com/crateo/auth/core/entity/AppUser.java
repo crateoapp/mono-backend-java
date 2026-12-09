@@ -12,10 +12,10 @@ import static com.crateo.auth.core.constant.UserConstants.FIELD_ID;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_NOW;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
 import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
-import static com.crateo.auth.core.constant.UserConstants.PASSWORD_HASH_COLUMN_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_APP_USER;
 
 import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -41,7 +41,7 @@ public class AppUser extends AssignedIdEntity {
     @Column(name = COLUMN_EMAIL, nullable = false, length = MAX_EMAIL_LENGTH)
     private String email;
 
-    @Column(name = COLUMN_PASSWORD_HASH, nullable = false, length = PASSWORD_HASH_COLUMN_LENGTH)
+    @Column(name = COLUMN_PASSWORD_HASH, nullable = false)
     private String passwordHash;
 
     @Column(name = COLUMN_AUTH_VERSION, nullable = false)
@@ -60,7 +60,6 @@ public class AppUser extends AssignedIdEntity {
     /**
      * Required by JPA.
      */
-    @SuppressWarnings("NullAway.Init")
     protected AppUser() {
     }
 
@@ -107,5 +106,41 @@ public class AppUser extends AssignedIdEntity {
      */
     public long getAuthVersion() {
         return authVersion;
+    }
+
+    /**
+     * Returns the sign-in email, as normalised by {@code Emails.normalize}.
+     *
+     * @return the {@code email}
+     */
+    public String getEmail() {
+        return email;
+    }
+
+    /**
+     * Returns when the user was created.
+     *
+     * @return the {@code createdAt}
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
+    }
+
+    /**
+     * Returns when the user was last changed.
+     *
+     * @return the {@code updatedAt}
+     */
+    public Instant getUpdatedAt() {
+        return updatedAt;
+    }
+
+    /**
+     * Returns the optimistic-lock version.
+     *
+     * @return the {@code version}
+     */
+    public long getVersion() {
+        return version;
     }
 }

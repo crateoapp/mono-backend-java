@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import liquibase.integration.spring.SpringLiquibase;
-import org.apache.commons.lang3.StringUtils;
+import org.apache.commons.lang3.Strings;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.hibernate.HibernateException;
 import org.hibernate.PropertyValueException;
@@ -84,7 +84,7 @@ class TenantIsolationIntegrationTest {
         createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
         ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(
                 MYSQL.getHost(), MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(),
-                Map.of(MODULE, moduleSettings(SCHEMA, USER, PASSWORD))));
+                Map.of(MODULE, moduleSettings(SCHEMA, USER, PASSWORD)), false));
         dataSource = modulePersistenceFactory.dataSource(MODULE);
         SpringLiquibase liquibase = modulePersistenceFactory.liquibase(MODULE, dataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
@@ -142,7 +142,7 @@ class TenantIsolationIntegrationTest {
         assertThatThrownBy(() -> inTransaction(TenantIsolationIntegrationTest::noteIds))
                 .satisfies(failure -> assertThat(ExceptionUtils.getThrowableList(failure))
                         .anyMatch(cause -> cause instanceof HibernateException
-                                && StringUtils.contains(cause.getMessage(), HIBERNATE_NO_TENANT)));
+                                && Strings.CS.contains(cause.getMessage(), HIBERNATE_NO_TENANT)));
     }
 
     /**

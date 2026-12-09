@@ -238,7 +238,7 @@ class ModulePersistenceIntegrationTest {
     void customIsolationAppliesAndIsResetOnRelease() throws SQLException {
         CrateoDatabaseProperties singleConnection = new CrateoDatabaseProperties(MYSQL.getHost(), mappedPort(),
                 URL_PARAMETERS, defaultPool(), Map.of(ALPHA, new ModuleDatabaseProperties(ALPHA_SCHEMA, ALPHA_USER,
-                ALPHA_PASSWORD, SINGLE_CONNECTION, SINGLE_CONNECTION)));
+                ALPHA_PASSWORD, SINGLE_CONNECTION, SINGLE_CONNECTION)), false);
         ModulePersistenceFactory singleModulePersistenceFactory = new ModulePersistenceFactory(singleConnection);
         try (HikariDataSource pool = singleModulePersistenceFactory.dataSource(ALPHA)) {
             LocalContainerEntityManagerFactoryBean emfBean =

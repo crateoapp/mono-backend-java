@@ -138,7 +138,7 @@ class IdempotencyIntegrationTest {
         modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
                 MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(), Map.of(
                         MODULE, moduleSettings(SCHEMA, USER, PASSWORD),
-                        PREMADE_MODULE, moduleSettings(PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD))));
+                        PREMADE_MODULE, moduleSettings(PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD)), false));
         dataSource = modulePersistenceFactory.dataSource(MODULE);
         premadeDataSource = modulePersistenceFactory.dataSource(PREMADE_MODULE);
         runChangelog(MODULE, dataSource);

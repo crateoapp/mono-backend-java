@@ -83,7 +83,7 @@ final class PersistenceTestFixtures {
     static CrateoDatabaseProperties properties(String host, int port, String urlParameters) {
         return new CrateoDatabaseProperties(host, port, urlParameters, defaultPool(), Map.of(
                 ALPHA, moduleSettings(ALPHA_SCHEMA, ALPHA_USER, ALPHA_PASSWORD),
-                BETA, moduleSettings(BETA_SCHEMA, BETA_USER, BETA_PASSWORD)));
+                BETA, moduleSettings(BETA_SCHEMA, BETA_USER, BETA_PASSWORD)), false);
     }
 
     /**

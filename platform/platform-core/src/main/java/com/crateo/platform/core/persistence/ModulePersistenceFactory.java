@@ -2,6 +2,7 @@ package com.crateo.platform.core.persistence;
 
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_VALIDATE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
@@ -51,25 +52,39 @@ public class ModulePersistenceFactory {
 
     private static final Logger log = LoggerFactory.getLogger(ModulePersistenceFactory.class);
 
-    private static final Map<String, Object> HIBERNATE_PROPERTIES = Map.of(
-            SchemaToolingSettings.HBM2DDL_AUTO, HIBERNATE_SCHEMA_ACTION_NONE,
-            JdbcSettings.JDBC_TIME_ZONE, UTC,
-            MappingSettings.PHYSICAL_NAMING_STRATEGY, PhysicalNamingStrategySnakeCaseImpl.class.getName(),
-            BatchSettings.STATEMENT_BATCH_SIZE, JDBC_BATCH_SIZE,
-            BatchSettings.ORDER_INSERTS, Boolean.TRUE,
-            BatchSettings.ORDER_UPDATES, Boolean.TRUE,
-            QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE,
-            MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class);
-
     private final CrateoDatabaseProperties properties;
+    private final Map<String, Object> hibernateProperties;
 
     /**
-     * Creates the factory over the bound {@code crateo.db} settings.
+     * Creates the factory over the bound {@code crateo.db} settings, and the Hibernate settings every module's
+     * {@code EntityManagerFactory} shares.
      *
      * @param properties the shared server and per-module database settings
      */
     public ModulePersistenceFactory(CrateoDatabaseProperties properties) {
         this.properties = properties;
+        this.hibernateProperties = hibernateProperties(properties.validateSchema());
+    }
+
+    /**
+     * Returns the Hibernate settings for every module. Liquibase owns the schema, so Hibernate never changes it: the
+     * schema action is {@code HIBERNATE_SCHEMA_ACTION_VALIDATE} when {@code validateSchema} is set, which checks mapped
+     * tables and columns against the migrated schema at startup, and {@code HIBERNATE_SCHEMA_ACTION_NONE} otherwise.
+     *
+     * @param validateSchema whether to check the mapping against the schema at startup
+     * @return the immutable settings
+     */
+    private static Map<String, Object> hibernateProperties(boolean validateSchema) {
+        String schemaAction = validateSchema ? HIBERNATE_SCHEMA_ACTION_VALIDATE : HIBERNATE_SCHEMA_ACTION_NONE;
+        return Map.of(
+                SchemaToolingSettings.HBM2DDL_AUTO, schemaAction,
+                JdbcSettings.JDBC_TIME_ZONE, UTC,
+                MappingSettings.PHYSICAL_NAMING_STRATEGY, PhysicalNamingStrategySnakeCaseImpl.class.getName(),
+                BatchSettings.STATEMENT_BATCH_SIZE, JDBC_BATCH_SIZE,
+                BatchSettings.ORDER_INSERTS, Boolean.TRUE,
+                BatchSettings.ORDER_UPDATES, Boolean.TRUE,
+                QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE,
+                MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class);
     }
 
     /**
@@ -130,7 +145,7 @@ public class ModulePersistenceFactory {
         factory.setDataSource(dataSource);
         factory.setPackagesToScan(packageToScan);
         factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
-        factory.setJpaPropertyMap(HIBERNATE_PROPERTIES);
+        factory.setJpaPropertyMap(hibernateProperties);
         return factory;
     }
 

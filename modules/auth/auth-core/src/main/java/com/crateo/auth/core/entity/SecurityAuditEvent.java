@@ -20,6 +20,7 @@ import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.model.AuditEntry;
 import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -69,7 +70,6 @@ public class SecurityAuditEvent extends AssignedIdEntity {
     /**
      * Required by JPA.
      */
-    @SuppressWarnings("NullAway.Init")
     protected SecurityAuditEvent() {
     }
 
@@ -121,5 +121,50 @@ public class SecurityAuditEvent extends AssignedIdEntity {
      */
     public AuditOutcome getOutcome() {
         return AuditOutcome.valueOf(outcome);
+    }
+
+    /**
+     * Returns the business the event concerns.
+     *
+     * @return the {@code businessId}, or {@code null} when no business is known
+     */
+    public @Nullable UUID getBusinessId() {
+        return businessId;
+    }
+
+    /**
+     * Returns the user the event concerns.
+     *
+     * @return the {@code userId}, or {@code null} when no user is known
+     */
+    public @Nullable UUID getUserId() {
+        return userId;
+    }
+
+    /**
+     * Returns the caller's IP address, personal data kept only until {@code clientIpPurgeAt}.
+     *
+     * @return the {@code clientIp}, or {@code null} when unknown or already cleared
+     */
+    public @Nullable String getClientIp() {
+        return clientIp;
+    }
+
+    /**
+     * Returns when the cleanup job clears the client IP.
+     *
+     * @return the {@code clientIpPurgeAt}, or {@code null} once cleared or when there was no IP
+     */
+    public @Nullable Instant getClientIpPurgeAt() {
+        return clientIpPurgeAt;
+    }
+
+    /**
+     * Returns when the event happened.
+     *
+     * @return the {@code createdAt}
+     */
+    public Instant getCreatedAt() {
+        return createdAt;
     }
 }
