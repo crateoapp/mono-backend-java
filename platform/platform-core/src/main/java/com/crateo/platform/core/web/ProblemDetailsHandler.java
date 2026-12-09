@@ -5,7 +5,6 @@ import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INVALID_REQUE
 import static com.crateo.platform.core.web.ProblemConstants.DETAIL_UNREADABLE_BODY;
 import static com.crateo.platform.core.web.ProblemConstants.FIELD_UNNAMED;
 import static com.crateo.platform.core.web.ProblemConstants.MSG_INVALID_VALUE;
-import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
@@ -66,7 +65,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ProblemDetail> handleCrateoException(
             @NotNull CrateoException exception, @NotNull HttpServletRequest request) {
         ProblemDetail problem = Problems.of(exception.errorCode(), exception.getMessage());
-        logFailure(problem, exception);
+        Problems.logFailure(log, problem, exception);
         return Problems.respond(problem, request.getRequestURI());
     }
 
@@ -85,7 +84,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
                 .map(ProblemDetailsHandler::toViolation)
                 .toList();
         ProblemDetail problem = validationProblem(violations);
-        logFailure(problem, exception);
+        Problems.logFailure(log, problem, exception);
         return Problems.respond(problem, request.getRequestURI());
     }
 
@@ -101,7 +100,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ProblemDetail> handleUnexpected(
             @NotNull Exception exception, @NotNull HttpServletRequest request) {
         ProblemDetail problem = Problems.of(CommonErrorCode.INTERNAL_ERROR, DETAIL_INTERNAL_ERROR);
-        logFailure(problem, exception);
+        Problems.logFailure(log, problem, exception);
         return Problems.respond(problem, request.getRequestURI());
     }
 
@@ -160,7 +159,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
                 ? detail
                 : ProblemDetail.forStatus(statusCode);
         Problems.complete(problem, requestPath(request));
-        logFailure(problem, exception);
+        Problems.logFailure(log, problem, exception);
         return ResponseEntity.status(statusCode).headers(headers).body(problem);
     }
 
@@ -257,25 +256,5 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
      */
     private static String requestPath(WebRequest request) {
         return ((ServletWebRequest) request).getRequest().getRequestURI();
-    }
-
-    /**
-     * Logs a handled failure: server errors at {@code ERROR} with the stack trace, client errors at {@code DEBUG}
-     * with only the exception type, so request content never reaches the logs.
-     *
-     * @param problem   the problem being returned
-     * @param exception the exception it reports
-     */
-    private static void logFailure(ProblemDetail problem, Exception exception) {
-        Object code = Objects.requireNonNull(problem.getProperties()).get(PROBLEM_CODE);
-        if (HttpStatusCode.valueOf(problem.getStatus()).is5xxServerError()) {
-            log.error("Request failed with {}", code, exception);
-        } else {
-            log.atDebug()
-                    .setMessage("Request rejected with {} ({})")
-                    .addArgument(code)
-                    .addArgument(() -> exception.getClass().getSimpleName())
-                    .log();
-        }
     }
 }

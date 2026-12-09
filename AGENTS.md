@@ -104,6 +104,7 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
 - Every service is an interface with an `Impl`, even with one implementation; callers depend on the interface.
 - Records for DTOs, commands, queries and events. No Lombok unless the team decides otherwise.
 - Validate inputs with Jakarta Validation at the API boundary; errors as RFC 9457 `ProblemDetail` with stable error codes.
+- Success bodies use the envelope in `platform-contracts` (`com.crateo.platform.contracts.response`): `ApiResult<T>` (`{"data": …}`) for one value, `ApiPage<T>` (`{"data": […], "page": {"nextCursor", "hasMore"}}`, built from a `CursorPage`) for lists. A `204` has no body. The JWKS endpoint is the only exception, since RFC 7517 fixes its format.
 - Liquibase changelogs at `<module>-core/src/main/resources/db/changelog/<module>/db.changelog-master.yaml`; never edit a merged changeset.
 - Configuration via `application.yml` + environment variables; no secrets in the repo.
 - Every feature ships with tests: unit tests for rules (costing, VAT, conversions), module tests with Testcontainers, contract tests per `-api` port, and the tenant-isolation suite.

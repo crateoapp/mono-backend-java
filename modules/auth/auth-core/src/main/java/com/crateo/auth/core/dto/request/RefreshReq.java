@@ -1,18 +1,18 @@
 package com.crateo.auth.core.dto.request;
 
 import static com.crateo.auth.core.constant.AuthWebConstants.REFRESH_REQUEST_TO_STRING;
-import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LENGTH;
 
-import jakarta.validation.constraints.Size;
 import org.jspecify.annotations.Nullable;
 
 /**
  * Body of {@code POST /token/refresh} and {@code POST /sign-out} for clients other than the web app, which send the
- * refresh token in the cookie instead. A missing token is refused (refresh) or ignored (sign-out) by the service.
+ * refresh token in the cookie instead. The token is deliberately unconstrained here: a missing, blank or over-long
+ * token is refused by the service with {@code AUTH_INVALID_REFRESH_TOKEN} (refresh) or ignored (sign-out), the same as
+ * any other bad token, and the service checks the length before hashing or querying anything.
  *
- * @param refreshToken the refresh token
+ * @param refreshToken the refresh token, if the client sent one
  */
-public record RefreshReq(@Nullable @Size(max = MAX_REFRESH_TOKEN_LENGTH) String refreshToken) {
+public record RefreshReq(@Nullable String refreshToken) {
 
     /**
      * Describes the request without its token, so it never reaches a log.

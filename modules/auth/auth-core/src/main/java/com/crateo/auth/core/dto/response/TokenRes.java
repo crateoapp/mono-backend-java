@@ -9,6 +9,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
+
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,6 +51,7 @@ public record TokenRes(
      *
      * @return the masked description
      */
+    @NonNull
     @Override
     public String toString() {
         return String.format(TOKEN_RESPONSE_TO_STRING_FORMAT, businessId, accessTokenExpiresAt, refreshTokenExpiresAt);

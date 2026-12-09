@@ -24,6 +24,11 @@ public final class UserConstants {
     public static final String EMAIL_REGEX = "[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++";
     /** Compiled {@code EMAIL_REGEX}, for {@code Guards.requireMatches}. */
     public static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);
+    public static final char EMAIL_AT = '@';
+    /** Masked address for logs: the first character of the local part, then {@code ***}, then {@code @domain}. */
+    public static final String MASKED_EMAIL_FORMAT = "%s***%s";
+    /** Shown in place of an address that is missing or not shaped like one, so raw input never reaches a log. */
+    public static final String FULLY_MASKED_EMAIL = "****";
 
     /* ---------- Tables and columns ---------- */
     public static final String TABLE_APP_USER = "app_user";

@@ -1,6 +1,7 @@
 package com.crateo.platform.core.web;
 
 import static com.crateo.platform.core.CoreConstants.MDC_TRACE_ID;
+import static com.crateo.platform.core.web.ProblemConstants.NO_EXCEPTION;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_TRACE_ID;
 
@@ -15,6 +16,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
 import org.slf4j.MDC;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
@@ -61,7 +64,8 @@ public final class Problems {
      * @return the problem, without the request-specific fields (see {@code respond})
      */
     public static ProblemDetail of(@NotNull ErrorCode errorCode, @NotBlank String detail) {
-        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(errorCode.httpStatus()), detail);
+        HttpStatusCode status = HttpStatusCode.valueOf(errorCode.httpStatus());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setProperty(PROBLEM_CODE, errorCode.code());
         return problem;
     }
@@ -111,6 +115,38 @@ public final class Problems {
         if (StringUtils.isNotBlank(traceId)) {
             problem.setProperty(PROBLEM_TRACE_ID, traceId);
         }
+    }
+
+    /**
+     * Logs a handled failure on {@code log}: server errors at {@code ERROR} with the stack trace, client errors at
+     * {@code DEBUG} with only the exception type, so request content never reaches the logs. A failure without an
+     * {@code exception} logs {@code NO_EXCEPTION} as its type.
+     *
+     * @param log       the caller's logger, so the entry keeps the caller's category
+     * @param problem   the completed problem being returned
+     * @param exception the exception it reports, if any
+     */
+    static void logFailure(Logger log, ProblemDetail problem, @Nullable Throwable exception) {
+        Object code = Objects.requireNonNull(problem.getProperties()).get(PROBLEM_CODE);
+        if (HttpStatusCode.valueOf(problem.getStatus()).is5xxServerError()) {
+            log.error("Request failed with {}", code, exception);
+        } else {
+            log.atDebug()
+                    .setMessage("Request rejected with {} ({})")
+                    .addArgument(code)
+                    .addArgument(() -> typeName(exception))
+                    .log();
+        }
+    }
+
+    /**
+     * Returns the simple class name of {@code exception}, or {@code NO_EXCEPTION} when there is none.
+     *
+     * @param exception the exception, if any
+     * @return the type name to log
+     */
+    private static String typeName(@Nullable Throwable exception) {
+        return Objects.isNull(exception) ? NO_EXCEPTION : exception.getClass().getSimpleName();
     }
 
     /**
