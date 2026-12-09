@@ -1,5 +1,8 @@
 package com.crateo.auth.core.constant;
 
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_LIMIT;
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_NOW;
+
 import java.util.regex.Pattern;
 
 /**
@@ -51,9 +54,7 @@ public final class TokenConstants {
     public static final String COLUMN_ROTATED_AT = "rotated_at";
     public static final String COLUMN_REVOKED_AT = "revoked_at";
     public static final String PARAM_FAMILY_ID = "familyId";
-    public static final String PARAM_NOW = "now";
     public static final String PARAM_CUTOFF = "cutoff";
-    public static final String PARAM_LIMIT = "limit";
     public static final String QUERY_REVOKE_FAMILY = "update RefreshToken t set t.revokedAt = :" + PARAM_NOW
             + " where t.familyId = :" + PARAM_FAMILY_ID + " and t.revokedAt is null";
     /** Oldest first along {@code ix_refresh_token_expires}; an expired token can never be used again. */

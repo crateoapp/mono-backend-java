@@ -9,7 +9,6 @@ public final class Constants {
 
     /* ---------- Field names used in validation messages ---------- */
 
-    public static final String FIELD_VALUE = "value";
     public static final String FIELD_BUSINESS_ID = "businessId";
 
     /* ---------- Message templates (String.format) ---------- */

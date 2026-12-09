@@ -1,6 +1,5 @@
 package com.crateo.platform.contracts;
 
-import static com.crateo.platform.contracts.Constants.FIELD_VALUE;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
@@ -22,6 +21,8 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class GuardsTest {
 
+    /** Field name the checks under test put in their messages. */
+    private static final String FIELD_VALUE = "value";
     private static final long MIN = 1L;
     private static final long MAX = 3L;
     private static final int MAX_LENGTH = 3;

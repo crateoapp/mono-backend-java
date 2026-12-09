@@ -1,7 +1,5 @@
 package com.crateo.platform.core.outbox;
 
-import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CURRENT_ACTOR;
-
 import com.crateo.platform.contracts.event.DomainEvent;
 import com.crateo.platform.core.actor.CurrentActor;
 import java.time.Clock;
@@ -28,6 +26,8 @@ final class OutboxTestFixtures {
     static final int EVENT_VERSION = 1;
     static final long COUNTED = 42L;
     static final String CONSUMER = "report.stock-counted";
+    /** Name the {@code CurrentActor} bean is registered under in {@code actorProvider}. */
+    private static final String CURRENT_ACTOR_BEAN = "currentActor";
 
     /**
      * Not instantiable.
@@ -54,7 +54,7 @@ final class OutboxTestFixtures {
     static ObjectProvider<CurrentActor> actorProvider(@Nullable CurrentActor currentActor) {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         if (Objects.nonNull(currentActor)) {
-            beans.addBean(FIELD_CURRENT_ACTOR, currentActor);
+            beans.addBean(CURRENT_ACTOR_BEAN, currentActor);
         }
         return beans.getBeanProvider(CurrentActor.class);
     }

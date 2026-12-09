@@ -1,9 +1,9 @@
 package com.crateo.auth.core.repo;
 
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_LIMIT;
+import static com.crateo.auth.core.constant.AuthConstants.PARAM_NOW;
 import static com.crateo.auth.core.constant.TokenConstants.PARAM_CUTOFF;
 import static com.crateo.auth.core.constant.TokenConstants.PARAM_FAMILY_ID;
-import static com.crateo.auth.core.constant.TokenConstants.PARAM_LIMIT;
-import static com.crateo.auth.core.constant.TokenConstants.PARAM_NOW;
 import static com.crateo.auth.core.constant.TokenConstants.QUERY_REVOKE_FAMILY;
 import static com.crateo.auth.core.constant.TokenConstants.SQL_DELETE_EXPIRED_REFRESH_TOKENS;
 

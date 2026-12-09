@@ -1,8 +1,6 @@
 package com.crateo.platform.contracts;
 
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_VALUE;
-import static com.crateo.platform.contracts.error.ErrorConstants.FIELD_ERROR_CODE;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_ID;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_TYPE;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_VERSION;
@@ -86,6 +84,10 @@ class ConstraintAnnotationsTest {
     private static final String PAYLOAD = "payload";
     private static final String DETAIL = "Order not found";
     private static final String DETAIL_PARAMETER = "detail";
+    /** Record component of {@code TenantId} and {@code IdempotencyKey} that a violation is reported against. */
+    private static final String FIELD_VALUE = "value";
+    /** {@code CrateoException} constructor parameter that a violation is reported against. */
+    private static final String FIELD_ERROR_CODE = "errorCode";
     private static final String EMPTY = "";
     private static final String BLANK = " ";
     private static final String VIOLATION_SEPARATOR = " ";

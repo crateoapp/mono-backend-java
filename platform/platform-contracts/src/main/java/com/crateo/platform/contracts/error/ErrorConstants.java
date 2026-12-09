@@ -25,10 +25,6 @@ public final class ErrorConstants {
     public static final int HTTP_INTERNAL_SERVER_ERROR = 500;
     public static final int HTTP_SERVICE_UNAVAILABLE = 503;
 
-    /* ---------- Field names used in validation messages ---------- */
-
-    public static final String FIELD_ERROR_CODE = "errorCode";
-
     /**
      * Prevents instantiation of this constants' holder.
      */

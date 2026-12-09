@@ -18,7 +18,6 @@ public final class OutboxConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TOPIC = "topic";
-    public static final String FIELD_CURRENT_ACTOR = "currentActor";
 
     /**
      * Not instantiable.

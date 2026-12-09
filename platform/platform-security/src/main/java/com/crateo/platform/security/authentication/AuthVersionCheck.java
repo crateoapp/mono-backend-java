@@ -37,7 +37,6 @@ import org.springframework.validation.annotation.Validated;
  * meaningless {@code equals} and {@code toString}.
  */
 @Validated
-@SuppressWarnings("ClassCanBeRecord")
 public class AuthVersionCheck {
 
     private static final Logger log = LoggerFactory.getLogger(AuthVersionCheck.class);
