@@ -7,15 +7,17 @@ import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.auth.core.model.SessionAccess;
-import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.MembershipRepo;
 import com.crateo.auth.core.service.MembershipService;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.contracts.tenant.TenantId;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.stereotype.Service;
 
 /**
@@ -32,17 +34,14 @@ import org.springframework.stereotype.Service;
 public class MembershipServiceImpl implements MembershipService {
 
     private final MembershipRepo membershipRepo;
-    private final AppUserRepo appUserRepo;
 
     /**
      * Creates the service.
      *
      * @param membershipRepo the membership rows
-     * @param appUserRepo    the user rows, for the authorization version
      */
-    public MembershipServiceImpl(MembershipRepo membershipRepo, AppUserRepo appUserRepo) {
+    public MembershipServiceImpl(MembershipRepo membershipRepo) {
         this.membershipRepo = membershipRepo;
-        this.appUserRepo = appUserRepo;
     }
 
     @Override
@@ -53,32 +52,15 @@ public class MembershipServiceImpl implements MembershipService {
 
     @Override
     @AuthTransactional(readOnly = true)
-    public Optional<Map<String, Role>> activeAccess(UUID userId, UUID businessId) {
-        return activeAcl(userId, businessId);
-    }
-
-    @Override
-    @AuthTransactional(readOnly = true)
-    public Optional<SessionAccess> sessionAccess(UUID userId, UUID businessId) {
-        Optional<Map<String, Role>> acl = activeAcl(userId, businessId);
-        if (acl.isEmpty()) {
+    public Optional<SessionAccess> sessionAccess(UUID userId, TenantId tenantId) {
+        List<MembershipGrant> grants =
+                membershipRepo.findSessionGrants(userId, MembershipStatus.ACTIVE.name(), tenantId.value());
+        if (CollectionUtils.isEmpty(grants)) {
             return Optional.empty();
         }
-        return appUserRepo.findById(userId)
-                .map(user -> new SessionAccess(userId, businessId, acl.get(), user.getAuthVersion()));
-    }
-
-    /**
-     * Reads the role per location of {@code userId}'s active membership in {@code businessId}, in the caller's
-     * transaction.
-     *
-     * @param userId     the user
-     * @param businessId the business
-     * @return the role per location, or empty when there is no active membership with a role
-     */
-    private Optional<Map<String, Role>> activeAcl(UUID userId, UUID businessId) {
-        List<MembershipGrant> grants = membershipRepo.findGrants(userId, businessId, MembershipStatus.ACTIVE.name());
-        return Optional.ofNullable(byBusiness(grants).get(businessId));
+        long authVersion = Objects.requireNonNull(grants.getFirst().authVersion());
+        Map<String, Role> acl = byBusiness(grants).getOrDefault(tenantId.value(), Map.of());
+        return Optional.of(new SessionAccess(userId, tenantId, acl, authVersion));
     }
 
     /**

@@ -10,13 +10,10 @@ import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.service.AccessTokenService;
 import com.crateo.platform.contracts.id.Ids;
-import com.crateo.platform.contracts.security.Role;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.stereotype.Service;
 
@@ -63,21 +60,10 @@ public class AccessTokenServiceImpl implements AccessTokenService {
                 .issuedAt(now)
                 .expiresAt(expiresAt)
                 .id(Ids.newId().toString())
-                .claim(CLAIM_BUSINESS_ID, access.businessId().toString())
-                .claim(CLAIM_ACL, aclClaim(access.acl()))
+                .claim(CLAIM_BUSINESS_ID, access.tenantId().toString())
+                .claim(CLAIM_ACL, access.acl())
                 .claim(CLAIM_AUTH_VERSION, access.authVersion())
                 .build();
         return new IssuedToken(jwtSigner.sign(claims), expiresAt);
-    }
-
-    /**
-     * Returns {@code acl} as JSON-friendly text: role names keyed by location.
-     *
-     * @param acl the role per location
-     * @return the claim value
-     */
-    private static Map<String, String> aclClaim(Map<String, Role> acl) {
-        return acl.entrySet().stream().collect(Collectors.toUnmodifiableMap(Map.Entry::getKey,
-                entry -> entry.getValue().name()));
     }
 }

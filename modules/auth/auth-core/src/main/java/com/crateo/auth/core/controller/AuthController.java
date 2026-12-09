@@ -17,6 +17,7 @@ import com.crateo.auth.core.model.SignInResult;
 import com.crateo.auth.core.service.SessionService;
 import com.crateo.auth.core.service.SignInService;
 import com.crateo.platform.contracts.response.ApiResult;
+import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Objects;
@@ -95,7 +96,7 @@ public class AuthController {
             @Valid @RequestBody SelectBusinessReq body,
             @RequestHeader(name = HEADER_CRATEO_CLIENT, required = false) @Nullable String client
     ) {
-        IssuedTokens tokens = signInService.selectBusiness(body.selectionToken(), body.businessId(),
+        IssuedTokens tokens = signInService.selectBusiness(body.selectionToken(), TenantId.of(body.businessId()),
                 request.getRemoteAddr());
         return withTokens(tokens, isWeb(client), Function.identity());
     }

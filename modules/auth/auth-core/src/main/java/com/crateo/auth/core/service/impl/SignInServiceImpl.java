@@ -16,7 +16,7 @@ import com.crateo.auth.core.model.SignInResult.SignedIn;
 import com.crateo.auth.core.model.SignInResult;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.service.MembershipService;
-import com.crateo.auth.core.service.PasswordService;
+import com.crateo.auth.core.service.PasswordEncoderService;
 import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SelectionTokenService;
@@ -25,6 +25,7 @@ import com.crateo.auth.core.service.SignInService;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +54,7 @@ public class SignInServiceImpl implements SignInService {
 
     private final AppUserRepo appUserRepo;
     private final MembershipService membershipService;
-    private final PasswordService passwordService;
+    private final PasswordEncoderService passwordEncoderService;
     private final RateLimitService rateLimitService;
     private final SessionService sessionService;
     private final SelectionTokenService selectionTokenService;
@@ -62,21 +63,21 @@ public class SignInServiceImpl implements SignInService {
     /**
      * Creates the service.
      *
-     * @param appUserRepo           the user rows
-     * @param membershipService     reads each user's active businesses and roles
-     * @param passwordService       checks passwords
-     * @param rateLimitService      limits sign-ins per client IP and per email
-     * @param sessionService        starts sessions
-     * @param selectionTokenService issues and checks business-selection tokens
-     * @param securityAuditService  the security audit log
+     * @param appUserRepo            the user rows
+     * @param membershipService      reads each user's active businesses and roles
+     * @param passwordEncoderService checks passwords
+     * @param rateLimitService       limits sign-ins per client IP and per email
+     * @param sessionService         starts sessions
+     * @param selectionTokenService  issues and checks business-selection tokens
+     * @param securityAuditService   the security audit log
      */
     public SignInServiceImpl(AppUserRepo appUserRepo, MembershipService membershipService,
-                             PasswordService passwordService, RateLimitService rateLimitService,
+                             PasswordEncoderService passwordEncoderService, RateLimitService rateLimitService,
                              SessionService sessionService, SelectionTokenService selectionTokenService,
                              SecurityAuditService securityAuditService) {
         this.appUserRepo = appUserRepo;
         this.membershipService = membershipService;
-        this.passwordService = passwordService;
+        this.passwordEncoderService = passwordEncoderService;
         this.rateLimitService = rateLimitService;
         this.sessionService = sessionService;
         this.selectionTokenService = selectionTokenService;
@@ -96,14 +97,14 @@ public class SignInServiceImpl implements SignInService {
     }
 
     @Override
-    public IssuedTokens selectBusiness(String selectionToken, UUID businessId, String clientIp) {
+    public IssuedTokens selectBusiness(String selectionToken, TenantId tenantId, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
         Optional<UUID> userId = selectionTokenService.verify(selectionToken);
         return TenantContext.callAsSystem(() -> {
-            SessionAccess access = userId.flatMap(user -> membershipService.sessionAccess(user, businessId))
-                    .orElseThrow(() -> invalidSelection(userId.orElse(null), businessId, clientIp));
+            SessionAccess access = userId.flatMap(user -> membershipService.sessionAccess(user, tenantId))
+                    .orElseThrow(() -> invalidSelection(userId.orElse(null), tenantId, clientIp));
             IssuedTokens tokens = sessionService.start(access);
-            audit(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), businessId, clientIp);
+            audit(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), tenantId.value(), clientIp);
             return tokens;
         });
     }
@@ -161,11 +162,11 @@ public class SignInServiceImpl implements SignInService {
     private AppUser checkPassword(String email, String password, String clientIp) {
         Optional<AppUser> found = appUserRepo.findByEmail(email);
         if (found.isEmpty()) {
-            passwordService.matchDummy(password);
+            passwordEncoderService.matchDummy(password);
             throw failedSignIn(null, clientIp);
         }
         AppUser user = found.get();
-        if (!passwordService.matches(password, user.getPasswordHash())) {
+        if (!passwordEncoderService.matches(password, user.getPasswordHash())) {
             throw failedSignIn(user.getId(), clientIp);
         }
         return user;
@@ -191,7 +192,7 @@ public class SignInServiceImpl implements SignInService {
             return new SelectionRequired(selectionTokenService.issue(user.getId()), sorted(access));
         }
         Map.Entry<UUID, Map<String, Role>> only = access.entrySet().iterator().next();
-        SessionAccess session = new SessionAccess(user.getId(), only.getKey(), only.getValue(),
+        SessionAccess session = new SessionAccess(user.getId(), TenantId.of(only.getKey()), only.getValue(),
                 user.getAuthVersion());
         IssuedTokens tokens = sessionService.start(session);
         audit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.getId(), only.getKey(), clientIp);
@@ -225,13 +226,13 @@ public class SignInServiceImpl implements SignInService {
     /**
      * Audits a refused business selection and returns the error to throw.
      *
-     * @param userId     the user, when the selection token was valid
-     * @param businessId the chosen business
-     * @param clientIp   the caller's IP address
+     * @param userId   the user, when the selection token was valid
+     * @param tenantId the chosen business
+     * @param clientIp the caller's IP address
      * @return {@code AUTH_INVALID_BUSINESS_SELECTION}
      */
-    private CrateoException invalidSelection(@Nullable UUID userId, UUID businessId, String clientIp) {
-        audit(AuditAction.SELECT_BUSINESS, AuditOutcome.INVALID_SELECTION, userId, businessId, clientIp);
+    private CrateoException invalidSelection(@Nullable UUID userId, TenantId tenantId, String clientIp) {
+        audit(AuditAction.SELECT_BUSINESS, AuditOutcome.INVALID_SELECTION, userId, tenantId.value(), clientIp);
         return new CrateoException(AuthErrorCode.INVALID_BUSINESS_SELECTION, DETAIL_INVALID_BUSINESS_SELECTION);
     }
 

@@ -2,6 +2,7 @@ package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotNull;
 import java.util.Map;
@@ -32,23 +33,13 @@ public interface MembershipService {
     Map<UUID, Map<String, Role>> activeAccess(@NotNull UUID userId);
 
     /**
-     * Returns the access of {@code userId}'s membership in {@code businessId}, when it is active.
-     *
-     * @param userId     the user
-     * @param businessId the business
-     * @return the role per location, or empty when there is no active membership with a role
-     * @throws ConstraintViolationException when an argument is null
-     */
-    Optional<Map<String, Role>> activeAccess(@NotNull UUID userId, @NotNull UUID businessId);
-
-    /**
-     * Returns what an access token for {@code userId} in {@code businessId} carries: the active membership's role per
+     * Returns what an access token for {@code userId} in {@code tenantId} carries: the active membership's role per
      * location and the user's current authorization version, read in one read-only transaction.
      *
-     * @param userId     the user
-     * @param businessId the business
+     * @param userId   the user
+     * @param tenantId the business
      * @return the session's access, or empty when the user is gone or has no active membership with a role there
      * @throws ConstraintViolationException when an argument is null
      */
-    Optional<SessionAccess> sessionAccess(@NotNull UUID userId, @NotNull UUID businessId);
+    Optional<SessionAccess> sessionAccess(@NotNull UUID userId, @NotNull TenantId tenantId);
 }

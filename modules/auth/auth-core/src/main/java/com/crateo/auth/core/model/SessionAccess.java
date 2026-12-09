@@ -9,6 +9,7 @@ import static com.crateo.platform.security.SecurityConstants.MIN_AUTH_VERSION;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -20,13 +21,13 @@ import java.util.UUID;
  * authorization version ({@code av}). The same claims {@code CrateoJwtConverter} reads back.
  *
  * @param userId      the user ({@code sub})
- * @param businessId  the business ({@code bid})
+ * @param tenantId    the business ({@code bid})
  * @param acl         the role per location: {@code "*"} for every location, otherwise the location ID
  * @param authVersion the user's authorization version ({@code av})
  */
 public record SessionAccess(
         @NotNull UUID userId,
-        @NotNull UUID businessId,
+        @NotNull TenantId tenantId,
         @NotEmpty Map<@NotNull String, @NotNull Role> acl,
         @Min(MIN_AUTH_VERSION) long authVersion
 ) {
@@ -41,7 +42,7 @@ public record SessionAccess(
      */
     public SessionAccess {
         Guards.requireNonNull(userId, FIELD_USER_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        Guards.requireNonNull(tenantId, FIELD_BUSINESS_ID);
         Guards.requireNonNull(acl, FIELD_ACL);
         Guards.requireAtLeast(acl.size(), MIN_ACL_ENTRIES, FIELD_ACL);
         Guards.requireAtLeast(authVersion, MIN_AUTH_VERSION, FIELD_AUTH_VERSION);

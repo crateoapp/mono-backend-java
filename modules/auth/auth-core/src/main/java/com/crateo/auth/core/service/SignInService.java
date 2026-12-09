@@ -5,11 +5,11 @@ import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGT
 import com.crateo.auth.core.model.IssuedTokens;
 import com.crateo.auth.core.model.SignInResult;
 import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import java.util.UUID;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -52,18 +52,18 @@ public interface SignInService {
                         @NotBlank String clientIp);
 
     /**
-     * Signs in to {@code businessId}, chosen after a {@code SelectionRequired} sign-in. Guards: the arguments, then
+     * Signs in to {@code tenantId}, chosen after a {@code SelectionRequired} sign-in. Guards: the arguments, then
      * the client IP's request budget. Then checks the selection token and that the user still has an active
-     * membership with a role in {@code businessId}; a failure of either is audited as {@code INVALID_SELECTION}.
+     * membership with a role in {@code tenantId}; a failure of either is audited as {@code INVALID_SELECTION}.
      *
      * @param selectionToken the token from the sign-in response
-     * @param businessId     the chosen business
+     * @param tenantId       the chosen business
      * @param clientIp       the caller's IP address
      * @return the session's tokens
      * @throws ConstraintViolationException when an argument is null or blank
      * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the IP has no requests left, or
      *                                      {@code AUTH_INVALID_BUSINESS_SELECTION} when the token is invalid or
-     *                                      expired, or the user has no active membership in {@code businessId}
+     *                                      expired, or the user has no active membership in {@code tenantId}
      */
-    IssuedTokens selectBusiness(@NotBlank String selectionToken, @NotNull UUID businessId, @NotBlank String clientIp);
+    IssuedTokens selectBusiness(@NotBlank String selectionToken, @NotNull TenantId tenantId, @NotBlank String clientIp);
 }

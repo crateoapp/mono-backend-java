@@ -10,11 +10,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
  */
 public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
-    /**
-     * Finds the user with {@code email}, using the {@code ux_app_user_email} index.
-     *
-     * @param email the address, already normalised by {@code Emails.normalize}
-     * @return the user, or empty when no user has that address
-     */
     Optional<AppUser> findByEmail(String email);
 }
