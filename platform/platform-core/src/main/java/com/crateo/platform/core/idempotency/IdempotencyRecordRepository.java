@@ -6,7 +6,6 @@ import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_I
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.SELECT_IDEMPOTENCY_RECORD_SQL;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
 
-import com.crateo.platform.contracts.Guards;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.sql.ResultSet;
@@ -24,8 +23,8 @@ import org.springframework.jdbc.core.RowMapper;
  * Plain JDBC access to a module's {@code idempotency_record} table. JDBC rather than JPA because a duplicate claim must
  * leave the transaction usable for reading the existing record: MySQL rolls back only the failed statement, whereas
  * Hibernate would mark the whole transaction rollback-only. Every statement uses the primary key. Built with
- * {@code new} by {@code IdempotencyFactory}, so its constraints are documentation and the {@code Guards} checks
- * enforce them.
+ * {@code new} by {@code IdempotencyFactory}, so its constraints are documentation only; its one caller,
+ * {@code CommandIdempotency}, is a validated bean that checks the arguments first.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code JdbcTemplate} through an accessor
  * and give it meaningless {@code equals} and {@code toString}.

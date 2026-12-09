@@ -44,7 +44,7 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
 
     @Override
     @AuthTransactional
-    public void record(AuditEntry entry) {
+    public void audit(AuditEntry entry) {
         securityAuditEventRepo.save(new SecurityAuditEvent(Ids.newId(), entry, clock.instant(), ipRetention));
         log.debug("Audited {} {} for user {}", entry.action(), entry.outcome(), entry.userId());
     }

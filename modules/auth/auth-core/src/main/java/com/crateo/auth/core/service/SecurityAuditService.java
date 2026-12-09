@@ -21,5 +21,5 @@ public interface SecurityAuditService {
      * @param entry what happened
      * @throws ConstraintViolationException when {@code entry} is null or invalid
      */
-    void record(@NotNull @Valid AuditEntry entry);
+    void audit(@NotNull @Valid AuditEntry entry);
 }

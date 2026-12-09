@@ -73,8 +73,8 @@ public class SessionServiceImpl implements SessionService {
         String wellFormed = wellFormed(token).orElseThrow(SessionServiceImpl::invalidRefreshToken);
         Rotation rotation = TenantContext.callAsSystem(() -> refreshTokenService.rotate(wellFormed));
         return switch (rotation) {
-            case Rotated rotated -> new IssuedTokens(rotated.access().businessId(),
-                    accessTokenService.issue(rotated.access()), rotated.refresh());
+            case Rotated(IssuedToken refresh, SessionAccess access) ->
+                    new IssuedTokens(access.businessId(), accessTokenService.issue(access), refresh);
             case Rejected rejected -> throw rejectRefresh(rejected, clientIp);
         };
     }
@@ -87,7 +87,7 @@ public class SessionServiceImpl implements SessionService {
             return;
         }
         TenantContext.runAsSystem(() -> refreshTokenService.revoke(wellFormed.get())
-                .ifPresent(owner -> record(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, owner, clientIp)));
+                .ifPresent(owner -> audit(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, owner, clientIp)));
     }
 
     /**
@@ -111,7 +111,7 @@ public class SessionServiceImpl implements SessionService {
      * @return {@code AUTH_INVALID_REFRESH_TOKEN}
      */
     private CrateoException rejectRefresh(Rejected rejected, String clientIp) {
-        TenantContext.runAsSystem(() -> record(AuditAction.REFRESH, rejected.outcome(), rejected.owner(), clientIp));
+        TenantContext.runAsSystem(() -> audit(AuditAction.REFRESH, rejected.outcome(), rejected.owner(), clientIp));
         return invalidRefreshToken();
     }
 
@@ -124,12 +124,12 @@ public class SessionServiceImpl implements SessionService {
      * @param owner    who the token belonged to, when known
      * @param clientIp the caller's IP address
      */
-    private void record(AuditAction action, AuditOutcome outcome, @Nullable TokenOwner owner, String clientIp) {
+    private void audit(AuditAction action, AuditOutcome outcome, @Nullable TokenOwner owner, String clientIp) {
         if (Objects.isNull(owner)) {
-            securityAuditService.record(new AuditEntry(action, outcome, null, null, clientIp));
+            securityAuditService.audit(new AuditEntry(action, outcome, null, null, clientIp));
             return;
         }
-        securityAuditService.record(new AuditEntry(action, outcome, owner.userId(), owner.businessId(), clientIp));
+        securityAuditService.audit(new AuditEntry(action, outcome, owner.userId(), owner.businessId(), clientIp));
     }
 
     /**

@@ -103,7 +103,7 @@ public class SignInServiceImpl implements SignInService {
             SessionAccess access = userId.flatMap(user -> membershipService.sessionAccess(user, businessId))
                     .orElseThrow(() -> invalidSelection(userId.orElse(null), businessId, clientIp));
             IssuedTokens tokens = sessionService.start(access);
-            record(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), businessId, clientIp);
+            audit(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), businessId, clientIp);
             return tokens;
         });
     }
@@ -119,7 +119,7 @@ public class SignInServiceImpl implements SignInService {
         try {
             rateLimitService.reserveAttempt(email);
         } catch (CrateoException locked) {
-            record(AuditAction.SIGN_IN, AuditOutcome.LOCKED_OUT, null, null, clientIp);
+            audit(AuditAction.SIGN_IN, AuditOutcome.LOCKED_OUT, null, null, clientIp);
             throw locked;
         }
     }
@@ -183,18 +183,18 @@ public class SignInServiceImpl implements SignInService {
     private SignInResult openSession(AppUser user, String clientIp) {
         Map<UUID, Map<String, Role>> access = membershipService.activeAccess(user.getId());
         if (access.isEmpty()) {
-            record(AuditAction.SIGN_IN, AuditOutcome.NO_ACTIVE_MEMBERSHIP, user.getId(), null, clientIp);
+            audit(AuditAction.SIGN_IN, AuditOutcome.NO_ACTIVE_MEMBERSHIP, user.getId(), null, clientIp);
             throw invalidCredentials();
         }
         if (access.size() > 1) {
-            record(AuditAction.SIGN_IN, AuditOutcome.BUSINESS_SELECTION_REQUIRED, user.getId(), null, clientIp);
+            audit(AuditAction.SIGN_IN, AuditOutcome.BUSINESS_SELECTION_REQUIRED, user.getId(), null, clientIp);
             return new SelectionRequired(selectionTokenService.issue(user.getId()), sorted(access));
         }
         Map.Entry<UUID, Map<String, Role>> only = access.entrySet().iterator().next();
         SessionAccess session = new SessionAccess(user.getId(), only.getKey(), only.getValue(),
                 user.getAuthVersion());
         IssuedTokens tokens = sessionService.start(session);
-        record(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.getId(), only.getKey(), clientIp);
+        audit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.getId(), only.getKey(), clientIp);
         return new SignedIn(tokens);
     }
 
@@ -218,7 +218,7 @@ public class SignInServiceImpl implements SignInService {
      * @return {@code AUTH_INVALID_CREDENTIALS}
      */
     private CrateoException failedSignIn(@Nullable UUID userId, String clientIp) {
-        record(AuditAction.SIGN_IN, AuditOutcome.INVALID_CREDENTIALS, userId, null, clientIp);
+        audit(AuditAction.SIGN_IN, AuditOutcome.INVALID_CREDENTIALS, userId, null, clientIp);
         return invalidCredentials();
     }
 
@@ -231,7 +231,7 @@ public class SignInServiceImpl implements SignInService {
      * @return {@code AUTH_INVALID_BUSINESS_SELECTION}
      */
     private CrateoException invalidSelection(@Nullable UUID userId, UUID businessId, String clientIp) {
-        record(AuditAction.SELECT_BUSINESS, AuditOutcome.INVALID_SELECTION, userId, businessId, clientIp);
+        audit(AuditAction.SELECT_BUSINESS, AuditOutcome.INVALID_SELECTION, userId, businessId, clientIp);
         return new CrateoException(AuthErrorCode.INVALID_BUSINESS_SELECTION, DETAIL_INVALID_BUSINESS_SELECTION);
     }
 
@@ -244,9 +244,9 @@ public class SignInServiceImpl implements SignInService {
      * @param businessId the business, when known
      * @param clientIp   the caller's IP address
      */
-    private void record(AuditAction action, AuditOutcome outcome, @Nullable UUID userId, @Nullable UUID businessId,
-                        String clientIp) {
-        securityAuditService.record(new AuditEntry(action, outcome, userId, businessId, clientIp));
+    private void audit(AuditAction action, AuditOutcome outcome, @Nullable UUID userId, @Nullable UUID businessId,
+                       String clientIp) {
+        securityAuditService.audit(new AuditEntry(action, outcome, userId, businessId, clientIp));
     }
 
     /**

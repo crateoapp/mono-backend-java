@@ -2,7 +2,6 @@ package com.crateo.platform.core.outbox;
 
 import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_PROCESSED_EVENT_SQL;
 
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.UuidBytes;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -16,8 +15,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /**
  * Plain JDBC access to a module's {@code processed_event} table. JDBC rather than JPA because a duplicate insert must
  * leave the transaction usable: MySQL rolls back only the failed statement, whereas Hibernate would mark the whole
- * transaction rollback-only. Built with {@code new} by {@code OutboxFactory}, so its constraints are documentation and
- * the {@code Guards} checks enforce them.
+ * transaction rollback-only. Built with {@code new} by {@code OutboxFactory}, so its constraints are documentation
+ * only; its one caller, {@code ProcessedEvents}, is a validated bean that checks the arguments first.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code JdbcTemplate} through an accessor
  * and give it meaningless {@code equals} and {@code toString}.

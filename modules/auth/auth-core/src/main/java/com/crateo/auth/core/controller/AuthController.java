@@ -74,7 +74,7 @@ public class AuthController {
                                             HttpServletRequest request) {
         SignInResult result = signInService.signIn(body.email(), body.password(), request.getRemoteAddr());
         return switch (result) {
-            case SignedIn signedIn -> withTokens(signedIn.tokens(), isWeb(client), SignInRes::signedIn);
+            case SignedIn(IssuedTokens tokens) -> withTokens(tokens, isWeb(client), SignInRes::signedIn);
             case SelectionRequired selection -> noStore()
                     .body(SignInRes.selectionRequired(SelectionRes.of(selection)));
         };
