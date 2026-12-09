@@ -1,18 +1,11 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_DATA_SOURCE;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
-import static com.crateo.platform.core.retention.RetentionConstants.FIELD_PROPERTIES;
 import static com.crateo.platform.core.retention.RetentionConstants.FIELD_TABLES;
 import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETAINED_TABLES;
 import static com.crateo.platform.core.retention.RetentionConstants.NO_EXPIRED_ROWS;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -33,8 +26,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  * <p>Gentle on live traffic: rows go oldest first along the time column's index, a batch at a time, up to a cap per
  * table per run. Each batch runs outside any transaction, so the pool's autocommit commits it on its own and its locks
  * are short. Every deleted row is days old, while new rows are written at the other end of the index, so the deletes
- * never block inserts. Built with {@code new}, so its constraints are documentation and the {@code Guards} checks
- * enforce them.
+ * never block inserts. Built with {@code new}; the constructor checks with {@code Guards} that at least one table is
+ * given, since {@code EnumSet.copyOf} cannot copy an empty set.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code JdbcTemplate} and settings through
  * accessors and give it meaningless {@code equals} and {@code toString}.
@@ -58,19 +51,13 @@ public class RetentionCleaner {
      * @param tables     the retained tables the module has
      * @param properties how long rows are kept and how they are deleted
      * @param clock      gives the time the cutoffs count back from
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank, {@code tables} is
-     *                         empty, or any other argument is null
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code tables} is null or empty
      */
     public RetentionCleaner(
-        @NotBlank String module, @NotNull DataSource dataSource, @NotEmpty Set<RetainedTable> tables,
-        @NotNull RetentionProperties properties, @NotNull Clock clock
+        String module, DataSource dataSource, Set<RetainedTable> tables, RetentionProperties properties, Clock clock
     ) {
-        Guards.requireNotBlank(module, FIELD_MODULE);
-        Guards.requireNonNull(dataSource, FIELD_DATA_SOURCE);
         Guards.requireNonNull(tables, FIELD_TABLES);
         Guards.requireAtLeast(tables.size(), MIN_RETAINED_TABLES, FIELD_TABLES);
-        Guards.requireNonNull(properties, FIELD_PROPERTIES);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
         this.module = module;
         this.jdbc = new JdbcTemplate(dataSource);
         this.tables = EnumSet.copyOf(tables);

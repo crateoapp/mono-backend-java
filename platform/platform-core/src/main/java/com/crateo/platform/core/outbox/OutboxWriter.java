@@ -4,12 +4,7 @@ import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_AGGREGATE_TYPE;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_TYPE;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
-import static com.crateo.platform.core.CoreConstants.FIELD_CLOCK;
-import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.CoreConstants.FIELD_REPOSITORY;
 import static com.crateo.platform.core.CoreConstants.MDC_TRACE_ID;
-import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_CURRENT_ACTOR;
-import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_EVENT;
 import static com.crateo.platform.core.outbox.OutboxConstants.FIELD_TOPIC;
 import static com.crateo.platform.core.outbox.OutboxConstants.MAX_AGGREGATE_ID_LENGTH;
 import static com.crateo.platform.core.outbox.OutboxConstants.MAX_AGGREGATE_TYPE_LENGTH;
@@ -25,8 +20,8 @@ import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.retention.AbstractRetainedRecords;
 import com.crateo.platform.core.retention.RetainedTable;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.util.Optional;
@@ -47,8 +42,6 @@ import tools.jackson.databind.json.JsonMapper;
  * {@code OutboxFactory}; the SQL lives in {@code OutboxEventRepository}.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
- * The constructor is called with {@code new}, so its constraints are documentation and the {@code Guards} checks
- * enforce them.
  */
 @Validated
 public class OutboxWriter extends AbstractRetainedRecords {
@@ -66,21 +59,13 @@ public class OutboxWriter extends AbstractRetainedRecords {
      * @param module                the module, e.g. {@code order}
      * @param dataSource            the module's pool, whose transaction every write must join
      * @param outboxEventRepository writes {@code outbox_event} on {@code dataSource}
-     * @param jsonMapper   serialises the envelope
-     * @param clock        gives {@code occurredAt}
-     * @param currentActor gives {@code actorUserId}, when a {@code CurrentActor} bean exists
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code module} is blank or any other argument
-     *                         is null
+     * @param jsonMapper            serialises the envelope
+     * @param clock                 gives {@code occurredAt}
+     * @param currentActor          gives {@code actorUserId}, when a {@code CurrentActor} bean exists
      */
-    OutboxWriter(@NotBlank String module, @NotNull DataSource dataSource,
-                 @NotNull OutboxEventRepository outboxEventRepository,
-                 @NotNull JsonMapper jsonMapper, @NotNull Clock clock,
-                 @NotNull ObjectProvider<CurrentActor> currentActor) {
+    OutboxWriter(String module, DataSource dataSource, OutboxEventRepository outboxEventRepository,
+                 JsonMapper jsonMapper, Clock clock, ObjectProvider<CurrentActor> currentActor) {
         super(module, dataSource, RetainedTable.OUTBOX_EVENT);
-        Guards.requireNonNull(outboxEventRepository, FIELD_REPOSITORY);
-        Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
-        Guards.requireNonNull(clock, FIELD_CLOCK);
-        Guards.requireNonNull(currentActor, FIELD_CURRENT_ACTOR);
         this.outboxEventRepository = outboxEventRepository;
         this.jsonMapper = jsonMapper;
         this.clock = clock;
@@ -96,12 +81,12 @@ public class OutboxWriter extends AbstractRetainedRecords {
      * @param event            the event; its {@code topic()} and aggregate fields route and key the Kafka message
      * @param aggregateVersion the aggregate's version after the change
      * @return the new event's {@code eventId}
-     * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code event} is null, a field is blank
-     *                               or longer than its column, or {@code aggregateVersion} is negative
-     * @throws IllegalStateException when no transaction of this module is active, or no tenant is set
+     * @throws ConstraintViolationException when {@code event} is null or {@code aggregateVersion} is negative
+     * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when a field of {@code event} is
+     *                                      blank or longer than its column
+     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
      */
     public UUID write(@NotNull DomainEvent event, @Min(MIN_AGGREGATE_VERSION) long aggregateVersion) {
-        Guards.requireNonNull(event, FIELD_EVENT);
         requireFitsColumns(event);
         ModuleTransactions.requireActive(module(), dataSource());
         EventEnvelope<DomainEvent> envelope = EventEnvelope.wrap(event, TenantContext.current(), aggregateVersion,

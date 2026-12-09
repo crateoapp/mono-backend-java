@@ -111,7 +111,7 @@ class IdempotencyIntegrationTest {
     @Container
     private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
 
-    private static ModulePersistenceFactory persistence;
+    private static ModulePersistenceFactory modulePersistenceFactory;
     private static HikariDataSource dataSource;
     private static HikariDataSource premadeDataSource;
     private static LocalContainerEntityManagerFactoryBean entityManagerFactory;
@@ -119,7 +119,7 @@ class IdempotencyIntegrationTest {
     private static JdbcTemplate jdbc;
     private static JsonMapper jsonMapper;
     private static RequestHasher requestHasher;
-    private static CommandIdempotency idempotency;
+    private static CommandIdempotency commandIdempotency;
 
     private final AtomicInteger runs = new AtomicInteger();
 
@@ -135,22 +135,23 @@ class IdempotencyIntegrationTest {
         createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
         createModuleSchema(MYSQL, PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD);
         runAsRoot(CREATE_PREMADE_TABLE_SQL);
-        persistence = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
+        modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
                 MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(), Map.of(
                         MODULE, moduleSettings(SCHEMA, USER, PASSWORD),
                         PREMADE_MODULE, moduleSettings(PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD))));
-        dataSource = persistence.dataSource(MODULE);
-        premadeDataSource = persistence.dataSource(PREMADE_MODULE);
+        dataSource = modulePersistenceFactory.dataSource(MODULE);
+        premadeDataSource = modulePersistenceFactory.dataSource(PREMADE_MODULE);
         runChangelog(MODULE, dataSource);
-        entityManagerFactory = persistence.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
+        entityManagerFactory = modulePersistenceFactory.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
         entityManagerFactory.afterPropertiesSet();
-        JpaTransactionManager transactionManager = persistence.transactionManager(entityManagerFactory.getObject());
+        JpaTransactionManager transactionManager =
+                modulePersistenceFactory.transactionManager(entityManagerFactory.getObject());
         transactionManager.afterPropertiesSet();
         transaction = new TransactionTemplate(transactionManager);
         jdbc = new JdbcTemplate(dataSource);
         jsonMapper = JsonMapper.builder().build();
         requestHasher = new RequestHasher(jsonMapper);
-        idempotency = new IdempotencyFactory(jsonMapper, requestHasher, Clock.systemUTC())
+        commandIdempotency = new IdempotencyFactory(jsonMapper, requestHasher, Clock.systemUTC())
                 .commandIdempotency(MODULE, dataSource);
     }
 
@@ -247,7 +248,7 @@ class IdempotencyIntegrationTest {
         IssueStock command = request(QUANTITY);
 
         assertThatThrownBy(() -> TenantContext.callAs(tenant, () -> inTransaction(() ->
-                idempotency.call(OPERATION, key, command, Issued.class, this::failingWork))))
+                commandIdempotency.call(OPERATION, key, command, Issued.class, this::failingWork))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(WORK_FAILED);
         callAs(tenant, key, command, OPERATION);
@@ -265,7 +266,7 @@ class IdempotencyIntegrationTest {
         IssueStock command = request(QUANTITY);
 
         TenantContext.runAs(tenant, () -> transaction.executeWithoutResult(status -> {
-            idempotency.call(OPERATION, key, command, Issued.class, this::countedWork);
+            commandIdempotency.call(OPERATION, key, command, Issued.class, this::countedWork);
             status.setRollbackOnly();
         }));
         callAs(tenant, key, command, OPERATION);
@@ -321,7 +322,7 @@ class IdempotencyIntegrationTest {
         IssueStock command = request(QUANTITY);
 
         assertThatThrownBy(() -> TenantContext.callAs(tenant, () ->
-                idempotency.call(OPERATION, key, command, Issued.class, this::countedWork)))
+                commandIdempotency.call(OPERATION, key, command, Issued.class, this::countedWork)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
     }
@@ -341,7 +342,7 @@ class IdempotencyIntegrationTest {
         ExecutorService threads = Executors.newFixedThreadPool(THREADS);
         try {
             Future<Issued> first = threads.submit(() -> TenantContext.callAs(tenant, () -> inTransaction(() ->
-                    idempotency.call(OPERATION, key, request(QUANTITY), Issued.class, () -> {
+                    commandIdempotency.call(OPERATION, key, request(QUANTITY), Issued.class, () -> {
                         firstClaimed.countDown();
                         awaitQuietly(releaseFirst);
                         return countedWork();
@@ -371,7 +372,7 @@ class IdempotencyIntegrationTest {
      */
     private Issued callAs(TenantId tenant, IdempotencyKey key, IssueStock command, String operation) {
         return TenantContext.callAs(tenant, () -> inTransaction(() ->
-                idempotency.call(operation, key, command, Issued.class, this::countedWork)));
+                commandIdempotency.call(operation, key, command, Issued.class, this::countedWork)));
     }
 
     /**
@@ -383,7 +384,7 @@ class IdempotencyIntegrationTest {
      */
     private void runAs(TenantId tenant, IdempotencyKey key, IssueStock command) {
         TenantContext.runAs(tenant, () -> transaction.executeWithoutResult(status ->
-                idempotency.run(OPERATION, key, command, runs::incrementAndGet)));
+                commandIdempotency.run(OPERATION, key, command, runs::incrementAndGet)));
     }
 
     /**
@@ -494,7 +495,7 @@ class IdempotencyIntegrationTest {
      * @throws Exception when Liquibase fails
      */
     private static void runChangelog(String module, HikariDataSource moduleDataSource) throws Exception {
-        SpringLiquibase liquibase = persistence.liquibase(module, moduleDataSource);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(module, moduleDataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
         liquibase.afterPropertiesSet();
     }

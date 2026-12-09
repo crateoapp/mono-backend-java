@@ -1,6 +1,6 @@
-package com.crateo.auth.core.persistence;
+package com.crateo.auth.core.config;
 
-import static com.crateo.auth.core.AuthConstants.AUTH_TRANSACTION_MANAGER;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

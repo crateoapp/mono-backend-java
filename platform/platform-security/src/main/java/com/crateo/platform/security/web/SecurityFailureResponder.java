@@ -1,13 +1,9 @@
 package com.crateo.platform.security.web;
 
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
-import static com.crateo.platform.security.SecurityConstants.FIELD_EXCEPTION_RESOLVER;
 
-import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.constraints.NotNull;
 import java.io.IOException;
 import java.util.Objects;
 import org.slf4j.Logger;
@@ -42,10 +38,8 @@ public class SecurityFailureResponder implements AuthenticationEntryPoint, Acces
      * Creates the responder.
      *
      * @param exceptionResolver Spring MVC's composite exception resolver
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code exceptionResolver} is null
      */
-    public SecurityFailureResponder(@NotNull HandlerExceptionResolver exceptionResolver) {
-        Guards.requireNonNull(exceptionResolver, FIELD_EXCEPTION_RESOLVER);
+    public SecurityFailureResponder(HandlerExceptionResolver exceptionResolver) {
         this.exceptionResolver = exceptionResolver;
     }
 

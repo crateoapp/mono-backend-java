@@ -80,9 +80,9 @@ class OutboxConfigurationTest {
     @Test
     void factoryArgumentsAreValidated() {
         runner.run(context -> {
-            OutboxFactory factory = context.getBean(OutboxFactory.class);
-            assertConstraintViolation(() -> factory.outboxWriter(BLANK, mock(DataSource.class)));
-            assertConstraintViolation(() -> factory.processedEvents(MODULE, null));
+            OutboxFactory outboxFactory = context.getBean(OutboxFactory.class);
+            assertConstraintViolation(() -> outboxFactory.outboxWriter(BLANK, mock(DataSource.class)));
+            assertConstraintViolation(() -> outboxFactory.processedEvents(MODULE, null));
         });
     }
 
@@ -92,9 +92,9 @@ class OutboxConfigurationTest {
     @Test
     void writerArgumentsAreValidated() {
         runner.run(context -> {
-            OutboxWriter writer = context.getBean(OutboxWriter.class);
-            assertConstraintViolation(() -> writer.write(null, 0L));
-            assertConstraintViolation(() -> writer.write(OutboxTestFixtures.event(), NEGATIVE_VERSION));
+            OutboxWriter outboxWriter = context.getBean(OutboxWriter.class);
+            assertConstraintViolation(() -> outboxWriter.write(null, 0L));
+            assertConstraintViolation(() -> outboxWriter.write(OutboxTestFixtures.event(), NEGATIVE_VERSION));
         });
     }
 
@@ -128,23 +128,23 @@ class OutboxConfigurationTest {
         /**
          * Creates the writer bean on a mock pool.
          *
-         * @param factory the shared factory
+         * @param outboxFactory the shared factory
          * @return the writer
          */
         @Bean
-        OutboxWriter outboxWriter(OutboxFactory factory) {
-            return factory.outboxWriter(MODULE, mock(DataSource.class));
+        OutboxWriter outboxWriter(OutboxFactory outboxFactory) {
+            return outboxFactory.outboxWriter(MODULE, mock(DataSource.class));
         }
 
         /**
          * Creates the record bean on a mock pool.
          *
-         * @param factory the shared factory
+         * @param outboxFactory the shared factory
          * @return the record of processed events
          */
         @Bean
-        ProcessedEvents processedEvents(OutboxFactory factory) {
-            return factory.processedEvents(MODULE, mock(DataSource.class));
+        ProcessedEvents processedEvents(OutboxFactory outboxFactory) {
+            return outboxFactory.processedEvents(MODULE, mock(DataSource.class));
         }
     }
 }

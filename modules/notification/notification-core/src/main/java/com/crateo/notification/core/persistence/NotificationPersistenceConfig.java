@@ -13,7 +13,6 @@ import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -26,9 +25,9 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
 /**
  * The notification module's database wiring, all built by {@code ModulePersistenceFactory}: a pool on
- * {@code crateo_notification}, its Liquibase run, an {@code EntityManagerFactory} that only sees this module's entities,
- * and the {@code notificationTransactionManager} that {@code @NotificationTransactional} uses. Repositories under
- * {@code com.crateo.notification.core} are bound to these beans.
+ * {@code crateo_notification}, its Liquibase run, an {@code EntityManagerFactory} that only sees this module's
+ * entities, and the {@code notificationTransactionManager} that {@code @NotificationTransactional} uses.
+ * Repositories under {@code com.crateo.notification.core} are bound to these beans.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableJpaRepositories(
@@ -37,18 +36,20 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = NOTIFICATION_TRANSACTION_MANAGER)
 public class NotificationPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final OutboxFactory outbox;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final OutboxFactory outboxFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
+     *                                 processed events
      */
-    public NotificationPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox) {
-        this.persistence = persistence;
-        this.outbox = outbox;
+    public NotificationPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory,
+                                         OutboxFactory outboxFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.outboxFactory = outboxFactory;
     }
 
     /**
@@ -58,7 +59,7 @@ public class NotificationPersistenceConfig {
      */
     @Bean(name = NOTIFICATION_DATA_SOURCE)
     HikariDataSource notificationDataSource() {
-        return persistence.dataSource(NOTIFICATION_MODULE);
+        return modulePersistenceFactory.dataSource(NOTIFICATION_MODULE);
     }
 
     /**
@@ -69,7 +70,7 @@ public class NotificationPersistenceConfig {
      */
     @Bean(name = NOTIFICATION_LIQUIBASE)
     SpringLiquibase notificationLiquibase(@Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(NOTIFICATION_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(NOTIFICATION_MODULE, dataSource);
     }
 
     /**
@@ -82,7 +83,8 @@ public class NotificationPersistenceConfig {
     @DependsOn(NOTIFICATION_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean notificationEntityManagerFactory(
             @Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(NOTIFICATION_MODULE, dataSource, NOTIFICATION_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(NOTIFICATION_MODULE, dataSource,
+                NOTIFICATION_CORE_PACKAGE);
     }
 
     /**
@@ -94,7 +96,7 @@ public class NotificationPersistenceConfig {
     @Bean(name = NOTIFICATION_TRANSACTION_MANAGER)
     JpaTransactionManager notificationTransactionManager(
             @Qualifier(NOTIFICATION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -106,6 +108,6 @@ public class NotificationPersistenceConfig {
      */
     @Bean(name = NOTIFICATION_PROCESSED_EVENTS)
     ProcessedEvents notificationProcessedEvents(@Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return outbox.processedEvents(NOTIFICATION_MODULE, dataSource);
+        return outboxFactory.processedEvents(NOTIFICATION_MODULE, dataSource);
     }
 }

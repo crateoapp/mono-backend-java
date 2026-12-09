@@ -1,0 +1,87 @@
+# Creates refresh_token: one row per refresh token, stored as a SHA-256 hash, never the token itself (design doc §8).
+# Tokens rotate on every use; rows of one sign-in share a family_id, so reuse of an old token revokes the family.
+databaseChangeLog:
+  - changeSet:
+      id: auth-004-create-refresh-token
+      author: crateo
+      comment: >-
+        Rollback drops the table, which signs every user out; the tokens cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: refresh_token
+      changes:
+        - createTable:
+            tableName: refresh_token
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: family_id
+                  type: BINARY(16)
+                  remarks: shared by every rotation of one sign-in
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_refresh_token_user
+                    references: app_user(id)
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: token_hash
+                  type: BINARY(32)
+                  remarks: SHA-256 of the token
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: expires_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rotated_at
+                  type: DATETIME(6)
+                  remarks: set when this token was exchanged for the next one
+              - column:
+                  name: revoked_at
+                  type: DATETIME(6)
+                  remarks: set on sign-out, on reuse of the family, or when the membership is no longer active
+        - addUniqueConstraint:
+            tableName: refresh_token
+            constraintName: ux_refresh_token_hash
+            columnNames: token_hash
+        - createIndex:
+            tableName: refresh_token
+            indexName: ix_refresh_token_family
+            columns:
+              - column:
+                  name: family_id
+        # The cleanup job deletes expired rows oldest first along this index.
+        - createIndex:
+            tableName: refresh_token
+            indexName: ix_refresh_token_expires
+            columns:
+              - column:
+                  name: expires_at
+      rollback:
+        - dropTable:
+            tableName: refresh_token

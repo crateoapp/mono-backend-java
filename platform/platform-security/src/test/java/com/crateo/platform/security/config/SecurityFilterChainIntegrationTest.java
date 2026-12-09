@@ -27,6 +27,7 @@ import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.core.actor.CurrentActor;
+import com.crateo.platform.core.config.ClockConfiguration;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.web.ProblemDetailsHandler;
 import com.crateo.platform.security.SecurityConstants;
@@ -523,13 +524,14 @@ class SecurityFilterChainIntegrationTest {
     }
 
     /**
-     * The application under test: the security configuration, both problem handlers and the probe endpoints, with
-     * Spring Boot's auto-configuration minus the database (platform-core puts JPA on the classpath).
+     * The application under test: the security configuration, the shared {@code Clock}, both problem handlers and
+     * the probe endpoints, with Spring Boot's auto-configuration minus the database (platform-core puts JPA on the
+     * classpath).
      */
     @SpringBootConfiguration
     @EnableAutoConfiguration(exclude = DataSourceAutoConfiguration.class)
-    @Import({SecurityConfiguration.class, SecurityProblemDetailsHandler.class, ProblemDetailsHandler.class,
-            ProbeController.class})
+    @Import({SecurityConfiguration.class, ClockConfiguration.class, SecurityProblemDetailsHandler.class,
+            ProblemDetailsHandler.class, ProbeController.class})
     static class TestApplication {
     }
 

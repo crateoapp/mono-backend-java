@@ -1,22 +1,21 @@
-package com.crateo.auth.core.persistence;
+package com.crateo.auth.core.config;
 
-import static com.crateo.auth.core.AuthConstants.AUTH_COMMAND_IDEMPOTENCY;
-import static com.crateo.auth.core.AuthConstants.AUTH_CORE_PACKAGE;
-import static com.crateo.auth.core.AuthConstants.AUTH_DATA_SOURCE;
-import static com.crateo.auth.core.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
-import static com.crateo.auth.core.AuthConstants.AUTH_LIQUIBASE;
-import static com.crateo.auth.core.AuthConstants.AUTH_MODULE;
-import static com.crateo.auth.core.AuthConstants.AUTH_OUTBOX_WRITER;
-import static com.crateo.auth.core.AuthConstants.AUTH_TRANSACTION_MANAGER;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_COMMAND_IDEMPOTENCY;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_CORE_PACKAGE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_DATA_SOURCE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_LIQUIBASE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_OUTBOX_WRITER;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_TRANSACTION_MANAGER;
 
-import com.crateo.platform.core.outbox.OutboxFactory;
-import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.idempotency.IdempotencyFactory;
+import com.crateo.platform.core.outbox.OutboxFactory;
+import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,22 +39,23 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = AUTH_TRANSACTION_MANAGER)
 public class AuthPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final IdempotencyFactory idempotency;
-    private final OutboxFactory outbox;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final IdempotencyFactory idempotencyFactory;
+    private final OutboxFactory outboxFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param outbox      the shared factory that builds each module's outbox writer and record of processed events
-     * @param idempotency the shared factory that builds each module's command idempotency
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
+     *                                 processed events
+     * @param idempotencyFactory       the shared factory that builds each module's command idempotency
      */
-    public AuthPersistenceConfig(@NotNull ModulePersistenceFactory persistence, @NotNull OutboxFactory outbox,
-                                @NotNull IdempotencyFactory idempotency) {
-        this.persistence = persistence;
-        this.idempotency = idempotency;
-        this.outbox = outbox;
+    public AuthPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory, OutboxFactory outboxFactory,
+                                 IdempotencyFactory idempotencyFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.idempotencyFactory = idempotencyFactory;
+        this.outboxFactory = outboxFactory;
     }
 
     /**
@@ -65,7 +65,7 @@ public class AuthPersistenceConfig {
      */
     @Bean(name = AUTH_DATA_SOURCE)
     HikariDataSource authDataSource() {
-        return persistence.dataSource(AUTH_MODULE);
+        return modulePersistenceFactory.dataSource(AUTH_MODULE);
     }
 
     /**
@@ -76,7 +76,7 @@ public class AuthPersistenceConfig {
      */
     @Bean(name = AUTH_LIQUIBASE)
     SpringLiquibase authLiquibase(@Qualifier(AUTH_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(AUTH_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(AUTH_MODULE, dataSource);
     }
 
     /**
@@ -89,7 +89,7 @@ public class AuthPersistenceConfig {
     @DependsOn(AUTH_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean authEntityManagerFactory(
             @Qualifier(AUTH_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(AUTH_MODULE, dataSource, AUTH_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(AUTH_MODULE, dataSource, AUTH_CORE_PACKAGE);
     }
 
     /**
@@ -101,7 +101,7 @@ public class AuthPersistenceConfig {
     @Bean(name = AUTH_TRANSACTION_MANAGER)
     JpaTransactionManager authTransactionManager(
             @Qualifier(AUTH_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -113,7 +113,7 @@ public class AuthPersistenceConfig {
      */
     @Bean(name = AUTH_OUTBOX_WRITER)
     OutboxWriter authOutboxWriter(@Qualifier(AUTH_DATA_SOURCE) DataSource dataSource) {
-        return outbox.outboxWriter(AUTH_MODULE, dataSource);
+        return outboxFactory.outboxWriter(AUTH_MODULE, dataSource);
     }
 
     /**
@@ -125,6 +125,6 @@ public class AuthPersistenceConfig {
      */
     @Bean(name = AUTH_COMMAND_IDEMPOTENCY)
     CommandIdempotency authCommandIdempotency(@Qualifier(AUTH_DATA_SOURCE) DataSource dataSource) {
-        return idempotency.commandIdempotency(AUTH_MODULE, dataSource);
+        return idempotencyFactory.commandIdempotency(AUTH_MODULE, dataSource);
     }
 }

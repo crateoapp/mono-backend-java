@@ -4,7 +4,6 @@ import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_EN
 import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.retention.RetentionConstants.TRUE;
 
-import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import java.util.EnumSet;
 import java.util.List;
@@ -44,8 +43,7 @@ public class RetentionConfiguration {
      * @return the job
      */
     @Bean
-    RetentionJob retentionJob(@NotNull ObjectProvider<RetainedRecords> records,
-                              @NotNull RetentionProperties properties, @NotNull Clock clock) {
+    RetentionJob retentionJob(ObjectProvider<RetainedRecords> records, RetentionProperties properties, Clock clock) {
         Map<String, List<RetainedRecords>> byModule = records.orderedStream()
                 .collect(Collectors.groupingBy(RetainedRecords::module, TreeMap::new, Collectors.toList()));
         return new RetentionJob(
@@ -71,8 +69,9 @@ public class RetentionConfiguration {
         EnumSet<RetainedTable> tables = moduleRecords.stream().map(RetainedRecords::retainedTable)
                 .collect(Collectors.toCollection(() -> EnumSet.noneOf(RetainedTable.class)));
         String module = first.module();
-        RetentionCleaner cleaner = new RetentionCleaner(module, first.dataSource(), tables, properties, clock);
+        RetentionCleaner retentionCleaner = new RetentionCleaner(module, first.dataSource(), tables, properties,
+                clock);
         log.info("Retention will clean {} of module {}", tables, module);
-        return cleaner;
+        return retentionCleaner;
     }
 }

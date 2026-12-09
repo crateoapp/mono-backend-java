@@ -8,7 +8,6 @@ import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_ATTE
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_RETRY_DELAY;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_RETRY_MULTIPLIER;
 import static com.crateo.platform.core.retention.RetentionTestFixtures.LOCK_TTL;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doThrow;
@@ -38,30 +37,19 @@ class RetentionJobTest {
     private static final String BUG = "bug";
     private static final String INVALID_ZONE = "Mars/Olympus_Mons";
 
-    private final RetentionCleaner alpha = cleaner(ALPHA);
-    private final RetentionCleaner beta = cleaner(BETA);
-
-    /**
-     * Verifies the constructor rejects {@code null} cleaners or settings.
-     */
-    @Test
-    void constructorRejectsNullArguments() {
-        List<RetentionCleaner> cleaners = List.of(alpha);
-        RetentionProperties properties = RetentionTestFixtures.defaults();
-
-        expectValidationFailure(() -> new RetentionJob(null, properties));
-        expectValidationFailure(() -> new RetentionJob(cleaners, null));
-    }
+    private final RetentionCleaner alphaRetentionCleaner = cleaner(ALPHA);
+    private final RetentionCleaner betaRetentionCleaner = cleaner(BETA);
 
     /**
      * Verifies an unknown zone fails when the job is built, so at startup.
      */
     @Test
     void constructorRejectsUnknownZone() {
-        List<RetentionCleaner> cleaners = List.of(alpha);
+        List<RetentionCleaner> retentionCleaners = List.of(alphaRetentionCleaner);
         RetentionProperties properties = RetentionTestFixtures.withZone(INVALID_ZONE);
 
-        assertThatThrownBy(() -> new RetentionJob(cleaners, properties)).isInstanceOf(DateTimeException.class);
+        assertThatThrownBy(() -> new RetentionJob(retentionCleaners, properties))
+                .isInstanceOf(DateTimeException.class);
     }
 
     /**
@@ -69,16 +57,16 @@ class RetentionJobTest {
      */
     @Test
     void exposesScheduleAndLock() {
-        RetentionJob job = new RetentionJob(List.of(alpha), RetentionTestFixtures.defaults());
+        RetentionJob retentionJob = new RetentionJob(List.of(alphaRetentionCleaner), RetentionTestFixtures.defaults());
 
-        assertThat(job.name()).isEqualTo(RETENTION_JOB_NAME);
-        assertThat(job.cron()).isEqualTo(DEFAULT_RETENTION_CRON);
-        assertThat(job.zone()).isEqualTo(ZoneId.of(DEFAULT_RETENTION_ZONE));
-        assertThat(job.lockKey()).isEqualTo(String.format(JOB_LOCK_KEY_FORMAT, RETENTION_JOB_NAME));
-        assertThat(job.lockTtl()).isEqualTo(LOCK_TTL);
-        assertThat(job.lockAttempts()).isEqualTo(LOCK_ATTEMPTS);
-        assertThat(job.lockRetryDelay()).isEqualTo(LOCK_RETRY_DELAY);
-        assertThat(job.lockRetryMultiplier()).isEqualTo(LOCK_RETRY_MULTIPLIER);
+        assertThat(retentionJob.name()).isEqualTo(RETENTION_JOB_NAME);
+        assertThat(retentionJob.cron()).isEqualTo(DEFAULT_RETENTION_CRON);
+        assertThat(retentionJob.zone()).isEqualTo(ZoneId.of(DEFAULT_RETENTION_ZONE));
+        assertThat(retentionJob.lockKey()).isEqualTo(String.format(JOB_LOCK_KEY_FORMAT, RETENTION_JOB_NAME));
+        assertThat(retentionJob.lockTtl()).isEqualTo(LOCK_TTL);
+        assertThat(retentionJob.lockAttempts()).isEqualTo(LOCK_ATTEMPTS);
+        assertThat(retentionJob.lockRetryDelay()).isEqualTo(LOCK_RETRY_DELAY);
+        assertThat(retentionJob.lockRetryMultiplier()).isEqualTo(LOCK_RETRY_MULTIPLIER);
     }
 
     /**
@@ -86,11 +74,12 @@ class RetentionJobTest {
      */
     @Test
     void runsEveryCleanerInOrder() {
-        new RetentionJob(List.of(alpha, beta), RetentionTestFixtures.defaults()).run();
+        List<RetentionCleaner> retentionCleaners = List.of(alphaRetentionCleaner, betaRetentionCleaner);
+        new RetentionJob(retentionCleaners, RetentionTestFixtures.defaults()).run();
 
-        InOrder order = inOrder(alpha, beta);
-        order.verify(alpha).purge();
-        order.verify(beta).purge();
+        InOrder order = inOrder(alphaRetentionCleaner, betaRetentionCleaner);
+        order.verify(alphaRetentionCleaner).purge();
+        order.verify(betaRetentionCleaner).purge();
     }
 
     /**
@@ -98,11 +87,12 @@ class RetentionJobTest {
      */
     @Test
     void databaseFailureDoesNotStopOtherModules() {
-        doThrow(new DataAccessResourceFailureException(DATABASE_DOWN)).when(alpha).purge();
+        doThrow(new DataAccessResourceFailureException(DATABASE_DOWN)).when(alphaRetentionCleaner).purge();
 
-        new RetentionJob(List.of(alpha, beta), RetentionTestFixtures.defaults()).run();
+        List<RetentionCleaner> retentionCleaners = List.of(alphaRetentionCleaner, betaRetentionCleaner);
+        new RetentionJob(retentionCleaners, RetentionTestFixtures.defaults()).run();
 
-        verify(beta).purge();
+        verify(betaRetentionCleaner).purge();
     }
 
     /**
@@ -110,11 +100,12 @@ class RetentionJobTest {
      */
     @Test
     void otherFailuresStopTheRun() {
-        doThrow(new IllegalStateException(BUG)).when(alpha).purge();
-        RetentionJob job = new RetentionJob(List.of(alpha, beta), RetentionTestFixtures.defaults());
+        doThrow(new IllegalStateException(BUG)).when(alphaRetentionCleaner).purge();
+        List<RetentionCleaner> retentionCleaners = List.of(alphaRetentionCleaner, betaRetentionCleaner);
+        RetentionJob retentionJob = new RetentionJob(retentionCleaners, RetentionTestFixtures.defaults());
 
-        assertThatThrownBy(job::run).isInstanceOf(IllegalStateException.class);
-        verify(beta, never()).purge();
+        assertThatThrownBy(retentionJob::run).isInstanceOf(IllegalStateException.class);
+        verify(betaRetentionCleaner, never()).purge();
     }
 
     /**
@@ -122,14 +113,14 @@ class RetentionJobTest {
      */
     @Test
     void keepsOwnCopyOfCleaners() {
-        List<RetentionCleaner> cleaners = new ArrayList<>(List.of(alpha));
-        RetentionJob job = new RetentionJob(cleaners, RetentionTestFixtures.defaults());
-        cleaners.add(beta);
+        List<RetentionCleaner> retentionCleaners = new ArrayList<>(List.of(alphaRetentionCleaner));
+        RetentionJob retentionJob = new RetentionJob(retentionCleaners, RetentionTestFixtures.defaults());
+        retentionCleaners.add(betaRetentionCleaner);
 
-        job.run();
+        retentionJob.run();
 
-        verify(alpha).purge();
-        verify(beta, never()).purge();
+        verify(alphaRetentionCleaner).purge();
+        verify(betaRetentionCleaner, never()).purge();
     }
 
     /**
@@ -139,8 +130,8 @@ class RetentionJobTest {
      * @return the cleaner
      */
     private static RetentionCleaner cleaner(String module) {
-        RetentionCleaner cleaner = mock(RetentionCleaner.class);
-        when(cleaner.module()).thenReturn(module);
-        return cleaner;
+        RetentionCleaner retentionCleaner = mock(RetentionCleaner.class);
+        when(retentionCleaner.module()).thenReturn(module);
+        return retentionCleaner;
     }
 }

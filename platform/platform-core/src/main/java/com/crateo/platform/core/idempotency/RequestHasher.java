@@ -1,14 +1,11 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_JSON_MAPPER;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_ALGORITHM;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_NO_DIGEST;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.SHA_256;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -36,9 +33,8 @@ public final class RequestHasher {
      * Creates a SHA-256 hasher on a copy of {@code jsonMapper} that sorts map entries by key.
      *
      * @param jsonMapper the application's mapper, whose modules and settings the copy keeps
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code jsonMapper} is null
      */
-    public RequestHasher(@NotNull JsonMapper jsonMapper) {
+    public RequestHasher(JsonMapper jsonMapper) {
         this(jsonMapper, SHA_256);
     }
 
@@ -47,12 +43,8 @@ public final class RequestHasher {
      *
      * @param jsonMapper the application's mapper
      * @param algorithm  the {@code MessageDigest} algorithm
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code jsonMapper} is null or
-     *                         {@code algorithm} is blank
      */
-    RequestHasher(@NotNull JsonMapper jsonMapper, @NotBlank String algorithm) {
-        Guards.requireNonNull(jsonMapper, FIELD_JSON_MAPPER);
-        Guards.requireNotBlank(algorithm, FIELD_ALGORITHM);
+    RequestHasher(JsonMapper jsonMapper, String algorithm) {
         this.canonicalMapper = jsonMapper.rebuild().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
         this.algorithm = algorithm;
     }

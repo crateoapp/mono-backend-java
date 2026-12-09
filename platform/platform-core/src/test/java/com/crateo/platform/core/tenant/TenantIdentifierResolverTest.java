@@ -15,7 +15,7 @@ class TenantIdentifierResolverTest {
 
     private static final TenantId TENANT = TenantId.of(Ids.newId());
 
-    private final TenantIdentifierResolver resolver = new TenantIdentifierResolver();
+    private final TenantIdentifierResolver tenantIdentifierResolver = new TenantIdentifierResolver();
 
     /**
      * Verifies a tenant scope resolves to that tenant's ID.
@@ -23,7 +23,7 @@ class TenantIdentifierResolverTest {
     @Test
     void tenantScopeResolvesToTenantId() {
         TenantContext.runAs(TENANT, () ->
-                assertThat(resolver.resolveCurrentTenantIdentifier()).isEqualTo(TENANT.value()));
+                assertThat(tenantIdentifierResolver.resolveCurrentTenantIdentifier()).isEqualTo(TENANT.value()));
     }
 
     /**
@@ -32,7 +32,7 @@ class TenantIdentifierResolverTest {
     @Test
     void systemScopeResolvesToSystemTenant() {
         TenantContext.runAsSystem(() ->
-                assertThat(resolver.resolveCurrentTenantIdentifier()).isEqualTo(SYSTEM_TENANT_ID));
+                assertThat(tenantIdentifierResolver.resolveCurrentTenantIdentifier()).isEqualTo(SYSTEM_TENANT_ID));
     }
 
     /**
@@ -40,7 +40,7 @@ class TenantIdentifierResolverTest {
      */
     @Test
     void noScopeResolvesToNull() {
-        assertThat(resolver.resolveCurrentTenantIdentifier()).isNull();
+        assertThat(tenantIdentifierResolver.resolveCurrentTenantIdentifier()).isNull();
     }
 
     /**
@@ -48,9 +48,9 @@ class TenantIdentifierResolverTest {
      */
     @Test
     void onlySystemTenantIsRoot() {
-        assertThat(resolver.isRoot(SYSTEM_TENANT_ID)).isTrue();
-        assertThat(resolver.isRoot(TENANT.value())).isFalse();
-        assertThat(resolver.isRoot(null)).isFalse();
+        assertThat(tenantIdentifierResolver.isRoot(SYSTEM_TENANT_ID)).isTrue();
+        assertThat(tenantIdentifierResolver.isRoot(TENANT.value())).isFalse();
+        assertThat(tenantIdentifierResolver.isRoot(null)).isFalse();
     }
 
     /**
@@ -58,6 +58,6 @@ class TenantIdentifierResolverTest {
      */
     @Test
     void validatesExistingSessions() {
-        assertThat(resolver.validateExistingCurrentSessions()).isTrue();
+        assertThat(tenantIdentifierResolver.validateExistingCurrentSessions()).isTrue();
     }
 }

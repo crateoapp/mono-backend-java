@@ -7,3 +7,18 @@ databaseChangeLog:
       file: db/changelog/platform/outbox/db.changelog-outbox.yaml
   - include:
       file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml
+  - include:
+      file: changes/001-create-app-user.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/002-create-membership.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/003-create-membership-role.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/004-create-refresh-token.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/005-create-security-audit-event.yaml
+      relativeToChangelogFile: true

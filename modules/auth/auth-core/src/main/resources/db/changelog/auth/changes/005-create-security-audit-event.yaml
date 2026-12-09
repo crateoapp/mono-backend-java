@@ -1,0 +1,80 @@
+# Creates security_audit_event: sign-ins, failures, lockouts and refresh-token reuse (design doc §8). business_id and
+# user_id are empty when unknown, e.g. a failed sign-in for an email with no account; the email itself is never stored.
+databaseChangeLog:
+  - changeSet:
+      id: auth-005-create-security-audit-event
+      author: crateo
+      comment: >-
+        Rollback drops the table and the security history in it; it cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: security_audit_event
+      changes:
+        - createTable:
+            tableName: security_audit_event
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+              - column:
+                  name: user_id
+                  type: BINARY(16)
+              - column:
+                  name: action
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: outcome
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: client_ip
+                  type: VARCHAR(45)
+                  remarks: personal data (NDPA 2023); cleared at client_ip_purge_at
+              - column:
+                  name: client_ip_purge_at
+                  type: DATETIME(6)
+                  remarks: when the cleanup job clears client_ip; empty once cleared
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        - createIndex:
+            tableName: security_audit_event
+            indexName: ix_security_audit_business_created
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: created_at
+        - createIndex:
+            tableName: security_audit_event
+            indexName: ix_security_audit_user_created
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: created_at
+        # A range scan on this index skips the cleared rows (NULL), so the cleanup job never rereads them.
+        - createIndex:
+            tableName: security_audit_event
+            indexName: ix_security_audit_ip_purge
+            columns:
+              - column:
+                  name: client_ip_purge_at
+      rollback:
+        - dropTable:
+            tableName: security_audit_event

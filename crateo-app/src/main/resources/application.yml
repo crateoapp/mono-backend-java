@@ -33,6 +33,9 @@ spring:
 
 server:
   port: ${CRATEO_SERVER_PORT:8090}
+  # Behind the load balancer, take the client IP (rate limits, audit log) from X-Forwarded-For, which Tomcat trusts
+  # only from private-network proxies; without it every request would seem to come from the load balancer.
+  forward-headers-strategy: native
 
 management:
   endpoints:
@@ -160,3 +163,21 @@ crateo:
       # Every request reads the token's revocation version from Redis; a short timeout keeps a slow Redis from
       # stalling requests (the check then falls back to the 15-minute token lifetime). Applies to this read only.
       timeout: ${CRATEO_REVOCATION_TIMEOUT:250ms}
+
+  # AuthModule (design doc §8): sign-in, tokens, refresh, the security audit log and its nightly cleanup.
+  auth:
+    tokens:
+      # Must match what platform-security checks on every access token.
+      issuer: ${crateo.security.jwt.issuer}
+      audience: ${crateo.security.jwt.audience}
+    keys:
+      # RS256 signing keys, PKCS#8 PEM, from Secrets Manager via the environment; never committed. The first key
+      # signs, every key is published in the JWKS (so a new key can be added before it signs, and an old one kept
+      # until its tokens expire), e.g.:
+      #   CRATEO_AUTH_KEYS_SIGNING_0_ID=2026-12  CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY=<PEM>
+      # With none configured, startup fails unless CRATEO_AUTH_EPHEMERAL_KEY=true, which generates a throwaway key
+      # per start: for local runs and tests only, since tokens from one instance fail on another.
+      ephemeral: ${CRATEO_AUTH_EPHEMERAL_KEY:false}
+    refresh-cookie:
+      # Browsers drop a Secure cookie on plain http, except on localhost.
+      secure: ${CRATEO_AUTH_REFRESH_COOKIE_SECURE:true}

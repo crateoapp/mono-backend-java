@@ -65,10 +65,10 @@ class IdempotencyConfigurationTest {
     @Test
     void retainedRecordsPassThroughProxy() {
         runner.run(context -> {
-            CommandIdempotency idempotency = context.getBean(CommandIdempotency.class);
-            assertThat(idempotency.module()).isEqualTo(MODULE);
-            assertThat(idempotency.dataSource()).isNotNull();
-            assertThat(idempotency.retainedTable()).isEqualTo(RetainedTable.IDEMPOTENCY_RECORD);
+            CommandIdempotency commandIdempotency = context.getBean(CommandIdempotency.class);
+            assertThat(commandIdempotency.module()).isEqualTo(MODULE);
+            assertThat(commandIdempotency.dataSource()).isNotNull();
+            assertThat(commandIdempotency.retainedTable()).isEqualTo(RetainedTable.IDEMPOTENCY_RECORD);
         });
     }
 
@@ -79,8 +79,8 @@ class IdempotencyConfigurationTest {
     void factoryArgumentsAreValidated() {
         DataSource pool = mock(DataSource.class);
         runner.run(context -> {
-            IdempotencyFactory factory = context.getBean(IdempotencyFactory.class);
-            assertConstraintViolation(() -> factory.commandIdempotency(BLANK, pool));
+            IdempotencyFactory idempotencyFactory = context.getBean(IdempotencyFactory.class);
+            assertConstraintViolation(() -> idempotencyFactory.commandIdempotency(BLANK, pool));
         });
     }
 
@@ -91,10 +91,10 @@ class IdempotencyConfigurationTest {
     void commandArgumentsAreValidated() {
         IssueStock command = request();
         runner.run(context -> {
-            CommandIdempotency idempotency = context.getBean(CommandIdempotency.class);
-            assertConstraintViolation(() -> idempotency.call(BLANK, KEY, command, Issued.class,
+            CommandIdempotency commandIdempotency = context.getBean(CommandIdempotency.class);
+            assertConstraintViolation(() -> commandIdempotency.call(BLANK, KEY, command, Issued.class,
                     IdempotencyTestFixtures::result));
-            assertConstraintViolation(() -> idempotency.run(OPERATION, KEY, command, null));
+            assertConstraintViolation(() -> commandIdempotency.run(OPERATION, KEY, command, null));
         });
     }
 
@@ -116,12 +116,12 @@ class IdempotencyConfigurationTest {
         /**
          * Creates the command idempotency bean on a mock pool.
          *
-         * @param factory the shared factory
+         * @param idempotencyFactory the shared factory
          * @return the command idempotency
          */
         @Bean
-        CommandIdempotency commandIdempotency(IdempotencyFactory factory) {
-            return factory.commandIdempotency(MODULE, mock(DataSource.class));
+        CommandIdempotency commandIdempotency(IdempotencyFactory idempotencyFactory) {
+            return idempotencyFactory.commandIdempotency(MODULE, mock(DataSource.class));
         }
     }
 }

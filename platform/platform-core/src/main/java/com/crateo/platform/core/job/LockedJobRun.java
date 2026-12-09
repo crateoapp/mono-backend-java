@@ -22,8 +22,8 @@ final class LockedJobRun implements Runnable {
 
     private static final Logger log = LoggerFactory.getLogger(LockedJobRun.class);
 
-    private final CronJob job;
-    private final RedisJobLock lock;
+    private final CronJob cronJob;
+    private final RedisJobLock redisJobLock;
     private final String name;
     private final String key;
     private final Duration ttl;
@@ -32,20 +32,20 @@ final class LockedJobRun implements Runnable {
     private final double retryMultiplier;
 
     /**
-     * Wraps {@code job}, reading its name and lock settings once.
+     * Wraps {@code cronJob}, reading its name and lock settings once.
      *
-     * @param job  the job, already checked by {@code CronJobRegistry}
-     * @param lock the Redis lock
+     * @param cronJob      the job, already checked by {@code CronJobRegistry}
+     * @param redisJobLock the Redis lock
      */
-    LockedJobRun(CronJob job, RedisJobLock lock) {
-        this.job = job;
-        this.lock = lock;
-        this.name = job.name();
-        this.key = job.lockKey();
-        this.ttl = job.lockTtl();
-        this.attempts = job.lockAttempts();
-        this.firstRetryDelay = job.lockRetryDelay();
-        this.retryMultiplier = job.lockRetryMultiplier();
+    LockedJobRun(CronJob cronJob, RedisJobLock redisJobLock) {
+        this.cronJob = cronJob;
+        this.redisJobLock = redisJobLock;
+        this.name = cronJob.name();
+        this.key = cronJob.lockKey();
+        this.ttl = cronJob.lockTtl();
+        this.attempts = cronJob.lockAttempts();
+        this.firstRetryDelay = cronJob.lockRetryDelay();
+        this.retryMultiplier = cronJob.lockRetryMultiplier();
     }
 
     /**
@@ -95,7 +95,7 @@ final class LockedJobRun implements Runnable {
         Duration delay = firstRetryDelay;
         for (int attempt = FIRST_LOCK_ATTEMPT; attempt < attempts; attempt++) {
             try {
-                return lock.tryAcquire(key, ttl);
+                return redisJobLock.tryAcquire(key, ttl);
             } catch (DataAccessException e) {
                 log.warn("Could not take the lock of job {} (attempt {} of {}), retrying in {}: {}", name, attempt,
                         attempts, delay, e.getMessage());
@@ -103,7 +103,7 @@ final class LockedJobRun implements Runnable {
                 delay = nextDelay(delay, retryMultiplier);
             }
         }
-        return lock.tryAcquire(key, ttl);
+        return redisJobLock.tryAcquire(key, ttl);
     }
 
     /**
@@ -140,7 +140,7 @@ final class LockedJobRun implements Runnable {
         long start = System.nanoTime();
         log.info("Started job {}", name);
         try {
-            job.run();
+            cronJob.run();
             log.atInfo().setMessage("Finished job {} in {}")
                     .addArgument(name).addArgument(() -> elapsedSince(start))
                     .log();
@@ -159,7 +159,7 @@ final class LockedJobRun implements Runnable {
      */
     private void release(String token) {
         try {
-            if (lock.release(key, token)) {
+            if (redisJobLock.release(key, token)) {
                 log.debug("Released lock {} of job {}", key, name);
             } else {
                 log.warn("Job {} outlasted its lock TTL of {}; another instance may have run it too", name, ttl);

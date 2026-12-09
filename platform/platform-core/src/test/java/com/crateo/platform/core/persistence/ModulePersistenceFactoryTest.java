@@ -4,7 +4,6 @@ import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_PACKAGE_TO_SCAN;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_MISSING_MODULE_DB;
@@ -40,9 +39,9 @@ import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
 /**
- * Unit tests for {@code ModulePersistenceFactory} called directly (no Spring proxy), so the {@code Guards} checks are
- * what rejects bad arguments. Nothing here opens a connection; the pool itself is covered by
- * {@code ModulePersistenceIntegrationTest}.
+ * Unit tests for {@code ModulePersistenceFactory} called directly (no Spring proxy). Argument constraints run only
+ * through the proxy, so {@code PersistenceConfigurationTest} covers them. Nothing here opens a connection; the pool
+ * itself is covered by {@code ModulePersistenceIntegrationTest}.
  */
 class ModulePersistenceFactoryTest {
 
@@ -51,7 +50,7 @@ class ModulePersistenceFactoryTest {
     private static final String FIELD_NAME = "businessId";
     private static final String COLUMN_NAME = "business_id";
 
-    private final ModulePersistenceFactory factory = new ModulePersistenceFactory(properties());
+    private final ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(properties());
     private final DataSource dataSource = mock(DataSource.class);
 
     /**
@@ -60,19 +59,11 @@ class ModulePersistenceFactoryTest {
      */
     @Test
     void liquibaseUsesModuleChangelogAndDataSource() {
-        SpringLiquibase liquibase = factory.liquibase(ALPHA, dataSource);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(ALPHA, dataSource);
 
         assertThat(liquibase).isInstanceOf(AnalyticsDisabledSpringLiquibase.class);
         assertThat(liquibase.getChangeLog()).isEqualTo(String.format(CHANGELOG_PATH_FORMAT, ALPHA));
         assertThat(liquibase.getDataSource()).isSameAs(dataSource);
-    }
-
-    /**
-     * Verifies {@code liquibase} rejects a blank module with {@code COMMON_VALIDATION_FAILED}.
-     */
-    @Test
-    void liquibaseRejectsBlankModule() {
-        assertBlankRejected(() -> factory.liquibase(BLANK, dataSource), FIELD_MODULE);
     }
 
     /**
@@ -81,7 +72,8 @@ class ModulePersistenceFactoryTest {
      */
     @Test
     void entityManagerFactoryAppliesModuleSettings() {
-        LocalContainerEntityManagerFactoryBean emf = factory.entityManagerFactory(ALPHA, dataSource, ENTITY_PACKAGE);
+        LocalContainerEntityManagerFactoryBean emf =
+                modulePersistenceFactory.entityManagerFactory(ALPHA, dataSource, ENTITY_PACKAGE);
 
         assertThat(emf.getPersistenceUnitName()).isEqualTo(ALPHA);
         assertThat(emf.getDataSource()).isSameAs(dataSource);
@@ -97,29 +89,13 @@ class ModulePersistenceFactoryTest {
     }
 
     /**
-     * Verifies {@code entityManagerFactory} rejects a blank module with {@code COMMON_VALIDATION_FAILED}.
-     */
-    @Test
-    void entityManagerFactoryRejectsBlankModule() {
-        assertBlankRejected(() -> factory.entityManagerFactory(BLANK, dataSource, ENTITY_PACKAGE), FIELD_MODULE);
-    }
-
-    /**
-     * Verifies {@code entityManagerFactory} rejects a blank {@code packageToScan} with
-     * {@code COMMON_VALIDATION_FAILED}.
-     */
-    @Test
-    void entityManagerFactoryRejectsBlankPackage() {
-        assertBlankRejected(() -> factory.entityManagerFactory(ALPHA, dataSource, BLANK), FIELD_PACKAGE_TO_SCAN);
-    }
-
-    /**
      * Verifies {@code dataSource} rejects a blank module with {@code COMMON_VALIDATION_FAILED} before any pool is
-     * built.
+     * built: {@code CrateoDatabaseProperties} keeps this check, since Spring does not validate the methods of a
+     * {@code @ConfigurationProperties} bean.
      */
     @Test
     void dataSourceRejectsBlankModule() {
-        assertBlankRejected(() -> factory.dataSource(BLANK), FIELD_MODULE);
+        assertBlankRejected(() -> modulePersistenceFactory.dataSource(BLANK), FIELD_MODULE);
     }
 
     /**
@@ -128,7 +104,7 @@ class ModulePersistenceFactoryTest {
      */
     @Test
     void dataSourceRejectsUnconfiguredModule() {
-        assertThatThrownBy(() -> factory.dataSource(UNKNOWN_MODULE))
+        assertThatThrownBy(() -> modulePersistenceFactory.dataSource(UNKNOWN_MODULE))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_MISSING_MODULE_DB, UNKNOWN_MODULE, DB_PROPERTIES_PREFIX,
                         UNKNOWN_MODULE));
@@ -141,7 +117,7 @@ class ModulePersistenceFactoryTest {
     void transactionManagerWrapsEntityManagerFactory() {
         EntityManagerFactory entityManagerFactory = mock(EntityManagerFactory.class);
 
-        JpaTransactionManager transactionManager = factory.transactionManager(entityManagerFactory);
+        JpaTransactionManager transactionManager = modulePersistenceFactory.transactionManager(entityManagerFactory);
 
         assertThat(transactionManager.getEntityManagerFactory()).isSameAs(entityManagerFactory);
     }

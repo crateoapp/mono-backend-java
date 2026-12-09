@@ -46,7 +46,6 @@ public final class PersistenceConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_ID = "id";
-    public static final String FIELD_PACKAGE_TO_SCAN = "packageToScan";
 
     /**
      * Not instantiable.

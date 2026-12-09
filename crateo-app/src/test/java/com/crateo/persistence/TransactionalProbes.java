@@ -1,7 +1,7 @@
 package com.crateo.persistence;
 
 import com.crateo.ai.core.persistence.AiTransactional;
-import com.crateo.auth.core.persistence.AuthTransactional;
+import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.customer.core.persistence.CustomerTransactional;
 import com.crateo.inventory.core.persistence.InventoryTransactional;
 import com.crateo.notification.core.persistence.NotificationTransactional;

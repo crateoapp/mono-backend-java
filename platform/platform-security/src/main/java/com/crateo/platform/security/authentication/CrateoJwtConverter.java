@@ -4,16 +4,13 @@ import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_ACL;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
-import static com.crateo.platform.security.SecurityConstants.FIELD_AUTH_VERSION_CHECK;
 import static com.crateo.platform.security.SecurityConstants.MSG_INVALID_CLAIMS;
 import static com.crateo.platform.security.SecurityConstants.MSG_MALFORMED_CLAIM;
 import static com.crateo.platform.security.SecurityConstants.MSG_MISSING_CLAIM;
 
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
-import jakarta.validation.constraints.NotNull;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -45,10 +42,8 @@ public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthentication
      * Creates the converter.
      *
      * @param authVersionCheck the immediate-revocation check
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code authVersionCheck} is null
      */
-    public CrateoJwtConverter(@NotNull AuthVersionCheck authVersionCheck) {
-        Guards.requireNonNull(authVersionCheck, FIELD_AUTH_VERSION_CHECK);
+    public CrateoJwtConverter(AuthVersionCheck authVersionCheck) {
         this.authVersionCheck = authVersionCheck;
     }
 

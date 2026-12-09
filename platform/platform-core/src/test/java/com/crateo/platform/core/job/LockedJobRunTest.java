@@ -37,7 +37,7 @@ class LockedJobRunTest {
     private static final Duration TWO_SECONDS = Duration.ofSeconds(2);
     private static final Duration NEAR_CAP = Duration.ofSeconds(20);
 
-    private final RedisJobLock lock = mock(RedisJobLock.class);
+    private final RedisJobLock redisJobLock = mock(RedisJobLock.class);
     private final AtomicInteger runs = new AtomicInteger();
     private final TestJob job = TestJob.valid().withWork(runs::incrementAndGet);
 
@@ -54,13 +54,13 @@ class LockedJobRunTest {
      */
     @Test
     void runsAndReleasesWhenLockIsTaken() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
-        when(lock.release(job.lockKey(), TOKEN)).thenReturn(true);
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
+        when(redisJobLock.release(job.lockKey(), TOKEN)).thenReturn(true);
 
-        new LockedJobRun(job, lock).run();
+        new LockedJobRun(job, redisJobLock).run();
 
         assertThat(runs).hasValue(1);
-        verify(lock).release(job.lockKey(), TOKEN);
+        verify(redisJobLock).release(job.lockKey(), TOKEN);
     }
 
     /**
@@ -68,13 +68,13 @@ class LockedJobRunTest {
      */
     @Test
     void skipsWhenAnotherInstanceHoldsLock() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.empty());
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.empty());
 
-        new LockedJobRun(job, lock).run();
+        new LockedJobRun(job, redisJobLock).run();
 
         assertThat(runs).hasValue(0);
-        verify(lock, times(1)).tryAcquire(job.lockKey(), TTL);
-        verify(lock, never()).release(anyString(), anyString());
+        verify(redisJobLock, times(1)).tryAcquire(job.lockKey(), TTL);
+        verify(redisJobLock, never()).release(anyString(), anyString());
     }
 
     /**
@@ -82,13 +82,13 @@ class LockedJobRunTest {
      */
     @Test
     void retriesRedisFailuresUntilLockIsTaken() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenThrow(redisDown(), redisDown())
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenThrow(redisDown(), redisDown())
                 .thenReturn(Optional.of(TOKEN));
 
-        new LockedJobRun(job, lock).run();
+        new LockedJobRun(job, redisJobLock).run();
 
         assertThat(runs).hasValue(1);
-        verify(lock, times(TestJob.ATTEMPTS)).tryAcquire(job.lockKey(), TTL);
+        verify(redisJobLock, times(TestJob.ATTEMPTS)).tryAcquire(job.lockKey(), TTL);
     }
 
     /**
@@ -96,13 +96,13 @@ class LockedJobRunTest {
      */
     @Test
     void skipsWhenEveryAttemptFails() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenThrow(redisDown());
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenThrow(redisDown());
 
-        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, lock).run());
+        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, redisJobLock).run());
 
         assertThat(runs).hasValue(0);
-        verify(lock, times(TestJob.ATTEMPTS)).tryAcquire(job.lockKey(), TTL);
-        verify(lock, never()).release(anyString(), anyString());
+        verify(redisJobLock, times(TestJob.ATTEMPTS)).tryAcquire(job.lockKey(), TTL);
+        verify(redisJobLock, never()).release(anyString(), anyString());
     }
 
     /**
@@ -111,12 +111,12 @@ class LockedJobRunTest {
     @Test
     void singleAttemptIsNotRetried() {
         TestJob once = job.withAttempts(MIN_JOB_LOCK_ATTEMPTS);
-        when(lock.tryAcquire(once.lockKey(), TTL)).thenThrow(redisDown());
+        when(redisJobLock.tryAcquire(once.lockKey(), TTL)).thenThrow(redisDown());
 
-        new LockedJobRun(once, lock).run();
+        new LockedJobRun(once, redisJobLock).run();
 
         assertThat(runs).hasValue(0);
-        verify(lock, times(MIN_JOB_LOCK_ATTEMPTS)).tryAcquire(once.lockKey(), TTL);
+        verify(redisJobLock, times(MIN_JOB_LOCK_ATTEMPTS)).tryAcquire(once.lockKey(), TTL);
     }
 
     /**
@@ -125,16 +125,16 @@ class LockedJobRunTest {
     @Test
     void waitsBetweenRetries() {
         TestJob delayed = job.withDelay(RETRY_DELAY);
-        when(lock.tryAcquire(delayed.lockKey(), TTL)).thenThrow(redisDown(), redisDown())
+        when(redisJobLock.tryAcquire(delayed.lockKey(), TTL)).thenThrow(redisDown(), redisDown())
                 .thenReturn(Optional.of(TOKEN));
         Duration expected = RETRY_DELAY.plus(RETRY_DELAY.multipliedBy((long) MULTIPLIER));
 
         long start = System.nanoTime();
-        new LockedJobRun(delayed, lock).run();
+        new LockedJobRun(delayed, redisJobLock).run();
 
         assertThat(Duration.ofNanos(System.nanoTime() - start)).isGreaterThanOrEqualTo(expected);
         assertThat(runs).hasValue(1);
-        verify(lock, times(TWO_FAILURES + 1)).tryAcquire(delayed.lockKey(), TTL);
+        verify(redisJobLock, times(TWO_FAILURES + 1)).tryAcquire(delayed.lockKey(), TTL);
     }
 
     /**
@@ -143,14 +143,14 @@ class LockedJobRunTest {
     @Test
     void interruptWhileWaitingSkipsAndKeepsInterrupt() {
         TestJob delayed = job.withDelay(SLEEP_ON_INTERRUPT);
-        when(lock.tryAcquire(delayed.lockKey(), TTL)).thenThrow(redisDown());
+        when(redisJobLock.tryAcquire(delayed.lockKey(), TTL)).thenThrow(redisDown());
         Thread.currentThread().interrupt();
 
-        new LockedJobRun(delayed, lock).run();
+        new LockedJobRun(delayed, redisJobLock).run();
 
         assertThat(Thread.currentThread().isInterrupted()).isTrue();
         assertThat(runs).hasValue(0);
-        verify(lock, times(1)).tryAcquire(delayed.lockKey(), TTL);
+        verify(redisJobLock, times(1)).tryAcquire(delayed.lockKey(), TTL);
     }
 
     /**
@@ -161,11 +161,11 @@ class LockedJobRunTest {
         TestJob failing = job.withWork(() -> {
             throw new IllegalStateException(REDIS_DOWN);
         });
-        when(lock.tryAcquire(failing.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
+        when(redisJobLock.tryAcquire(failing.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
 
-        assertThatNoException().isThrownBy(() -> new LockedJobRun(failing, lock).run());
+        assertThatNoException().isThrownBy(() -> new LockedJobRun(failing, redisJobLock).run());
 
-        verify(lock).release(failing.lockKey(), TOKEN);
+        verify(redisJobLock).release(failing.lockKey(), TOKEN);
     }
 
     /**
@@ -173,10 +173,10 @@ class LockedJobRunTest {
      */
     @Test
     void expiredLockOnReleaseIsNotThrown() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
-        when(lock.release(job.lockKey(), TOKEN)).thenReturn(false);
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
+        when(redisJobLock.release(job.lockKey(), TOKEN)).thenReturn(false);
 
-        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, lock).run());
+        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, redisJobLock).run());
 
         assertThat(runs).hasValue(1);
     }
@@ -186,10 +186,10 @@ class LockedJobRunTest {
      */
     @Test
     void releaseFailureIsNotThrown() {
-        when(lock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
-        when(lock.release(job.lockKey(), TOKEN)).thenThrow(redisDown());
+        when(redisJobLock.tryAcquire(job.lockKey(), TTL)).thenReturn(Optional.of(TOKEN));
+        when(redisJobLock.release(job.lockKey(), TOKEN)).thenThrow(redisDown());
 
-        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, lock).run());
+        assertThatNoException().isThrownBy(() -> new LockedJobRun(job, redisJobLock).run());
 
         assertThat(runs).hasValue(1);
     }

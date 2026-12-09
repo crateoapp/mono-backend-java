@@ -95,8 +95,8 @@ class PersistenceConfigurationTest {
     @Test
     void dataSourceArgumentsAreValidated() {
         validRunner().run(context -> {
-            ModulePersistenceFactory factory = context.getBean(ModulePersistenceFactory.class);
-            assertConstraintViolation(() -> factory.dataSource(BLANK));
+            ModulePersistenceFactory modulePersistenceFactory = context.getBean(ModulePersistenceFactory.class);
+            assertConstraintViolation(() -> modulePersistenceFactory.dataSource(BLANK));
         });
     }
 
@@ -106,8 +106,8 @@ class PersistenceConfigurationTest {
     @Test
     void liquibaseArgumentsAreValidated() {
         validRunner().run(context -> {
-            ModulePersistenceFactory factory = context.getBean(ModulePersistenceFactory.class);
-            assertConstraintViolation(() -> factory.liquibase(ALPHA, null));
+            ModulePersistenceFactory modulePersistenceFactory = context.getBean(ModulePersistenceFactory.class);
+            assertConstraintViolation(() -> modulePersistenceFactory.liquibase(ALPHA, null));
         });
     }
 
@@ -118,8 +118,8 @@ class PersistenceConfigurationTest {
     void entityManagerFactoryArgumentsAreValidated() {
         DataSource dataSource = mock(DataSource.class);
         validRunner().run(context -> {
-            ModulePersistenceFactory factory = context.getBean(ModulePersistenceFactory.class);
-            assertConstraintViolation(() -> factory.entityManagerFactory(ALPHA, dataSource, BLANK));
+            ModulePersistenceFactory modulePersistenceFactory = context.getBean(ModulePersistenceFactory.class);
+            assertConstraintViolation(() -> modulePersistenceFactory.entityManagerFactory(ALPHA, dataSource, BLANK));
         });
     }
 
@@ -130,8 +130,8 @@ class PersistenceConfigurationTest {
     @Test
     void transactionManagerArgumentsAreValidated() {
         validRunner().run(context -> {
-            ModulePersistenceFactory factory = context.getBean(ModulePersistenceFactory.class);
-            assertConstraintViolation(() -> factory.transactionManager(null));
+            ModulePersistenceFactory modulePersistenceFactory = context.getBean(ModulePersistenceFactory.class);
+            assertConstraintViolation(() -> modulePersistenceFactory.transactionManager(null));
         });
     }
 

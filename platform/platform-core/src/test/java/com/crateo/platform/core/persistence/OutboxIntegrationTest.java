@@ -88,13 +88,13 @@ class OutboxIntegrationTest {
     @Container
     private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
 
-    private static ModulePersistenceFactory persistence;
+    private static ModulePersistenceFactory modulePersistenceFactory;
     private static HikariDataSource dataSource;
     private static HikariDataSource premadeDataSource;
     private static LocalContainerEntityManagerFactoryBean entityManagerFactory;
     private static TransactionTemplate transaction;
     private static JdbcTemplate jdbc;
-    private static OutboxWriter writer;
+    private static OutboxWriter outboxWriter;
     private static ProcessedEvents processedEvents;
 
     /**
@@ -109,23 +109,24 @@ class OutboxIntegrationTest {
         createModuleSchema(MYSQL, SCHEMA, USER, PASSWORD);
         createModuleSchema(MYSQL, PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD);
         runAsRoot(CREATE_PREMADE_OUTBOX_SQL, CREATE_PREMADE_PROCESSED_SQL);
-        persistence = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
+        modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(MYSQL.getHost(),
                 MYSQL.getMappedPort(MYSQL_PORT), URL_PARAMETERS, defaultPool(), Map.of(
                         MODULE, moduleSettings(SCHEMA, USER, PASSWORD),
                         PREMADE_MODULE, moduleSettings(PREMADE_SCHEMA, PREMADE_USER, PREMADE_PASSWORD))));
-        dataSource = persistence.dataSource(MODULE);
-        premadeDataSource = persistence.dataSource(PREMADE_MODULE);
+        dataSource = modulePersistenceFactory.dataSource(MODULE);
+        premadeDataSource = modulePersistenceFactory.dataSource(PREMADE_MODULE);
         runChangelog(MODULE, dataSource);
-        entityManagerFactory = persistence.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
+        entityManagerFactory = modulePersistenceFactory.entityManagerFactory(MODULE, dataSource, ENTITY_PACKAGE);
         entityManagerFactory.afterPropertiesSet();
-        JpaTransactionManager transactionManager = persistence.transactionManager(entityManagerFactory.getObject());
+        JpaTransactionManager transactionManager =
+                modulePersistenceFactory.transactionManager(entityManagerFactory.getObject());
         transactionManager.afterPropertiesSet();
         transaction = new TransactionTemplate(transactionManager);
         jdbc = new JdbcTemplate(dataSource);
-        OutboxFactory outbox = new OutboxFactory(JsonMapper.builder().build(), Clock.systemUTC(),
+        OutboxFactory outboxFactory = new OutboxFactory(JsonMapper.builder().build(), Clock.systemUTC(),
                 new StaticListableBeanFactory().getBeanProvider(CurrentActor.class));
-        writer = outbox.outboxWriter(MODULE, dataSource);
-        processedEvents = outbox.processedEvents(MODULE, dataSource);
+        outboxWriter = outboxFactory.outboxWriter(MODULE, dataSource);
+        processedEvents = outboxFactory.processedEvents(MODULE, dataSource);
     }
 
     /**
@@ -170,7 +171,7 @@ class OutboxIntegrationTest {
         TenantId tenant = TenantId.of(Ids.newId());
 
         UUID eventId = TenantContext.callAs(tenant, () -> transaction.execute(status ->
-                writer.write(newEvent(), AGGREGATE_VERSION)));
+                outboxWriter.write(newEvent(), AGGREGATE_VERSION)));
 
         byte[] key = UuidBytes.toBytes(eventId);
         assertThat(jdbc.queryForObject(OUTBOX_ROW_SQL, Integer.class, key)).isEqualTo(ONE_ROW);
@@ -186,7 +187,7 @@ class OutboxIntegrationTest {
     @Test
     void rolledBackWriteLeavesNoRow() {
         UUID eventId = TenantContext.callAs(TenantId.of(Ids.newId()), () -> transaction.execute(status -> {
-            UUID written = writer.write(newEvent(), AGGREGATE_VERSION);
+            UUID written = outboxWriter.write(newEvent(), AGGREGATE_VERSION);
             status.setRollbackOnly();
             return written;
         }));
@@ -202,7 +203,7 @@ class OutboxIntegrationTest {
         TenantId tenant = TenantId.of(Ids.newId());
         ThingHappened event = newEvent();
 
-        assertThatThrownBy(() -> TenantContext.runAs(tenant, () -> writer.write(event, AGGREGATE_VERSION)))
+        assertThatThrownBy(() -> TenantContext.runAs(tenant, () -> outboxWriter.write(event, AGGREGATE_VERSION)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
     }
@@ -260,7 +261,7 @@ class OutboxIntegrationTest {
      * @throws Exception when Liquibase fails
      */
     private static void runChangelog(String module, HikariDataSource moduleDataSource) throws Exception {
-        SpringLiquibase liquibase = persistence.liquibase(module, moduleDataSource);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(module, moduleDataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
         liquibase.afterPropertiesSet();
     }

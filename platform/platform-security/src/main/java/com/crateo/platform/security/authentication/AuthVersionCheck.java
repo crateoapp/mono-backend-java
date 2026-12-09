@@ -1,8 +1,6 @@
 package com.crateo.platform.security.authentication;
 
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
-import static com.crateo.platform.security.SecurityConstants.FIELD_PRINCIPAL;
-import static com.crateo.platform.security.SecurityConstants.FIELD_REDIS;
 import static com.crateo.platform.security.SecurityConstants.FIELD_TIMEOUT;
 import static com.crateo.platform.security.SecurityConstants.MIN_REVOCATION_TIMEOUT_MILLIS;
 import static com.crateo.platform.security.SecurityConstants.MSG_REVOCATION_TIMEOUT;
@@ -10,6 +8,7 @@ import static com.crateo.platform.security.SecurityConstants.MSG_TOKEN_REVOKED;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
+import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.Optional;
@@ -21,6 +20,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.validation.annotation.Validated;
 
 /**
  * Immediate revocation (design doc §8): when a user is deactivated or their roles change, AuthModule bumps the user's
@@ -32,9 +32,11 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  * doc accepts. One Redis read per authenticated request. The {@code timeout} bounds this read only: a late read is
  * cancelled, and the shared Redis client keeps its own timeout for everyone else.
  *
- * <p>A class, not a record: it is a service, and a record would expose its Redis client through an accessor and give
- * it meaningless {@code equals} and {@code toString}.
+ * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
+ * A class, not a record: it is a service, and a record would expose its Redis client through an accessor and give it
+ * meaningless {@code equals} and {@code toString}.
  */
+@Validated
 @SuppressWarnings("ClassCanBeRecord")
 public class AuthVersionCheck {
 
@@ -50,12 +52,10 @@ public class AuthVersionCheck {
      * @param redis   the Redis client
      * @param enabled {@code false} accepts every token without asking Redis
      * @param timeout how long to wait for Redis before accepting the token
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code redis} or {@code timeout} is null, or
-     *                         {@code timeout} is under {@code MIN_REVOCATION_TIMEOUT_MILLIS}
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code timeout} is under
+     *                         {@code MIN_REVOCATION_TIMEOUT_MILLIS}
      */
-    public AuthVersionCheck(@NotNull ReactiveStringRedisTemplate redis, boolean enabled, @NotNull Duration timeout) {
-        Guards.requireNonNull(redis, FIELD_REDIS);
-        Guards.requireNonNull(timeout, FIELD_TIMEOUT);
+    public AuthVersionCheck(ReactiveStringRedisTemplate redis, boolean enabled, Duration timeout) {
         Guards.requireAtLeast(timeout.toMillis(), MIN_REVOCATION_TIMEOUT_MILLIS, FIELD_TIMEOUT);
         this.redis = redis;
         this.enabled = enabled;
@@ -68,11 +68,10 @@ public class AuthVersionCheck {
      * within {@code timeout}.
      *
      * @param principal the user the token describes
-     * @throws CrateoException             with {@code COMMON_VALIDATION_FAILED} when {@code principal} is null
-     * @throws InvalidBearerTokenException when the stored version is newer than the token's {@code authVersion}
+     * @throws ConstraintViolationException when {@code principal} is null
+     * @throws InvalidBearerTokenException  when the stored version is newer than the token's {@code authVersion}
      */
     public void requireCurrent(@NotNull CrateoPrincipal principal) {
-        Guards.requireNonNull(principal, FIELD_PRINCIPAL);
         if (!enabled) {
             return;
         }

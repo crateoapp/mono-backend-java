@@ -30,7 +30,7 @@ class RequestScopeFilterTest {
     private static final String IO_FAILURE = "connection reset";
     private static final String SERVLET_FAILURE = "servlet failed";
 
-    private final RequestScopeFilter filter = new RequestScopeFilter();
+    private final RequestScopeFilter requestScopeFilter = new RequestScopeFilter();
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -53,7 +53,7 @@ class RequestScopeFilterTest {
         SecurityContextHolder.getContext().setAuthentication(authentication());
         AtomicBoolean ran = new AtomicBoolean();
 
-        filter.doFilter(request, response, (req, res) -> {
+        requestScopeFilter.doFilter(request, response, (req, res) -> {
             assertThat(TenantContext.current()).isEqualTo(TENANT);
             assertThat(MDC.get(MDC_BUSINESS_ID)).isEqualTo(BUSINESS_ID.toString());
             assertThat(MDC.get(MDC_USER_ID)).isEqualTo(USER_ID.toString());
@@ -73,7 +73,7 @@ class RequestScopeFilterTest {
     void unauthenticatedRequestHasNoTenant() throws Exception {
         AtomicBoolean ran = new AtomicBoolean();
 
-        filter.doFilter(request, response, (req, res) -> {
+        requestScopeFilter.doFilter(request, response, (req, res) -> {
             assertScopeCleared();
             ran.set(true);
         });
@@ -89,7 +89,8 @@ class RequestScopeFilterTest {
         SecurityContextHolder.getContext().setAuthentication(authentication());
         IOException failure = new IOException(IO_FAILURE);
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, failingChain(failure))).isSameAs(failure);
+        assertThatThrownBy(() -> requestScopeFilter.doFilter(request, response, failingChain(failure)))
+                .isSameAs(failure);
         assertScopeCleared();
     }
 
@@ -101,7 +102,8 @@ class RequestScopeFilterTest {
         SecurityContextHolder.getContext().setAuthentication(authentication());
         ServletException failure = new ServletException(SERVLET_FAILURE);
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, failingChain(failure))).isSameAs(failure);
+        assertThatThrownBy(() -> requestScopeFilter.doFilter(request, response, failingChain(failure)))
+                .isSameAs(failure);
         assertScopeCleared();
     }
 
@@ -113,7 +115,7 @@ class RequestScopeFilterTest {
         SecurityContextHolder.getContext().setAuthentication(authentication());
         IllegalStateException failure = new IllegalStateException(SERVLET_FAILURE);
 
-        assertThatThrownBy(() -> filter.doFilter(request, response, (req, res) -> {
+        assertThatThrownBy(() -> requestScopeFilter.doFilter(request, response, (req, res) -> {
             throw failure;
         })).isSameAs(failure);
         assertScopeCleared();

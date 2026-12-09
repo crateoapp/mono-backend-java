@@ -1,0 +1,13 @@
+package com.crateo.auth.core.enums;
+
+/**
+ * Which public endpoint an IP's bucket counts, so heavy refreshing never uses up sign-in attempts.
+ */
+public enum RateLimitScope {
+
+    /** Sign-in and choosing a business. */
+    SIGN_IN,
+
+    /** Refresh and sign-out. */
+    REFRESH
+}

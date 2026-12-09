@@ -1,0 +1,77 @@
+# Creates membership: a user's access to one business. Deactivating it removes that access, and the user's past
+# actions stay attributed to them (PRD M1).
+databaseChangeLog:
+  - changeSet:
+      id: auth-002-create-membership
+      author: crateo
+      comment: >-
+        Rollback drops the table and every membership in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: membership
+      changes:
+        - createTable:
+            tableName: membership
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_membership_user
+                    references: app_user(id)
+              - column:
+                  name: status
+                  type: VARCHAR(64)
+                  remarks: ACTIVE or DEACTIVATED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: membership
+            constraintName: ux_membership_business_user
+            columnNames: business_id, user_id
+        # Sign-in looks up a user's memberships across businesses, before any tenant is known, so this index
+        # starts with user_id instead of business_id.
+        - createIndex:
+            tableName: membership
+            indexName: ix_membership_user_status
+            columns:
+              - column:
+                  name: user_id
+              - column:
+                  name: status
+      rollback:
+        - dropTable:
+            tableName: membership

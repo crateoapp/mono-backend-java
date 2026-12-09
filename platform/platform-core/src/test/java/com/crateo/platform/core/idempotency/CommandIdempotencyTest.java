@@ -1,9 +1,7 @@
 package com.crateo.platform.core.idempotency;
 
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.MAX_OPERATION_LENGTH;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
-import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.BLANK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.CLOCK;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.KEY;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.MODULE;
@@ -11,7 +9,6 @@ import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.OPERA
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.request;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.result;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
-import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static com.crateo.platform.core.testsupport.TestSupport.inTransactionOf;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -27,19 +24,15 @@ import com.crateo.platform.core.testsupport.RecordingJdbcTemplate.Update;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
-import java.util.stream.Stream;
 import javax.sql.DataSource;
-import org.apache.commons.lang3.StringUtils;
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.MethodSource;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tests {@code CommandIdempotency} without a database: the first call's claim and stored response, the transaction
- * and tenant checks, and argument validation. Repeats, reused keys and concurrency need a real table and are covered
- * by {@code IdempotencyIntegrationTest}.
+ * Tests {@code CommandIdempotency} without a database: the first call's claim and stored response, and the
+ * transaction and tenant checks. Argument constraints run only through the Spring proxy, so
+ * {@code IdempotencyConfigurationTest} covers them. Repeats, reused keys and concurrency need a real table and are
+ * covered by {@code IdempotencyIntegrationTest}.
  */
 class CommandIdempotencyTest {
 
@@ -51,7 +44,7 @@ class CommandIdempotencyTest {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final DataSource dataSource = mock(DataSource.class);
     private final RecordingJdbcTemplate jdbc = new RecordingJdbcTemplate();
-    private final CommandIdempotency idempotency = new CommandIdempotency(MODULE, dataSource,
+    private final CommandIdempotency commandIdempotency = new CommandIdempotency(MODULE, dataSource,
             new IdempotencyRecordRepository(jdbc), jsonMapper, new RequestHasher(jsonMapper), CLOCK);
     private final TenantId tenant = TenantId.of(Ids.newId());
     private final AtomicInteger runs = new AtomicInteger();
@@ -61,7 +54,7 @@ class CommandIdempotencyTest {
      */
     @Test
     void firstCallRunsWorkAndStoresResult() {
-        Issued returned = inModuleTransaction(() -> idempotency.call(OPERATION, KEY, request(), Issued.class,
+        Issued returned = inModuleTransaction(() -> commandIdempotency.call(OPERATION, KEY, request(), Issued.class,
                 this::countedResult));
 
         assertThat(returned).isEqualTo(result());
@@ -78,7 +71,7 @@ class CommandIdempotencyTest {
     @Test
     void firstRunRunsWorkAndStoresJsonNull() {
         inModuleTransaction(() -> {
-            idempotency.run(OPERATION, KEY, request(), runs::incrementAndGet);
+            commandIdempotency.run(OPERATION, KEY, request(), runs::incrementAndGet);
             return runs.get();
         });
 
@@ -95,7 +88,7 @@ class CommandIdempotencyTest {
     void refusesCallWithoutTransaction() {
         IssueStock command = request();
 
-        assertThatThrownBy(() -> TenantContext.callAs(tenant, () -> idempotency.call(OPERATION, KEY, command,
+        assertThatThrownBy(() -> TenantContext.callAs(tenant, () -> commandIdempotency.call(OPERATION, KEY, command,
                 Issued.class, this::countedResult)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage(String.format(MSG_NO_MODULE_TRANSACTION, MODULE));
@@ -109,7 +102,7 @@ class CommandIdempotencyTest {
     void refusesCallWithoutTenant() {
         IssueStock command = request();
 
-        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> idempotency.call(OPERATION, KEY, command,
+        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> commandIdempotency.call(OPERATION, KEY, command,
                 Issued.class, this::countedResult)))
                 .isInstanceOf(IllegalStateException.class);
         assertNothingHappened();
@@ -123,75 +116,9 @@ class CommandIdempotencyTest {
         IssueStock command = request();
 
         assertThatThrownBy(() -> inTransactionOf(dataSource, () -> TenantContext.callAsSystem(() ->
-                idempotency.call(OPERATION, KEY, command, Issued.class, this::countedResult))))
+                commandIdempotency.call(OPERATION, KEY, command, Issued.class, this::countedResult))))
                 .isInstanceOf(IllegalStateException.class);
         assertNothingHappened();
-    }
-
-    /**
-     * Verifies each bad argument to {@code call} or {@code run} is rejected before anything is written or run.
-     *
-     * @param invalidCall the call with one bad argument
-     */
-    @ParameterizedTest
-    @MethodSource("invalidCalls")
-    void rejectsInvalidArgument(ThrowingCallable invalidCall) {
-        expectValidationFailure(invalidCall);
-    }
-
-    /**
-     * Verifies each constructor argument is required.
-     *
-     * @param construction the constructor call with one bad argument
-     */
-    @ParameterizedTest
-    @MethodSource("invalidConstructions")
-    void constructorRejectsMissingArgument(ThrowingCallable construction) {
-        expectValidationFailure(construction);
-    }
-
-    /**
-     * Returns {@code call} and {@code run} invocations that each pass one bad argument.
-     *
-     * @return the invocations
-     */
-    static Stream<ThrowingCallable> invalidCalls() {
-        JsonMapper mapper = JsonMapper.builder().build();
-        CommandIdempotency target = new CommandIdempotency(MODULE, mock(DataSource.class),
-                new IdempotencyRecordRepository(new RecordingJdbcTemplate()), mapper, new RequestHasher(mapper), CLOCK);
-        String tooLong = StringUtils.repeat('x', MAX_OPERATION_LENGTH + 1);
-        IssueStock command = request();
-        Runnable noWork = () -> { };
-        return Stream.of(
-                () -> target.call(BLANK, KEY, command, Issued.class, IdempotencyTestFixtures::result),
-                () -> target.call(tooLong, KEY, command, Issued.class, IdempotencyTestFixtures::result),
-                () -> target.call(OPERATION, null, command, Issued.class, IdempotencyTestFixtures::result),
-                () -> target.call(OPERATION, KEY, null, Issued.class, IdempotencyTestFixtures::result),
-                () -> target.call(OPERATION, KEY, command, null, IdempotencyTestFixtures::result),
-                () -> target.call(OPERATION, KEY, command, Issued.class, null),
-                () -> target.run(BLANK, KEY, command, noWork),
-                () -> target.run(OPERATION, null, command, noWork),
-                () -> target.run(OPERATION, KEY, null, noWork),
-                () -> target.run(OPERATION, KEY, command, null));
-    }
-
-    /**
-     * Returns constructor calls that each pass one blank or {@code null} argument.
-     *
-     * @return the calls
-     */
-    static Stream<ThrowingCallable> invalidConstructions() {
-        JsonMapper mapper = JsonMapper.builder().build();
-        DataSource pool = mock(DataSource.class);
-        IdempotencyRecordRepository repository = new IdempotencyRecordRepository(new RecordingJdbcTemplate());
-        RequestHasher hasher = new RequestHasher(mapper);
-        return Stream.of(
-                () -> new CommandIdempotency(BLANK, pool, repository, mapper, hasher, CLOCK),
-                () -> new CommandIdempotency(MODULE, null, repository, mapper, hasher, CLOCK),
-                () -> new CommandIdempotency(MODULE, pool, null, mapper, hasher, CLOCK),
-                () -> new CommandIdempotency(MODULE, pool, repository, null, hasher, CLOCK),
-                () -> new CommandIdempotency(MODULE, pool, repository, mapper, null, CLOCK),
-                () -> new CommandIdempotency(MODULE, pool, repository, mapper, hasher, null));
     }
 
     /**

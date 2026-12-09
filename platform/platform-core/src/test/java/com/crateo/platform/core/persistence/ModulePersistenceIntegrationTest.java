@@ -83,7 +83,7 @@ class ModulePersistenceIntegrationTest {
     @Container
     private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
 
-    private static ModulePersistenceFactory factory;
+    private static ModulePersistenceFactory modulePersistenceFactory;
     private static HikariDataSource alphaDataSource;
     private static HikariDataSource betaDataSource;
     private static LocalContainerEntityManagerFactoryBean alphaEntityManagerFactory;
@@ -98,12 +98,14 @@ class ModulePersistenceIntegrationTest {
     static void setUp() throws Exception {
         createModuleSchema(MYSQL, ALPHA_SCHEMA, ALPHA_USER, ALPHA_PASSWORD);
         createModuleSchema(MYSQL, BETA_SCHEMA, BETA_USER, BETA_PASSWORD);
-        factory = new ModulePersistenceFactory(properties(MYSQL.getHost(), mappedPort(), URL_PARAMETERS));
-        alphaDataSource = factory.dataSource(ALPHA);
-        betaDataSource = factory.dataSource(BETA);
+        modulePersistenceFactory =
+                new ModulePersistenceFactory(properties(MYSQL.getHost(), mappedPort(), URL_PARAMETERS));
+        alphaDataSource = modulePersistenceFactory.dataSource(ALPHA);
+        betaDataSource = modulePersistenceFactory.dataSource(BETA);
         runLiquibase(ALPHA, alphaDataSource);
         runLiquibase(BETA, betaDataSource);
-        alphaEntityManagerFactory = factory.entityManagerFactory(ALPHA, alphaDataSource, ENTITY_PACKAGE);
+        alphaEntityManagerFactory =
+                modulePersistenceFactory.entityManagerFactory(ALPHA, alphaDataSource, ENTITY_PACKAGE);
         alphaEntityManagerFactory.afterPropertiesSet();
     }
 
@@ -161,9 +163,9 @@ class ModulePersistenceIntegrationTest {
      */
     @Test
     void urlWithoutParametersEndsAtSchema() throws SQLException {
-        ModulePersistenceFactory plainFactory =
+        ModulePersistenceFactory plainModulePersistenceFactory =
                 new ModulePersistenceFactory(properties(MYSQL.getHost(), mappedPort(), NO_URL_PARAMETERS));
-        try (HikariDataSource plain = plainFactory.dataSource(BETA)) {
+        try (HikariDataSource plain = plainModulePersistenceFactory.dataSource(BETA)) {
             assertThat(plain.getJdbcUrl())
                     .isEqualTo(String.format(JDBC_URL_FORMAT, MYSQL.getHost(), mappedPort(), BETA_SCHEMA));
             assertThat(queryString(plain, DATABASE_SQL)).isEqualTo(BETA_SCHEMA);
@@ -210,7 +212,7 @@ class ModulePersistenceIntegrationTest {
     @Test
     void transactionManagerCommitsAndRollsBackInModuleSchema() throws SQLException {
         EntityManagerFactory entityManagerFactory = alphaEntityManagerFactory.getObject();
-        JpaTransactionManager transactionManager = factory.transactionManager(entityManagerFactory);
+        JpaTransactionManager transactionManager = modulePersistenceFactory.transactionManager(entityManagerFactory);
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
 
         transaction.executeWithoutResult(status -> persist(transactionManager,
@@ -237,13 +239,14 @@ class ModulePersistenceIntegrationTest {
         CrateoDatabaseProperties singleConnection = new CrateoDatabaseProperties(MYSQL.getHost(), mappedPort(),
                 URL_PARAMETERS, defaultPool(), Map.of(ALPHA, new ModuleDatabaseProperties(ALPHA_SCHEMA, ALPHA_USER,
                 ALPHA_PASSWORD, SINGLE_CONNECTION, SINGLE_CONNECTION)));
-        ModulePersistenceFactory singleFactory = new ModulePersistenceFactory(singleConnection);
-        try (HikariDataSource pool = singleFactory.dataSource(ALPHA)) {
+        ModulePersistenceFactory singleModulePersistenceFactory = new ModulePersistenceFactory(singleConnection);
+        try (HikariDataSource pool = singleModulePersistenceFactory.dataSource(ALPHA)) {
             LocalContainerEntityManagerFactoryBean emfBean =
-                    singleFactory.entityManagerFactory(ALPHA, pool, ENTITY_PACKAGE);
+                    singleModulePersistenceFactory.entityManagerFactory(ALPHA, pool, ENTITY_PACKAGE);
             emfBean.afterPropertiesSet();
             try {
-                JpaTransactionManager transactionManager = singleFactory.transactionManager(emfBean.getObject());
+                JpaTransactionManager transactionManager =
+                        singleModulePersistenceFactory.transactionManager(emfBean.getObject());
                 transactionManager.afterPropertiesSet();
                 TransactionTemplate transaction = new TransactionTemplate(transactionManager);
                 transaction.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
@@ -296,7 +299,7 @@ class ModulePersistenceIntegrationTest {
      * @throws Exception when Liquibase fails
      */
     private static void runLiquibase(String module, HikariDataSource dataSource) throws Exception {
-        SpringLiquibase liquibase = factory.liquibase(module, dataSource);
+        SpringLiquibase liquibase = modulePersistenceFactory.liquibase(module, dataSource);
         liquibase.setResourceLoader(new DefaultResourceLoader());
         liquibase.afterPropertiesSet();
     }

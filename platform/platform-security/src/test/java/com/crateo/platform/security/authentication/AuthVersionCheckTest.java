@@ -63,10 +63,10 @@ class AuthVersionCheckTest {
     @Test
     void newerStoredVersionRefusesToken() {
         when(values.get(KEY)).thenReturn(Mono.just(NEWER));
-        AuthVersionCheck check = enabledCheck();
+        AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
-        assertThatThrownBy(() -> check.requireCurrent(principal))
+        assertThatThrownBy(() -> authVersionCheck.requireCurrent(principal))
                 .isInstanceOf(InvalidBearerTokenException.class)
                 .hasMessage(MSG_TOKEN_REVOKED);
     }
@@ -89,10 +89,10 @@ class AuthVersionCheckTest {
     @MethodSource("acceptedVersions")
     void currentTokenIsAccepted(Mono<String> stored) {
         when(values.get(KEY)).thenReturn(stored);
-        AuthVersionCheck check = enabledCheck();
+        AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
-        assertThatCode(() -> check.requireCurrent(principal)).doesNotThrowAnyException();
+        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
     }
 
     /**
@@ -115,10 +115,10 @@ class AuthVersionCheckTest {
     @MethodSource("unanswerable")
     void redisFailureAcceptsToken(RuntimeException failure) {
         when(values.get(KEY)).thenReturn(Mono.error(failure));
-        AuthVersionCheck check = enabledCheck();
+        AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
-        assertThatCode(() -> check.requireCurrent(principal)).doesNotThrowAnyException();
+        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
     }
 
     /**
@@ -129,10 +129,10 @@ class AuthVersionCheckTest {
     void slowRedisIsCancelledAndAcceptsToken() {
         AtomicBoolean cancelled = new AtomicBoolean();
         when(values.get(KEY)).thenReturn(Mono.<String>never().doOnCancel(() -> cancelled.set(true)));
-        AuthVersionCheck check = enabledCheck();
+        AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
-        assertThatCode(() -> check.requireCurrent(principal)).doesNotThrowAnyException();
+        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
         assertThat(cancelled).isTrue();
     }
 
@@ -142,10 +142,10 @@ class AuthVersionCheckTest {
     @Test
     void malformedStoredVersionAcceptsToken() {
         when(values.get(KEY)).thenReturn(Mono.just(NOT_A_NUMBER));
-        AuthVersionCheck check = enabledCheck();
+        AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
-        assertThatCode(() -> check.requireCurrent(principal)).doesNotThrowAnyException();
+        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
     }
 
     /**
@@ -153,25 +153,20 @@ class AuthVersionCheckTest {
      */
     @Test
     void disabledCheckDoesNotAskRedis() {
-        AuthVersionCheck check = new AuthVersionCheck(redis, false, TIMEOUT);
+        AuthVersionCheck authVersionCheck = new AuthVersionCheck(redis, false, TIMEOUT);
         CrateoPrincipal principal = principal();
 
-        assertThatCode(() -> check.requireCurrent(principal)).doesNotThrowAnyException();
+        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
         verifyNoInteractions(redis);
     }
 
     /**
-     * Verifies null arguments, and a zero timeout that would silently turn revocation off, are refused.
+     * Verifies a zero timeout, which would silently turn revocation off, is refused. The {@code null} principal check
+     * runs only through the Spring proxy, so {@code MethodValidationTest} covers it.
      */
     @Test
-    @SuppressWarnings("DataFlowIssue")
-    void invalidArgumentsAreRefused() {
-        AuthVersionCheck check = enabledCheck();
-
-        expectValidationFailure(() -> new AuthVersionCheck(null, true, TIMEOUT));
-        expectValidationFailure(() -> new AuthVersionCheck(redis, true, null));
+    void zeroTimeoutIsRefused() {
         expectValidationFailure(() -> new AuthVersionCheck(redis, true, Duration.ZERO));
-        expectValidationFailure(() -> check.requireCurrent(null));
     }
 
     /**

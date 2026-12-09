@@ -26,6 +26,10 @@ If code and docs disagree, the docs win until a decision changes them; flag the 
 - Kafka (Amazon MSK in prod) fed by **Debezium** reading each module's `outbox_event` table. No RabbitMQ.
 - Elasticsearch (Elastic Cloud in prod) for Order, Inventory, Transaction only.
 - Redis (ElastiCache in prod) — cache, rate limits, token revocation, Socket.IO store. Never a source of truth.
+  Deployment requirements, from AuthModule's rate limits (Bucket4j on a standalone Lettuce client):
+  - ElastiCache with **cluster mode disabled**, reached through its primary endpoint. Cluster mode enabled needs a `RedisClusterClient` and fails at startup today.
+  - Rate-limit keys (`crateo:auth:rl:*`) expire, so `volatile-*` eviction can drop them under memory pressure and briefly reset limits and lockouts. Size Redis so it never reaches `maxmemory`, and alarm on the `Evictions` metric.
+  - Replication is asynchronous: a failover can lose the last few counts. Accepted, since Redis is never the source of truth.
 - Socket.IO via `com.corundumstudio.socketio:netty-socketio` 2.0.14, inside NotificationModule.
 - UUIDv7 IDs via `com.github.f4b6a3:uuid-creator`; Argon2 passwords need `bcprov-jdk18on`.
 - OpenAPI via springdoc 3.x; tests with JUnit, Testcontainers 2, ArchUnit.
@@ -95,6 +99,9 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
 - Every create/update/void/reversal is attributable (actor, time) via the ledger or `audit_event`.
 
 ## Conventions
+- **Package layout inside `<module>-core`** (`com.crateo.<module>.core.*`), grouped by kind, not by feature. Folder names are singular except `enums`:
+  `config` (configuration, properties, `@<Module>Transactional`), `constant` (`*Constants`), `entity`, `enums`, `repo` (`<Entity>Repo`), `model` (internal records and projections), `service` (interfaces, with the `@Validated` constraints and Javadoc) and `service.impl` (`<Name>Impl`), `component` (non-service beans), `job` (scheduled jobs), `util` (static helpers), `controller`, `dto.request` (`<Name>Req`) and `dto.response` (`<Name>Res`).
+- Every service is an interface with an `Impl`, even with one implementation; callers depend on the interface.
 - Records for DTOs, commands, queries and events. No Lombok unless the team decides otherwise.
 - Validate inputs with Jakarta Validation at the API boundary; errors as RFC 9457 `ProblemDetail` with stable error codes.
 - Liquibase changelogs at `<module>-core/src/main/resources/db/changelog/<module>/db.changelog-master.yaml`; never edit a merged changeset.
@@ -115,7 +122,7 @@ docker compose up -d                                   # MySQL, Kafka, Debezium 
 curl -X POST -H "Content-Type: application/json" \
   --data @infra/debezium/crateo-outbox-connector.json http://localhost:8083/connectors
 mvn -q -DskipTests verify                              # build all modules
-mvn -pl crateo-app spring-boot:run                     # run the app on :8090
+CRATEO_AUTH_EPHEMERAL_KEY=true mvn -pl crateo-app spring-boot:run   # run on :8090 with a throwaway signing key
 ```
 Using containers you already run instead of `compose.yaml`: run `infra/mysql/init/01-crateo-schemas.sql` once as root on that MySQL, put host overrides in the gitignored `crateo-app/src/main/resources/application-local.yml`, start with `SPRING_PROFILES_ACTIVE=local`, and keep connector variants in gitignored `infra/debezium/*.local.json`. Never commit another stack's credentials.
 Mailpit UI: http://localhost:8025. Socket.IO port: 9099 (configurable).

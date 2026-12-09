@@ -13,7 +13,6 @@ import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
-import jakarta.validation.constraints.NotNull;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -26,9 +25,9 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
 /**
  * The verification module's database wiring, all built by {@code ModulePersistenceFactory}: a pool on
- * {@code crateo_verification}, its Liquibase run, an {@code EntityManagerFactory} that only sees this module's entities,
- * and the {@code verificationTransactionManager} that {@code @VerificationTransactional} uses. Repositories under
- * {@code com.crateo.verification.core} are bound to these beans.
+ * {@code crateo_verification}, its Liquibase run, an {@code EntityManagerFactory} that only sees this module's
+ * entities, and the {@code verificationTransactionManager} that {@code @VerificationTransactional} uses.
+ * Repositories under {@code com.crateo.verification.core} are bound to these beans.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableJpaRepositories(
@@ -37,19 +36,19 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
         transactionManagerRef = VERIFICATION_TRANSACTION_MANAGER)
 public class VerificationPersistenceConfig {
 
-    private final ModulePersistenceFactory persistence;
-    private final IdempotencyFactory idempotency;
+    private final ModulePersistenceFactory modulePersistenceFactory;
+    private final IdempotencyFactory idempotencyFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param persistence the shared factory that builds each module's persistence beans
-     * @param idempotency the shared factory that builds each module's command idempotency
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
+     * @param idempotencyFactory       the shared factory that builds each module's command idempotency
      */
-    public VerificationPersistenceConfig(@NotNull ModulePersistenceFactory persistence,
-                                @NotNull IdempotencyFactory idempotency) {
-        this.persistence = persistence;
-        this.idempotency = idempotency;
+    public VerificationPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory,
+                                         IdempotencyFactory idempotencyFactory) {
+        this.modulePersistenceFactory = modulePersistenceFactory;
+        this.idempotencyFactory = idempotencyFactory;
     }
 
     /**
@@ -59,7 +58,7 @@ public class VerificationPersistenceConfig {
      */
     @Bean(name = VERIFICATION_DATA_SOURCE)
     HikariDataSource verificationDataSource() {
-        return persistence.dataSource(VERIFICATION_MODULE);
+        return modulePersistenceFactory.dataSource(VERIFICATION_MODULE);
     }
 
     /**
@@ -70,7 +69,7 @@ public class VerificationPersistenceConfig {
      */
     @Bean(name = VERIFICATION_LIQUIBASE)
     SpringLiquibase verificationLiquibase(@Qualifier(VERIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.liquibase(VERIFICATION_MODULE, dataSource);
+        return modulePersistenceFactory.liquibase(VERIFICATION_MODULE, dataSource);
     }
 
     /**
@@ -83,7 +82,8 @@ public class VerificationPersistenceConfig {
     @DependsOn(VERIFICATION_LIQUIBASE)
     LocalContainerEntityManagerFactoryBean verificationEntityManagerFactory(
             @Qualifier(VERIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return persistence.entityManagerFactory(VERIFICATION_MODULE, dataSource, VERIFICATION_CORE_PACKAGE);
+        return modulePersistenceFactory.entityManagerFactory(VERIFICATION_MODULE, dataSource,
+                VERIFICATION_CORE_PACKAGE);
     }
 
     /**
@@ -95,7 +95,7 @@ public class VerificationPersistenceConfig {
     @Bean(name = VERIFICATION_TRANSACTION_MANAGER)
     JpaTransactionManager verificationTransactionManager(
             @Qualifier(VERIFICATION_ENTITY_MANAGER_FACTORY) EntityManagerFactory entityManagerFactory) {
-        return persistence.transactionManager(entityManagerFactory);
+        return modulePersistenceFactory.transactionManager(entityManagerFactory);
     }
 
     /**
@@ -107,6 +107,6 @@ public class VerificationPersistenceConfig {
      */
     @Bean(name = VERIFICATION_COMMAND_IDEMPOTENCY)
     CommandIdempotency verificationCommandIdempotency(@Qualifier(VERIFICATION_DATA_SOURCE) DataSource dataSource) {
-        return idempotency.commandIdempotency(VERIFICATION_MODULE, dataSource);
+        return idempotencyFactory.commandIdempotency(VERIFICATION_MODULE, dataSource);
     }
 }

@@ -2,7 +2,7 @@ package com.crateo.platform.core.idempotency;
 
 /**
  * Constants for command idempotency: the {@code idempotency_record} statements and columns, the request hash
- * algorithm, and the idempotency messages and field names.
+ * algorithm, the idempotency messages, and the field names used in validation messages.
  */
 public final class IdempotencyConstants {
 
@@ -25,11 +25,7 @@ public final class IdempotencyConstants {
     public static final String STORED_RECORD_FORMAT = "StoredRecord[requestHash=%s, response=%s]";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_OPERATION = "operation";
     public static final String FIELD_REQUEST = "request";
-    public static final String FIELD_RESULT_TYPE = "resultType";
-    public static final String FIELD_REQUEST_HASHER = "requestHasher";
-    public static final String FIELD_ALGORITHM = "algorithm";
 
     /**
      * Not instantiable.

@@ -1,6 +1,5 @@
 package com.crateo.platform.core.job;
 
-import jakarta.validation.constraints.NotNull;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -19,7 +18,7 @@ public class JobLockConfiguration {
      * @return the lock
      */
     @Bean
-    RedisJobLock redisJobLock(@NotNull StringRedisTemplate redis) {
+    RedisJobLock redisJobLock(StringRedisTemplate redis) {
         return new RedisJobLock(redis);
     }
 }

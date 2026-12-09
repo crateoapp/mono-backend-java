@@ -53,10 +53,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTask;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
-import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Isolation;
@@ -90,6 +90,8 @@ class ModulePersistenceWiringTest {
     private static final String INIT_SCRIPT_TARGET = "/docker-entrypoint-initdb.d/01-crateo-schemas.sql";
     private static final String DB_HOST_PROPERTY = "crateo.db.host";
     private static final String DB_PORT_PROPERTY = "crateo.db.port";
+    private static final String EPHEMERAL_KEY_PROPERTY = "crateo.auth.keys.ephemeral";
+    private static final String ENABLED = "true";
     private static final String FACTORY_BEAN_PREFIX = "&";
     private static final String READ_COMMITTED = "READ-COMMITTED";
     private static final String ISOLATION_SQL = "SELECT @@transaction_isolation";
@@ -147,7 +149,7 @@ class ModulePersistenceWiringTest {
 
     /**
      * Points {@code crateo.db} at the container; every module's schema, user and password come from
-     * {@code application.yml}'s local defaults, which match the init script.
+     * {@code application.yml}'s local defaults, which match the init script. AuthModule signs with a throwaway key.
      *
      * @param registry the dynamic property registry
      */
@@ -155,6 +157,7 @@ class ModulePersistenceWiringTest {
     static void databaseProperties(DynamicPropertyRegistry registry) {
         registry.add(DB_HOST_PROPERTY, MYSQL::getHost);
         registry.add(DB_PORT_PROPERTY, () -> MYSQL.getMappedPort(MYSQL_PORT));
+        registry.add(EPHEMERAL_KEY_PROPERTY, () -> ENABLED);
     }
 
     /**
@@ -287,10 +290,10 @@ class ModulePersistenceWiringTest {
         if (Objects.isNull(writerName)) {
             return;
         }
-        OutboxWriter writer = context.getBean(writerName, OutboxWriter.class);
+        OutboxWriter outboxWriter = context.getBean(writerName, OutboxWriter.class);
 
         UUID eventId = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
-                () -> writer.write(new WiringProbed(wiring.module()), AGGREGATE_VERSION)));
+                () -> outboxWriter.write(new WiringProbed(wiring.module()), AGGREGATE_VERSION)));
 
         assertThat(eventId).isNotNull();
     }
@@ -352,11 +355,11 @@ class ModulePersistenceWiringTest {
         if (Objects.isNull(idempotencyName)) {
             return;
         }
-        CommandIdempotency idempotency = context.getBean(idempotencyName, CommandIdempotency.class);
+        CommandIdempotency commandIdempotency = context.getBean(idempotencyName, CommandIdempotency.class);
         String request = wiring.module();
 
         String result = TenantContext.callAs(TenantId.of(Ids.newId()), () -> inRolledBackTransaction(wiring,
-                () -> idempotency.call(OPERATION, IdempotencyKey.of(Ids.newId()), request, String.class,
+                () -> commandIdempotency.call(OPERATION, IdempotencyKey.of(Ids.newId()), request, String.class,
                         () -> request)));
 
         assertThat(result).isEqualTo(request);
