@@ -1,6 +1,5 @@
 package com.crateo.platform.core.cache;
 
-import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_PREFIX;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
 import static com.crateo.platform.core.cache.CacheConstants.MSG_CACHE_TIMEOUT;
 import static com.crateo.platform.core.cache.CacheConstants.NO_KEYS_REMOVED;
@@ -13,11 +12,9 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
-import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
@@ -35,11 +32,11 @@ import tools.jackson.databind.json.JsonMapper;
  * cancelled and reported as a {@code QueryTimeoutException}. A synchronous call blocks for the result; an
  * {@code async} one is subscribed and left to Lettuce's I/O threads, so no thread pool is needed.
  *
- * <p>Every failure is caught, logged at error and reported as a miss. A store failure (a {@code DataAccessException},
- * timeouts included) is logged on one line, so an outage can't flood the logs with stack traces; anything else (a JSON
- * failure) is logged with its stack. Values are never logged.
+ * <p>Every failure (the store, a timeout, a JSON failure) is caught, logged at error on one line with its type and
+ * message and no stack, so an outage can't flood the logs, and reported as a miss. Values are never logged.
  *
- * <p>A plain non-final class, so Spring can proxy it and apply the interface's {@code @Validated} constraints.
+ * <p>A plain non-final class, so Spring can proxy it and apply the interface's {@code @Validated} constraints,
+ * including the {@code CACHE_KEY_PREFIX} check on every key and pattern; this class doesn't repeat them.
  * {@code @Primary}: a module may register its own {@code CachingTemplateService} under a distinct bean name and inject
  * it with {@code @Qualifier}, while every injection by type still receives this one.
  */
@@ -65,11 +62,13 @@ public class RedisCachingTemplateService implements CachingTemplateService {
 
     @Override
     public <T> boolean set(boolean async, T data, String key, Duration ttl, Duration timeout) {
-        Optional<String> json = serialise(data, key);
-        if (json.isEmpty()) {
+        try {
+            String json = jsonMapper.writeValueAsString(data);
+            return submit(async, bounded(redis.opsForValue().set(key, json, ttl), timeout), OP_SET, key);
+        } catch (RuntimeException e) {
+            logFailure(OP_SET, key, e);
             return false;
         }
-        return submit(async, bounded(redis.opsForValue().set(key, json.get(), ttl), timeout), OP_SET, key);
     }
 
     @Override
@@ -89,32 +88,10 @@ public class RedisCachingTemplateService implements CachingTemplateService {
 
     @Override
     public boolean removeByPattern(boolean async, String pattern, Duration timeout) {
-        if (!StringUtils.startsWith(pattern, CACHE_KEY_PREFIX)) {
-            log.error("Cache removeByPattern refused pattern {}: it must start with {}", pattern, CACHE_KEY_PREFIX);
-            return false;
-        }
         Mono<Boolean> removal = bounded(unlinkMatching(pattern), timeout)
                 .doOnNext(removed -> log.info("Cache removeByPattern removed {} keys matching {}", removed, pattern))
                 .thenReturn(true);
         return submit(async, removal, OP_REMOVE_BY_PATTERN, pattern);
-    }
-
-    /**
-     * Serialises {@code data} to JSON on the calling thread, so a failure is reported at once even for an
-     * {@code async} write; a failure is logged and empty.
-     *
-     * @param data the value
-     * @param key  the key it is for, for the log
-     * @param <T>  the value type
-     * @return the JSON, or empty when {@code data} can't be serialised
-     */
-    private <T> Optional<String> serialise(T data, String key) {
-        try {
-            return Optional.of(jsonMapper.writeValueAsString(data));
-        } catch (RuntimeException e) {
-            logFailure(OP_SET, key, e);
-            return Optional.empty();
-        }
     }
 
     /**
@@ -192,24 +169,21 @@ public class RedisCachingTemplateService implements CachingTemplateService {
     }
 
     /**
-     * Logs a failed {@code operation} on {@code key} at error: one line for a store failure, so an outage can't flood
-     * the logs, and the full stack for anything unexpected. The one-line form describes {@code e} through a supplier,
-     * so the text is built only when error logging is on.
+     * Logs a failed {@code operation} on {@code key} at error, on one line with {@code e}'s simple class name and
+     * message and no stack, so an outage can't flood the logs. Both are read through suppliers, so they are fetched
+     * only when error logging is on.
      *
      * @param operation the operation that failed
      * @param key       the key or pattern it was for
      * @param e         the failure
      */
     private static void logFailure(String operation, String key, Throwable e) {
-        if (e instanceof DataAccessException) {
-            log.atError()
-                    .setMessage("Cache {} failed for {}: {}")
-                    .addArgument(operation)
-                    .addArgument(key)
-                    .addArgument(e::toString)
-                    .log();
-            return;
-        }
-        log.error("Cache {} failed for {}", operation, key, e);
+        log.atError()
+                .setMessage("Cache {} failed for {}: {}: {}")
+                .addArgument(operation)
+                .addArgument(key)
+                .addArgument(() -> e.getClass().getSimpleName())
+                .addArgument(e::getMessage)
+                .log();
     }
 }

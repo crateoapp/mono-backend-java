@@ -69,8 +69,8 @@ public class AuthVersionCheck {
         if (!enabled) {
             return;
         }
-        Optional<Long> current = cachingTemplateService.get(
-                String.format(AUTH_VERSION_KEY_FORMAT, principal.userId()), Long.class, timeout);
+        String key = cachingTemplateService.getKey(String.format(AUTH_VERSION_KEY_FORMAT, principal.userId()));
+        Optional<Long> current = cachingTemplateService.get(key, Long.class, timeout);
         if (current.isPresent() && current.get() > principal.authVersion()) {
             log.debug("Refused a revoked token of user {}", principal.userId());
             throw new InvalidBearerTokenException(MSG_TOKEN_REVOKED);

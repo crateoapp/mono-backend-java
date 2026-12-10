@@ -1,7 +1,6 @@
 package com.crateo.platform.security.authentication;
 
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MILLIS;
-import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 import static com.crateo.platform.security.SecurityConstants.MSG_TOKEN_REVOKED;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.AUTH_VERSION;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.USER_ID;
@@ -9,6 +8,7 @@ import static com.crateo.platform.security.testsupport.SecurityFixtures.expectVa
 import static com.crateo.platform.security.testsupport.SecurityFixtures.principal;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,7 +33,12 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  */
 class AuthVersionCheckTest {
 
-    private static final String KEY = String.format(AUTH_VERSION_KEY_FORMAT, USER_ID);
+    /**
+     * The full Redis key AuthModule writes, spelled out so the test proves {@code getKey} plus
+     * {@code AUTH_VERSION_KEY_FORMAT} still produce it.
+     */
+    private static final String STORED_KEY_FORMAT = "crateo:auth:av:%s";
+    private static final String KEY = String.format(STORED_KEY_FORMAT, USER_ID);
     private static final Duration TIMEOUT = Duration.ofMillis(50);
     private static final Duration FLOOR_TIMEOUT = Duration.ofMillis(MIN_CACHE_TIMEOUT_MILLIS);
     private static final Duration UNDER_FLOOR_TIMEOUT = Duration.ofMillis(MIN_CACHE_TIMEOUT_MILLIS - 1);
@@ -41,11 +46,12 @@ class AuthVersionCheckTest {
     private CachingTemplateService cachingTemplateService;
 
     /**
-     * Mocks the cache.
+     * Mocks the cache, keeping its real {@code getKey}, which a mock would otherwise answer with {@code null}.
      */
     @BeforeEach
     void setUp() {
         cachingTemplateService = mock(CachingTemplateService.class);
+        when(cachingTemplateService.getKey(anyString())).thenCallRealMethod();
     }
 
     /**
