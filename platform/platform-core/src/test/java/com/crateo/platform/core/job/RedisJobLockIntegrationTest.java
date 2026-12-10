@@ -5,6 +5,7 @@ import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION
 import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.crateo.platform.test.containers.RedisContainer;
 import com.crateo.platform.test.containers.TestContainers;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
@@ -15,7 +16,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -31,7 +31,7 @@ class RedisJobLockIntegrationTest {
     private static final String OTHER_TOKEN = "someone-else";
 
     @Container
-    private static final GenericContainer<?> REDIS = TestContainers.redis();
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     private static LettuceConnectionFactory connections;
     private static StringRedisTemplate redis;

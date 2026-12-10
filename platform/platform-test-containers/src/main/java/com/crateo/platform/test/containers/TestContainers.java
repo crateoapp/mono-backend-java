@@ -1,12 +1,8 @@
 package com.crateo.platform.test.containers;
 
 import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_IMAGE;
-import static com.crateo.platform.test.containers.ContainerConstants.REDIS_IMAGE;
-import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.mysql.MySQLContainer;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Builds the containers integration tests run against, so every module tests on the same images. Each call returns a
@@ -30,11 +26,11 @@ public final class TestContainers {
     }
 
     /**
-     * Returns a new Redis container on {@code REDIS_IMAGE}, exposing {@code REDIS_PORT}.
+     * Returns a new {@code RedisContainer}.
      *
      * @return the unstarted container
      */
-    public static GenericContainer<?> redis() {
-        return new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE)).withExposedPorts(REDIS_PORT);
+    public static RedisContainer redis() {
+        return new RedisContainer();
     }
 }

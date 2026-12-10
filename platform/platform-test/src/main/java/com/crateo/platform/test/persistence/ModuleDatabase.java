@@ -19,6 +19,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Query;
+import jakarta.persistence.criteria.CriteriaDelete;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -30,7 +31,6 @@ import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.boot.convert.DurationStyle;
 import org.springframework.core.io.DefaultResourceLoader;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
@@ -54,51 +54,46 @@ import org.testcontainers.mysql.MySQLContainer;
 public final class ModuleDatabase {
 
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
-    private static final String DELETE_ALL_SQL_FORMAT = "DELETE FROM %s";
     private static final String MSG_NOT_FOUND_FORMAT = "No %s with id %s";
-    private static final String MSG_NO_TABLES_FORMAT = "No tables to empty for module %s";
+    private static final String MSG_NO_ENTITIES_FORMAT = "No entities to empty for module %s";
     private static final String FIELD_MODULE = "module";
     private static final String FIELD_ENTITY_PACKAGE = "entityPackage";
 
-    private final HikariDataSource dataSource;
     private final EntityManager entityManager;
     private final TransactionTemplate transaction;
     private final JpaRepositoryFactory repositoryFactory;
-    private final List<String> tablesChildrenFirst;
+    private final List<Class<?>> entitiesChildrenFirst;
 
     /**
      * Wires the module's persistence over its running container.
      *
-     * @param dataSource           the module's pool
-     * @param entityManagerFactory the module's {@code EntityManagerFactory}
-     * @param tablesChildrenFirst  the tables {@code deleteAll} empties, in that order
+     * @param entityManagerFactory  the module's {@code EntityManagerFactory}
+     * @param entitiesChildrenFirst the entities {@code deleteAll} empties, in that order
      */
-    private ModuleDatabase(HikariDataSource dataSource, EntityManagerFactory entityManagerFactory,
-                           List<String> tablesChildrenFirst) {
-        this.dataSource = dataSource;
+    private ModuleDatabase(EntityManagerFactory entityManagerFactory, List<Class<?>> entitiesChildrenFirst) {
         this.entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
         this.transaction = new TransactionTemplate(new JpaTransactionManager(entityManagerFactory));
         this.repositoryFactory = new JpaRepositoryFactory(entityManager);
-        this.tablesChildrenFirst = List.copyOf(tablesChildrenFirst);
+        this.entitiesChildrenFirst = List.copyOf(entitiesChildrenFirst);
     }
 
     /**
      * Checks the arguments, starts a MySQL container, runs {@code module}'s changelog on it and builds the module's
      * {@code EntityManagerFactory} over {@code entityPackage} with schema validation on.
      *
-     * @param module              the module name, as in {@code crateo.db.modules} (e.g. {@code auth})
-     * @param entityPackage       the package scanned for the module's entities
-     * @param tablesChildrenFirst every table of the module's entities, children before the tables they reference
+     * @param module                the module name, as in {@code crateo.db.modules} (e.g. {@code auth})
+     * @param entityPackage         the package scanned for the module's entities
+     * @param entitiesChildrenFirst every entity of the module, children before the entities they reference
      * @return the running database
      * @throws com.crateo.platform.contracts.error.CrateoException when {@code module} or {@code entityPackage} is blank
-     * @throws IllegalArgumentException when {@code tablesChildrenFirst} is empty
+     * @throws IllegalArgumentException when {@code entitiesChildrenFirst} is empty
      */
     public static ModuleDatabase start(@NotBlank String module, @NotBlank String entityPackage,
-                                       @NotEmpty List<String> tablesChildrenFirst) {
+                                       @NotEmpty List<Class<?>> entitiesChildrenFirst) {
         Guards.requireNotBlank(module, FIELD_MODULE);
         Guards.requireNotBlank(entityPackage, FIELD_ENTITY_PACKAGE);
-        if (CollectionUtils.isEmpty(tablesChildrenFirst)) {
-            throw new IllegalArgumentException(String.format(MSG_NO_TABLES_FORMAT, module));
+        if (CollectionUtils.isEmpty(entitiesChildrenFirst)) {
+            throw new IllegalArgumentException(String.format(MSG_NO_ENTITIES_FORMAT, module));
         }
         MySQLContainer mysql = TestContainers.mysql();
         mysql.start();
@@ -110,7 +105,7 @@ public final class ModuleDatabase {
         LocalContainerEntityManagerFactoryBean entityManagerFactory =
                 modulePersistenceFactory.entityManagerFactory(module, dataSource, entityPackage);
         entityManagerFactory.afterPropertiesSet();
-        return new ModuleDatabase(dataSource, entityManagerFactory.getObject(), tablesChildrenFirst);
+        return new ModuleDatabase(entityManagerFactory.getObject(), entitiesChildrenFirst);
     }
 
     /**
@@ -222,13 +217,26 @@ public final class ModuleDatabase {
     }
 
     /**
-     * Deletes every row of the module's tables in the order {@code start} was given, so each test starts empty
-     * whatever the previous test class left behind.
+     * Deletes every row of the module's entities in the order {@code start} was given, in one transaction and a
+     * system tenant scope (so across every business), so each test starts empty whatever the previous test class left
+     * behind. Uses Criteria bulk deletes, so no SQL is built from strings.
      */
     public void deleteAll() {
-        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
-        for (String table : tablesChildrenFirst) {
-            jdbcTemplate.update(String.format(DELETE_ALL_SQL_FORMAT, table));
-        }
+        inTransaction(() -> {
+            entitiesChildrenFirst.forEach(this::deleteAllOf);
+            return entitiesChildrenFirst.size();
+        });
+    }
+
+    /**
+     * Deletes every {@code type} row with one bulk Criteria delete; call it inside {@code inTransaction}.
+     *
+     * @param type the entity class
+     * @param <E>  the entity type
+     */
+    private <E> void deleteAllOf(Class<E> type) {
+        CriteriaDelete<E> delete = entityManager.getCriteriaBuilder().createCriteriaDelete(type);
+        delete.from(type);
+        entityManager.createQuery(delete).executeUpdate();
     }
 }

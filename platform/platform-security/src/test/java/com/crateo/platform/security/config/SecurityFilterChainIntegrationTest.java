@@ -35,6 +35,7 @@ import com.crateo.platform.security.SecurityConstants;
 import com.crateo.platform.security.testsupport.JwksServer;
 import com.crateo.platform.security.testsupport.TestTokens;
 import com.crateo.platform.security.web.SecurityProblemDetailsHandler;
+import com.crateo.platform.test.containers.RedisContainer;
 import com.crateo.platform.test.containers.TestContainers;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jwt.JWTClaimsSet;
@@ -79,7 +80,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -136,7 +136,7 @@ class SecurityFilterChainIntegrationTest {
     private static final JwksServer JWKS = new JwksServer(TOKENS.jwks());
 
     @Container
-    private static final GenericContainer<?> REDIS = TestContainers.redis();
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     @Autowired
     private WebApplicationContext context;

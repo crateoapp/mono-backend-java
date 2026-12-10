@@ -1,13 +1,13 @@
 package com.crateo.auth.core.repo;
 
-import static com.crateo.auth.core.constant.AuditConstants.TABLE_SECURITY_AUDIT_EVENT;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_CORE_PACKAGE;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
-import static com.crateo.auth.core.constant.TokenConstants.TABLE_REFRESH_TOKEN;
-import static com.crateo.auth.core.constant.UserConstants.TABLE_APP_USER;
-import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP;
-import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP_ROLE;
 
+import com.crateo.auth.core.entity.AppUser;
+import com.crateo.auth.core.entity.Membership;
+import com.crateo.auth.core.entity.MembershipRole;
+import com.crateo.auth.core.entity.RefreshToken;
+import com.crateo.auth.core.entity.SecurityAuditEvent;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 
@@ -16,11 +16,11 @@ import java.util.List;
  */
 final class AuthDatabase {
 
-    private static final List<String> TABLES_CHILDREN_FIRST = List.of(TABLE_REFRESH_TOKEN,
-            TABLE_SECURITY_AUDIT_EVENT, TABLE_MEMBERSHIP_ROLE, TABLE_MEMBERSHIP, TABLE_APP_USER);
+    private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(RefreshToken.class,
+            SecurityAuditEvent.class, MembershipRole.class, Membership.class, AppUser.class);
 
     private static final ModuleDatabase INSTANCE =
-            ModuleDatabase.start(AUTH_MODULE, AUTH_CORE_PACKAGE, TABLES_CHILDREN_FIRST);
+            ModuleDatabase.start(AUTH_MODULE, AUTH_CORE_PACKAGE, ENTITIES_CHILDREN_FIRST);
 
     /**
      * Not instantiable.

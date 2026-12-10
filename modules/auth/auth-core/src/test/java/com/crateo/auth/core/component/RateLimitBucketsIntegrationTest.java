@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.test.containers.RedisContainer;
 import com.crateo.platform.test.containers.TestContainers;
 import io.github.bucket4j.BucketConfiguration;
 import io.lettuce.core.RedisClient;
@@ -19,7 +20,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -43,7 +43,7 @@ class RateLimitBucketsIntegrationTest {
             .build();
 
     @Container
-    private static final GenericContainer<?> REDIS = TestContainers.redis();
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     private static RedisClient client;
 
