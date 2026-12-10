@@ -40,9 +40,29 @@ public final class AuthTestFixtures {
     public static final Duration REUSE_GRACE = Duration.ofSeconds(10);
 
     /**
+     * One PEM armor line, filled with {@code PEM_BEGIN} or {@code PEM_END} at runtime. Never write the whole armor as
+     * a literal: gitleaks' {@code private-key} rule matches it across lines and fails the build.
+     */
+    private static final String PEM_ARMOR_FORMAT = "-----%s PRIVATE KEY-----";
+    private static final String PEM_BEGIN = "BEGIN";
+    private static final String PEM_END = "END";
+    private static final String PEM_FORMAT = "%s\n%s\n%s\n";
+
+    /**
      * Not instantiable.
      */
     private AuthTestFixtures() {
+    }
+
+    /**
+     * Wraps {@code body} in PKCS#8 PEM armor, as {@code crateo.auth.keys.signing} expects a private key.
+     *
+     * @param body the Base64 key, or any text for a malformed-key test
+     * @return the PEM text
+     */
+    public static String pem(String body) {
+        return String.format(PEM_FORMAT, String.format(PEM_ARMOR_FORMAT, PEM_BEGIN), body,
+                String.format(PEM_ARMOR_FORMAT, PEM_END));
     }
 
     /**

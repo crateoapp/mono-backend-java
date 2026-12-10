@@ -1,0 +1,6 @@
+# Reviewed gitleaks false positives, one fingerprint per line (commit:file:rule:line).
+# Add an entry only after checking the match is not a real secret, and say why above it.
+
+# Test fixture, not a key: two PEM-armor format strings in SigningKeysTest (one with "%%%" as the body) matched the
+# private-key rule across lines. The test keys are generated at runtime; the armor is now built by AuthTestFixtures.pem.
+edd7daabf0b2dee23a33fe1ebe5a536db202059f:modules/auth/auth-core/src/test/java/com/crateo/auth/core/component/SigningKeysTest.java:private-key:42
