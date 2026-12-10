@@ -4,6 +4,7 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
+import static com.crateo.auth.core.AuthTestFixtures.pem;
 import static com.crateo.auth.core.constant.AuthWebConstants.REFRESH_REQUEST_TO_STRING;
 import static com.crateo.auth.core.constant.AuthWebConstants.SELECTION_RESPONSE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.AuthWebConstants.SELECT_BUSINESS_REQUEST_TO_STRING_FORMAT;
@@ -37,7 +38,7 @@ class LogSafeToStringTest {
     private static final String SECRET_TOKEN = "eyJhbGciOiJSUzI1NiJ9.secret.token";
     private static final String OTHER_SECRET_TOKEN = "refresh-secret-token";
     private static final String KEY_ID = "key-2026-12";
-    private static final String PRIVATE_KEY = "-----BEGIN PRIVATE KEY-----secret-----END PRIVATE KEY-----";
+    private static final String PRIVATE_KEY = pem("c2VjcmV0LWtleS1ib2R5");
 
     private final UUID businessId = Ids.newId();
     private final Instant expiresAt = NOW.plus(REFRESH_TTL);

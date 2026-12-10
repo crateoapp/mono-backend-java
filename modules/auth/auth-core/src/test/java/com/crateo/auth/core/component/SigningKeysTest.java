@@ -1,5 +1,6 @@
 package com.crateo.auth.core.component;
 
+import static com.crateo.auth.core.AuthTestFixtures.pem;
 import static com.crateo.auth.core.constant.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
 import static com.crateo.auth.core.constant.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
@@ -39,10 +40,9 @@ class SigningKeysTest {
 
     private static final String ACTIVE_ID = "key-2026-12";
     private static final String OLD_ID = "key-2026-06";
-    private static final String PEM_FORMAT = "-----BEGIN PRIVATE KEY-----\n%s\n-----END PRIVATE KEY-----\n";
     private static final String NEWLINE = "\n";
     private static final String ESCAPED_NEWLINE = "\\n";
-    private static final String NOT_BASE64 = "-----BEGIN PRIVATE KEY-----\n%%%\n-----END PRIVATE KEY-----";
+    private static final String NOT_BASE64 = pem("%%%");
     private static final String EC_ALGORITHM = "EC";
     private static final int WEAK_KEY_BITS = 1024;
     private static final int EC_KEY_BITS = 256;
@@ -62,8 +62,8 @@ class SigningKeysTest {
     static void generateKeys() throws GeneralSecurityException {
         activePair = generate(RSA_ALGORITHM, MIN_RSA_KEY_BITS);
         oldPair = generate(RSA_ALGORITHM, MIN_RSA_KEY_BITS);
-        activePem = pem(activePair);
-        oldPem = pem(oldPair);
+        activePem = pemOf(activePair);
+        oldPem = pemOf(oldPair);
     }
 
     /**
@@ -148,7 +148,7 @@ class SigningKeysTest {
      */
     @Test
     void refusesNonRsaKey() throws GeneralSecurityException {
-        List<SigningKey> keys = List.of(new SigningKey(ACTIVE_ID, pem(generate(EC_ALGORITHM, EC_KEY_BITS))));
+        List<SigningKey> keys = List.of(new SigningKey(ACTIVE_ID, pemOf(generate(EC_ALGORITHM, EC_KEY_BITS))));
 
         assertThatIllegalStateException().isThrownBy(() -> new SigningKeys(properties(keys, false)))
                 .withMessage(String.format(MSG_INVALID_SIGNING_KEY, ACTIVE_ID));
@@ -165,7 +165,7 @@ class SigningKeysTest {
         RSAPrivateCrtKey full = (RSAPrivateCrtKey) activePair.getPrivate();
         PrivateKey bare = KeyFactory.getInstance(RSA_ALGORITHM)
                 .generatePrivate(new RSAPrivateKeySpec(full.getModulus(), full.getPrivateExponent()));
-        String pem = String.format(PEM_FORMAT, Base64.getMimeEncoder().encodeToString(bare.getEncoded()));
+        String pem = pemOf(bare);
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> new SigningKeys(properties(List.of(new SigningKey(ACTIVE_ID, pem)), false)))
@@ -179,7 +179,7 @@ class SigningKeysTest {
      */
     @Test
     void refusesWeakKey() throws GeneralSecurityException {
-        List<SigningKey> keys = List.of(new SigningKey(ACTIVE_ID, pem(generate(RSA_ALGORITHM, WEAK_KEY_BITS))));
+        List<SigningKey> keys = List.of(new SigningKey(ACTIVE_ID, pemOf(generate(RSA_ALGORITHM, WEAK_KEY_BITS))));
 
         assertThatIllegalStateException().isThrownBy(() -> new SigningKeys(properties(keys, false)))
                 .withMessage(String.format(MSG_WEAK_SIGNING_KEY, ACTIVE_ID, WEAK_KEY_BITS, MIN_RSA_KEY_BITS));
@@ -218,7 +218,17 @@ class SigningKeysTest {
      * @param pair the key pair
      * @return the PEM text
      */
-    private static String pem(KeyPair pair) {
-        return String.format(PEM_FORMAT, Base64.getMimeEncoder().encodeToString(pair.getPrivate().getEncoded()));
+    private static String pemOf(KeyPair pair) {
+        return pemOf(pair.getPrivate());
+    }
+
+    /**
+     * Encodes {@code privateKey} as a PKCS#8 PEM.
+     *
+     * @param privateKey the private key
+     * @return the PEM text
+     */
+    private static String pemOf(PrivateKey privateKey) {
+        return pem(Base64.getMimeEncoder().encodeToString(privateKey.getEncoded()));
     }
 }
