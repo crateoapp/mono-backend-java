@@ -26,7 +26,7 @@ import org.springframework.dao.DuplicateKeyException;
 /**
  * Tests {@code ProcessedEvents} without a database: the marker row, a duplicate turning into {@code false}, other
  * database errors propagating, and the transaction check. Argument constraints run only through the Spring proxy, so
- * {@code OutboxConfigurationTest} covers them.
+ * {@code OutboxFactoryContextTest} covers them.
  */
 class ProcessedEventsTest {
 

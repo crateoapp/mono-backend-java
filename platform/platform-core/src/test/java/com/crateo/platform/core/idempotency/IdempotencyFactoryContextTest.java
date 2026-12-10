@@ -26,17 +26,18 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tests {@code IdempotencyConfiguration} in a minimal Spring context, with {@code ClockConfiguration} for the clock:
- * the shared {@code RequestHasher}, the factory, and method validation on the factory and on a
- * {@code CommandIdempotency} bean built from it, as each module's {@code PersistenceConfig} builds it. No database is
- * used.
+ * Tests the {@code RequestHasher} and {@code IdempotencyFactory} components in a minimal Spring context, with
+ * {@code ClockConfiguration} for the clock: Spring builds the hasher through its {@code @Autowired} constructor, and
+ * method validation runs on the factory and on a {@code CommandIdempotency} bean built from it, as each module's
+ * {@code PersistenceConfig} builds it. No database is used.
  */
-class IdempotencyConfigurationTest {
+class IdempotencyFactoryContextTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
-            .withUserConfiguration(ClockConfiguration.class, IdempotencyConfiguration.class, ModuleBeans.class);
+            .withUserConfiguration(ClockConfiguration.class, RequestHasher.class, IdempotencyFactory.class,
+                    ModuleBeans.class);
 
     /**
      * Verifies there is one shared {@code RequestHasher} bean.

@@ -21,7 +21,7 @@ import org.springframework.data.redis.core.script.RedisScript;
 /**
  * Tests {@code RedisJobLock} against a mocked Redis client: how Redis's answers become a token or a release result,
  * and that Redis failures reach the caller. Argument constraints run only through the Spring proxy, so
- * {@code JobLockConfigurationTest} covers them. {@code RedisJobLockIntegrationTest} covers a real Redis.
+ * {@code RedisJobLockContextTest} covers them. {@code RedisJobLockIntegrationTest} covers a real Redis.
  */
 class RedisJobLockTest {
 

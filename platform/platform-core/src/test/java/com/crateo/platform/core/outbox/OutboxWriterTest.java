@@ -59,7 +59,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Tests {@code OutboxWriter} without a database: the row it inserts and the envelope JSON, the optional actor and
  * trace ID, the transaction and tenant checks, and the event's column checks. Argument constraints run only through
- * the Spring proxy, so {@code OutboxConfigurationTest} covers them. The writer uses a real
+ * the Spring proxy, so {@code OutboxFactoryContextTest} covers them. The writer uses a real
  * {@code OutboxEventRepository} over a {@code RecordingJdbcTemplate} in place of the database; {@code inTransactionOf}
  * sets the thread up as the module's transaction manager would.
  */

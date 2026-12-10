@@ -8,6 +8,7 @@ import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -20,6 +21,7 @@ import tools.jackson.databind.json.JsonMapper;
  * before {@code new JdbcTemplate(null)} could throw Spring's own {@code IllegalArgumentException}. This needs a
  * proxyable class, so it stays a plain non-final class.
  */
+@Component
 @Validated
 public class OutboxFactory {
 

@@ -1,6 +1,7 @@
 package com.crateo.platform.security.web;
 
 import static com.crateo.platform.security.SecurityConstants.BEARER_CHALLENGE;
+import static com.crateo.platform.security.SecurityConstants.HANDLER_EXCEPTION_RESOLVER;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -8,12 +9,15 @@ import java.io.IOException;
 import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.access.AccessDeniedHandler;
+import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.ModelAndView;
 
@@ -25,9 +29,11 @@ import org.springframework.web.servlet.ModelAndView;
  * token.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code HandlerExceptionResolver} through an
- * accessor and give it meaningless {@code equals} and {@code toString}.
+ * accessor and give it meaningless {@code equals} and {@code toString}. Registered only in a servlet web application,
+ * the only kind with Spring MVC's exception resolver.
  */
-@SuppressWarnings("ClassCanBeRecord")
+@Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class SecurityFailureResponder implements AuthenticationEntryPoint, AccessDeniedHandler {
 
     private static final Logger log = LoggerFactory.getLogger(SecurityFailureResponder.class);
@@ -39,7 +45,7 @@ public class SecurityFailureResponder implements AuthenticationEntryPoint, Acces
      *
      * @param exceptionResolver Spring MVC's composite exception resolver
      */
-    public SecurityFailureResponder(HandlerExceptionResolver exceptionResolver) {
+    public SecurityFailureResponder(@Qualifier(HANDLER_EXCEPTION_RESOLVER) HandlerExceptionResolver exceptionResolver) {
         this.exceptionResolver = exceptionResolver;
     }
 

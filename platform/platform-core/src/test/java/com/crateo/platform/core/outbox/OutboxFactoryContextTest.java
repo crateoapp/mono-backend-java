@@ -23,11 +23,11 @@ import org.springframework.context.annotation.Configuration;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tests {@code OutboxConfiguration} in a minimal Spring context, with {@code ClockConfiguration} for the clock: the
- * factory, and method validation on the factory and on writer and record beans built from it, as each module's
- * {@code PersistenceConfig} builds them. No database is used.
+ * Tests the {@code OutboxFactory} component in a minimal Spring context, with {@code ClockConfiguration} for the
+ * clock: the factory, and method validation on the factory and on writer and record beans built from it, as each
+ * module's {@code PersistenceConfig} builds them. No database is used.
  */
-class OutboxConfigurationTest {
+class OutboxFactoryContextTest {
 
     private static final String BLANK = "   ";
     private static final long NEGATIVE_VERSION = -1L;
@@ -35,7 +35,7 @@ class OutboxConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withBean(JsonMapper.class, () -> JsonMapper.builder().build())
-            .withUserConfiguration(ClockConfiguration.class, OutboxConfiguration.class, ModuleBeans.class);
+            .withUserConfiguration(ClockConfiguration.class, OutboxFactory.class, ModuleBeans.class);
 
     /**
      * Verifies the factory, writer and record beans are CGLIB proxies, which {@code @Validated} needs.

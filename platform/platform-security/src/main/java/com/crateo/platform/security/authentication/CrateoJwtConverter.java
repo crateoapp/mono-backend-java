@@ -17,11 +17,13 @@ import java.util.Objects;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
+import org.springframework.stereotype.Component;
 
 /**
  * Turns an access token whose signature, issuer, audience and lifetime have already been checked into a
@@ -29,9 +31,11 @@ import org.springframework.security.oauth2.server.resource.InvalidBearerTokenExc
  * AuthModule has revoked it. A missing or malformed claim is a bad token ({@code 401}), never a server error.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code AuthVersionCheck} through an accessor
- * and give it meaningless {@code equals} and {@code toString}.
+ * and give it meaningless {@code equals} and {@code toString}. Registered only in a servlet web application, like
+ * {@code SecurityConfiguration}, which uses it.
  */
-@SuppressWarnings("ClassCanBeRecord")
+@Component
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private static final Logger log = LoggerFactory.getLogger(CrateoJwtConverter.class);

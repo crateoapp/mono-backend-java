@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import com.crateo.platform.core.cache.CachingTemplateService;
 import com.crateo.platform.security.authentication.AuthVersionCheck;
 import com.crateo.platform.security.authorization.Authz;
 import jakarta.validation.ConstraintViolationException;
@@ -13,24 +14,24 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 
 /**
  * Tests that the {@code @Validated} security beans, {@code Authz} and {@code AuthVersionCheck}, are proxied and check
- * their arguments through method validation, as {@code SecurityConfiguration} creates them.
+ * their arguments through method validation.
  */
 class MethodValidationTest {
 
     private static final UUID LOCATION = UUID.fromString("0190a1b2-0000-7000-8000-00000000000a");
     private static final Duration TIMEOUT = Duration.ofMillis(50);
 
-    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+    /** A web context, since {@code Authz} exists only in a servlet application. */
+    private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withBean(Authz.class, Authz::new)
             .withBean(AuthVersionCheck.class,
-                    () -> new AuthVersionCheck(mock(ReactiveStringRedisTemplate.class), true, TIMEOUT));
+                    () -> new AuthVersionCheck(mock(CachingTemplateService.class), true, TIMEOUT));
 
     /**
      * Verifies both beans are CGLIB proxies, which {@code @Validated} needs.

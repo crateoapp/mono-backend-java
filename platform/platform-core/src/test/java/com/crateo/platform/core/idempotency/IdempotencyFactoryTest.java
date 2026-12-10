@@ -17,7 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests {@code IdempotencyFactory}: what it builds is tied to the given module and pool. Argument constraints run
- * only through the Spring proxy, so {@code IdempotencyConfigurationTest} covers them.
+ * only through the Spring proxy, so {@code IdempotencyFactoryContextTest} covers them.
  */
 class IdempotencyFactoryTest {
 

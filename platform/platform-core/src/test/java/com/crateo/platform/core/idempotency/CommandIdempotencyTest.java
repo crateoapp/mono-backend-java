@@ -31,7 +31,7 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Tests {@code CommandIdempotency} without a database: the first call's claim and stored response, and the
  * transaction and tenant checks. Argument constraints run only through the Spring proxy, so
- * {@code IdempotencyConfigurationTest} covers them. Repeats, reused keys and concurrency need a real table and are
+ * {@code IdempotencyFactoryContextTest} covers them. Repeats, reused keys and concurrency need a real table and are
  * covered by {@code IdempotencyIntegrationTest}.
  */
 class CommandIdempotencyTest {
