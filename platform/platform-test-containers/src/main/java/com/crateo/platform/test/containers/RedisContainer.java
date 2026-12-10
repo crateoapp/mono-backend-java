@@ -17,6 +17,6 @@ public class RedisContainer extends GenericContainer<RedisContainer> {
      */
     public RedisContainer() {
         super(DockerImageName.parse(REDIS_IMAGE));
-        withExposedPorts(REDIS_PORT);
+        addExposedPort(REDIS_PORT);
     }
 }
