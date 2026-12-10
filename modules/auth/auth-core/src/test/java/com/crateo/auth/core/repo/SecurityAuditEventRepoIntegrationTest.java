@@ -1,8 +1,8 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
-import static com.crateo.auth.core.AuthTestFixtures.INTEGRATION;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.entity.SecurityAuditEvent;
@@ -10,6 +10,7 @@ import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.model.AuditEntry;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -28,9 +29,9 @@ class SecurityAuditEventRepoIntegrationTest {
     private static final Duration STEP = Duration.ofMinutes(1);
     private static final int CLEANUP_LIMIT = 2;
 
-    private final AuthDatabase authDatabase = AuthDatabase.get();
+    private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final SecurityAuditEventRepo securityAuditEventRepo =
-            authDatabase.repository(SecurityAuditEventRepo.class);
+            moduleDatabase.repository(SecurityAuditEventRepo.class);
 
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
@@ -40,7 +41,7 @@ class SecurityAuditEventRepoIntegrationTest {
      */
     @BeforeEach
     void emptyTable() {
-        authDatabase.deleteAll();
+        moduleDatabase.deleteAll();
     }
 
     /**
@@ -74,7 +75,7 @@ class SecurityAuditEventRepoIntegrationTest {
         UUID notDue = save(NOW, CLIENT_IP);
         Instant purgeTime = NOW.plus(IP_RETENTION);
 
-        int cleared = authDatabase.inTransaction(
+        int cleared = moduleDatabase.inTransaction(
                 () -> securityAuditEventRepo.clearExpiredClientIps(purgeTime, CLEANUP_LIMIT));
 
         assertThat(cleared).isEqualTo(CLEANUP_LIMIT);
@@ -91,7 +92,7 @@ class SecurityAuditEventRepoIntegrationTest {
     void eventWithoutIpIsNeverDue() {
         UUID id = save(NOW.minus(IP_RETENTION), null);
 
-        int cleared = authDatabase.inTransaction(
+        int cleared = moduleDatabase.inTransaction(
                 () -> securityAuditEventRepo.clearExpiredClientIps(NOW.plus(IP_RETENTION), CLEANUP_LIMIT));
 
         assertThat(cleared).isZero();
@@ -108,7 +109,7 @@ class SecurityAuditEventRepoIntegrationTest {
     private UUID save(Instant at, String clientIp) {
         UUID id = Ids.newId();
         AuditEntry entry = new AuditEntry(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, userId, businessId, clientIp);
-        authDatabase.persist(new SecurityAuditEvent(id, entry, at, IP_RETENTION));
+        moduleDatabase.persist(new SecurityAuditEvent(id, entry, at, IP_RETENTION));
         return id;
     }
 
@@ -119,7 +120,7 @@ class SecurityAuditEventRepoIntegrationTest {
      * @return the event
      */
     private SecurityAuditEvent load(UUID id) {
-        return authDatabase.inTransaction(() -> securityAuditEventRepo.findById(id).orElseThrow());
+        return moduleDatabase.inTransaction(() -> securityAuditEventRepo.findById(id).orElseThrow());
     }
 
     /**

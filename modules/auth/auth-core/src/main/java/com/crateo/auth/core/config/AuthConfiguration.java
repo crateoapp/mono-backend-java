@@ -37,7 +37,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 public class AuthConfiguration {
 
     /**
-     * Creates the password encoder: Argon2id with Keycloak's default cost (memory, iterations, parallelism from
+     * Creates the password encoder: Argon2id at an OWASP-recommended cost (memory, iterations, parallelism from
      * {@code crateo.auth.password}). Stored hashes carry the {@code {argon2}} prefix, so a later algorithm can be
      * added beside it and old hashes still match.
      *

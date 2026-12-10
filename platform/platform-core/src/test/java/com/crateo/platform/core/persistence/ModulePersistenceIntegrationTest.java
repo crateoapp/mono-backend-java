@@ -1,6 +1,5 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_URL_WITH_PARAMETERS_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
@@ -17,10 +16,13 @@ import static com.crateo.platform.core.persistence.PersistenceTestFixtures.NO_UR
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.properties;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.crateo.platform.core.persistence.testentity.StockMovement;
+import com.crateo.platform.test.containers.TestContainers;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -57,8 +59,6 @@ import org.testcontainers.mysql.MySQLContainer;
 @Testcontainers
 class ModulePersistenceIntegrationTest {
 
-    private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String READ_COMMITTED = "READ-COMMITTED";
     private static final String USER_HOST_FORMAT = "%s@%%";
@@ -81,7 +81,7 @@ class ModulePersistenceIntegrationTest {
     private static final String CONNECTION_ID_SQL = "SELECT CONNECTION_ID()";
 
     @Container
-    private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
+    private static final MySQLContainer MYSQL = TestContainers.mysql();
 
     private static ModulePersistenceFactory modulePersistenceFactory;
     private static HikariDataSource alphaDataSource;

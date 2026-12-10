@@ -21,9 +21,6 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
  */
 public final class AuthTestFixtures {
 
-    /** JUnit tag of tests that need Docker; a plain local {@code mvn test} skips them (see the parent POM). */
-    public static final String INTEGRATION = "integration";
-
     public static final Instant NOW = Instant.parse("2026-12-09T10:00:00Z");
     public static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     public static final String CLIENT_IP = "203.0.113.7";

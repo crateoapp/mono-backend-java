@@ -126,14 +126,10 @@
             <artifactId>spring-boot-testcontainers</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The shared containers; brings testcontainers-junit-jupiter and testcontainers-mysql -->
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-mysql</artifactId>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test-containers</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

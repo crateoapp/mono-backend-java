@@ -51,15 +51,10 @@
             <groupId>org.bouncycastle</groupId>
             <artifactId>bcprov-jdk18on</artifactId>
         </dependency>
-        <!-- Repository integration tests against a real MySQL (versions managed by Spring Boot) -->
+        <!-- Repository and Redis integration tests: ModuleDatabase, the shared containers and Testcontainers -->
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-mysql</artifactId>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

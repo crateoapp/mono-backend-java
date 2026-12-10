@@ -1,0 +1,234 @@
+package com.crateo.platform.test.persistence;
+
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_CONNECTION_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_IDLE_TIMEOUT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_LEAK_DETECTION_THRESHOLD;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_LIFETIME;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MAX_POOL_SIZE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_MIN_IDLE;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
+
+import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.core.persistence.CrateoDatabaseProperties;
+import com.crateo.platform.core.persistence.ModuleDatabaseProperties;
+import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.crateo.platform.core.persistence.PoolProperties;
+import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.test.containers.TestContainers;
+import com.zaxxer.hikari.HikariDataSource;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.EntityManagerFactory;
+import jakarta.persistence.Query;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Supplier;
+import liquibase.integration.spring.SpringLiquibase;
+import org.springframework.boot.convert.DurationStyle;
+import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.orm.jpa.JpaTransactionManager;
+import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.util.CollectionUtils;
+import org.testcontainers.mysql.MySQLContainer;
+
+/**
+ * One module's persistence on its own MySQL container, for that module's repository integration tests: migrated by
+ * the module's own Liquibase changelog and mapped by the same {@code ModulePersistenceFactory} the application uses,
+ * with schema validation on, so every entity is checked against its changeSet.
+ *
+ * <p>Start one per module and test JVM ({@code start}, held in a static field); Testcontainers stops the container
+ * when the JVM exits. Repositories are built by {@code JpaRepositoryFactory} without Spring's transaction
+ * interceptor, so tests run every call inside {@code inTransaction}, in a system tenant scope like module services
+ * that work across businesses do.
+ *
+ * <p>Constraints on the public methods are documentation only: this class is never a Spring bean, so {@code start}
+ * keeps explicit checks.
+ */
+public final class ModuleDatabase {
+
+    private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
+    private static final String DELETE_ALL_SQL_FORMAT = "DELETE FROM %s";
+    private static final String MSG_NOT_FOUND_FORMAT = "No %s with id %s";
+    private static final String MSG_NO_TABLES_FORMAT = "No tables to empty for module %s";
+    private static final String FIELD_MODULE = "module";
+    private static final String FIELD_ENTITY_PACKAGE = "entityPackage";
+
+    private final HikariDataSource dataSource;
+    private final EntityManager entityManager;
+    private final TransactionTemplate transaction;
+    private final JpaRepositoryFactory repositoryFactory;
+    private final List<String> tablesChildrenFirst;
+
+    /**
+     * Wires the module's persistence over its running container.
+     *
+     * @param dataSource           the module's pool
+     * @param entityManagerFactory the module's {@code EntityManagerFactory}
+     * @param tablesChildrenFirst  the tables {@code deleteAll} empties, in that order
+     */
+    private ModuleDatabase(HikariDataSource dataSource, EntityManagerFactory entityManagerFactory,
+                           List<String> tablesChildrenFirst) {
+        this.dataSource = dataSource;
+        this.entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
+        this.transaction = new TransactionTemplate(new JpaTransactionManager(entityManagerFactory));
+        this.repositoryFactory = new JpaRepositoryFactory(entityManager);
+        this.tablesChildrenFirst = List.copyOf(tablesChildrenFirst);
+    }
+
+    /**
+     * Checks the arguments, starts a MySQL container, runs {@code module}'s changelog on it and builds the module's
+     * {@code EntityManagerFactory} over {@code entityPackage} with schema validation on.
+     *
+     * @param module              the module name, as in {@code crateo.db.modules} (e.g. {@code auth})
+     * @param entityPackage       the package scanned for the module's entities
+     * @param tablesChildrenFirst every table of the module's entities, children before the tables they reference
+     * @return the running database
+     * @throws com.crateo.platform.contracts.error.CrateoException when {@code module} or {@code entityPackage} is blank
+     * @throws IllegalArgumentException when {@code tablesChildrenFirst} is empty
+     */
+    public static ModuleDatabase start(@NotBlank String module, @NotBlank String entityPackage,
+                                       @NotEmpty List<String> tablesChildrenFirst) {
+        Guards.requireNotBlank(module, FIELD_MODULE);
+        Guards.requireNotBlank(entityPackage, FIELD_ENTITY_PACKAGE);
+        if (CollectionUtils.isEmpty(tablesChildrenFirst)) {
+            throw new IllegalArgumentException(String.format(MSG_NO_TABLES_FORMAT, module));
+        }
+        MySQLContainer mysql = TestContainers.mysql();
+        mysql.start();
+        ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(new CrateoDatabaseProperties(
+                mysql.getHost(), mysql.getMappedPort(MYSQL_PORT), URL_PARAMETERS, pool(),
+                Map.of(module, moduleSettings(mysql)), true));
+        HikariDataSource dataSource = modulePersistenceFactory.dataSource(module);
+        migrate(modulePersistenceFactory.liquibase(module, dataSource));
+        LocalContainerEntityManagerFactoryBean entityManagerFactory =
+                modulePersistenceFactory.entityManagerFactory(module, dataSource, entityPackage);
+        entityManagerFactory.afterPropertiesSet();
+        return new ModuleDatabase(dataSource, entityManagerFactory.getObject(), tablesChildrenFirst);
+    }
+
+    /**
+     * Runs {@code liquibase} now, as Spring would at startup.
+     *
+     * @param liquibase the module's changelog run
+     * @throws IllegalStateException when a changeSet fails
+     */
+    private static void migrate(SpringLiquibase liquibase) {
+        liquibase.setResourceLoader(new DefaultResourceLoader());
+        try {
+            liquibase.afterPropertiesSet();
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /**
+     * Returns the pool settings the application defaults to.
+     *
+     * @return the pool settings
+     */
+    private static PoolProperties pool() {
+        return new PoolProperties(DurationStyle.detectAndParse(DEFAULT_CONNECTION_TIMEOUT),
+                DurationStyle.detectAndParse(DEFAULT_IDLE_TIMEOUT), DurationStyle.detectAndParse(DEFAULT_MAX_LIFETIME),
+                DurationStyle.detectAndParse(DEFAULT_LEAK_DETECTION_THRESHOLD));
+    }
+
+    /**
+     * Returns the module's settings, using {@code mysql}'s own database and user.
+     *
+     * @param mysql the running container
+     * @return the module settings
+     */
+    private static ModuleDatabaseProperties moduleSettings(MySQLContainer mysql) {
+        return new ModuleDatabaseProperties(mysql.getDatabaseName(), mysql.getUsername(), mysql.getPassword(),
+                Integer.parseInt(DEFAULT_MAX_POOL_SIZE), Integer.parseInt(DEFAULT_MIN_IDLE));
+    }
+
+    /**
+     * Builds repository {@code type} over the module's persistence unit, in a system tenant scope, since resolving
+     * its queries opens a session and the persistence unit is multi-tenant.
+     *
+     * @param type the repository interface
+     * @param <R>  the repository type
+     * @return the repository
+     */
+    public <R> R repository(@NotNull Class<R> type) {
+        return TenantContext.callAsSystem(() -> repositoryFactory.getRepository(type));
+    }
+
+    /**
+     * Runs {@code work} in one transaction, in a system tenant scope, and returns its result.
+     *
+     * @param work the work
+     * @param <T>  the result type
+     * @return what {@code work} returned
+     */
+    public <T> T inTransaction(@NotNull Supplier<T> work) {
+        return TenantContext.callAsSystem(() -> transaction.execute(status -> work.get()));
+    }
+
+    /**
+     * Persists {@code entities} in one transaction, in a system tenant scope.
+     *
+     * @param entities the new rows
+     */
+    public void persist(@NotNull Object... entities) {
+        inTransaction(() -> {
+            for (Object entity : entities) {
+                entityManager.persist(entity);
+            }
+            return entities.length;
+        });
+    }
+
+    /**
+     * Loads the {@code type} row with {@code id}, for entities that have no repository; call it inside
+     * {@code inTransaction}.
+     *
+     * @param type the entity class
+     * @param id   the primary key
+     * @param <E>  the entity type
+     * @return the entity
+     * @throws IllegalStateException when no row has {@code id}
+     */
+    public <E> E find(@NotNull Class<E> type, @NotNull Object id) {
+        E entity = entityManager.find(type, id);
+        if (Objects.isNull(entity)) {
+            throw new IllegalStateException(String.format(MSG_NOT_FOUND_FORMAT, type.getSimpleName(), id));
+        }
+        return entity;
+    }
+
+    /**
+     * Runs the bulk JPQL {@code statement} with {@code parameters} in one transaction, for state no entity setter
+     * reaches (e.g. a deactivated membership).
+     *
+     * @param statement  the JPQL {@code UPDATE} or {@code DELETE}
+     * @param parameters the named parameters
+     * @return the number of rows changed
+     */
+    public int execute(@NotBlank String statement, @NotNull Map<String, Object> parameters) {
+        return inTransaction(() -> {
+            Query query = entityManager.createQuery(statement);
+            parameters.forEach(query::setParameter);
+            return query.executeUpdate();
+        });
+    }
+
+    /**
+     * Deletes every row of the module's tables in the order {@code start} was given, so each test starts empty
+     * whatever the previous test class left behind.
+     */
+    public void deleteAll() {
+        JdbcTemplate jdbcTemplate = new JdbcTemplate(dataSource);
+        for (String table : tablesChildrenFirst) {
+            jdbcTemplate.update(String.format(DELETE_ALL_SQL_FORMAT, table));
+        }
+    }
+}
