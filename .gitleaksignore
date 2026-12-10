@@ -3,4 +3,6 @@
 
 # Test fixture, not a key: two PEM-armor format strings in SigningKeysTest (one with "%%%" as the body) matched the
 # private-key rule across lines. The test keys are generated at runtime; the armor is now built by AuthTestFixtures.pem.
+# The same content is in two commits: edd7daa on feat/auth-sign-in, and 371ca0a, PR #28 squash-merged into main.
 edd7daabf0b2dee23a33fe1ebe5a536db202059f:modules/auth/auth-core/src/test/java/com/crateo/auth/core/component/SigningKeysTest.java:private-key:42
+371ca0ad89a9450956db562edf112894f5a0379c:modules/auth/auth-core/src/test/java/com/crateo/auth/core/component/SigningKeysTest.java:private-key:42
