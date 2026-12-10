@@ -23,15 +23,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * The sign-in protections of design doc §8: a token bucket per IP and scope, and a lockout per email after repeated
- * failures. Both answer with the same {@code COMMON_RATE_LIMITED}, and an email with no account is counted like any
- * other, so a lockout never reveals whether an account exists.
- *
- * <p>Redis is never the source of truth: when it is down or slower than {@code crateo.auth.rate-limit.redis-timeout},
- * the request goes ahead without the check and a warning is logged. Sign-in stays available, but is unprotected from
- * brute force until Redis is back.
- *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code RateLimitService}.
+ * The {@code RateLimitService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  */
 @Service
 public class RateLimitServiceImpl implements RateLimitService {

@@ -1,5 +1,7 @@
 package com.crateo.auth.core.service.impl;
 
+import static com.crateo.auth.core.constant.TokenConstants.MSG_ACCESS_OWNER_MISMATCH;
+
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.RefreshToken;
@@ -11,7 +13,6 @@ import com.crateo.auth.core.model.Rotation;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
-import com.crateo.auth.core.service.MembershipService;
 import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.util.RefreshTokenCodec;
 import com.crateo.platform.contracts.id.Ids;
@@ -19,25 +20,21 @@ import com.crateo.platform.contracts.tenant.TenantId;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Issues, rotates and revokes refresh tokens (design doc §8, PRD protection 4). Each sign-in starts a family; each
- * use exchanges the token for the next one in the family. A token used again after its grace period means it was
- * copied, so the whole family is revoked and every holder must sign in again.
+ * The {@code RefreshTokenService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  *
  * <p>{@code RefreshTokenRepo.findByTokenHash} locks the token's row ({@code SELECT ... FOR UPDATE}) until the
  * transaction ends, so two requests with the same token are handled one after the other: the second sees the token
- * already rotated.
- *
- * <p>Callers run these methods in {@code TenantContext.callAsSystem}: a refresh request carries no access token, so no
- * tenant is known until the token is found.
- *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code RefreshTokenService}.
+ * already rotated. {@code owner} reads without a lock.
  */
 @Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
@@ -45,7 +42,6 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenServiceImpl.class);
 
     private final RefreshTokenRepo refreshTokenRepo;
-    private final MembershipService membershipService;
     private final Clock clock;
     private final Duration ttl;
     private final Duration reuseGrace;
@@ -53,15 +49,12 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     /**
      * Creates the service.
      *
-     * @param refreshTokenRepo  the refresh-token rows
-     * @param membershipService reads the access a rotated session still has
-     * @param clock             the clock for issue, expiry and rotation times
-     * @param properties        the auth settings, for the token lifetime and reuse grace period
+     * @param clock            the clock for issue, expiry and rotation times
+     * @param properties       the auth settings, for the token lifetime and reuse grace period
+     * @param refreshTokenRepo the refresh-token rows
      */
-    public RefreshTokenServiceImpl(RefreshTokenRepo refreshTokenRepo, MembershipService membershipService,
-                                   Clock clock, AuthProperties properties) {
+    public RefreshTokenServiceImpl(Clock clock, AuthProperties properties, RefreshTokenRepo refreshTokenRepo) {
         this.refreshTokenRepo = refreshTokenRepo;
-        this.membershipService = membershipService;
         this.clock = clock;
         this.ttl = properties.tokens().refreshTtl();
         this.reuseGrace = properties.tokens().refreshReuseGrace();
@@ -74,8 +67,13 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
 
     @Override
+    public Optional<TokenOwner> owner(String token) {
+        return refreshTokenRepo.findOwnerByTokenHash(RefreshTokenCodec.hash(token));
+    }
+
+    @Override
     @AuthTransactional
-    public Rotation rotate(String token) {
+    public Rotation rotate(String token, @Nullable SessionAccess access) {
         Optional<RefreshToken> found = refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(token));
         if (found.isEmpty()) {
             return new Rejected(AuditOutcome.TOKEN_UNKNOWN, null);
@@ -87,14 +85,14 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             return refused.get();
         }
         TokenOwner owner = current.owner();
-        Optional<SessionAccess> access = membershipService.sessionAccess(owner.userId(), owner.tenantId());
-        if (access.isEmpty()) {
+        if (Objects.isNull(access)) {
             revokeFamily(current, now);
             return new Rejected(AuditOutcome.NO_ACTIVE_MEMBERSHIP, owner);
         }
+        requireOwnedBy(access, owner);
         current.markRotated(now);
         IssuedToken next = store(current.getFamilyId(), owner.userId(), owner.tenantId().value(), now);
-        return new Rotated(next, access.get());
+        return new Rotated(next, access);
     }
 
     @Override
@@ -124,6 +122,20 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             return Optional.of(new Rejected(AuditOutcome.TOKEN_EXPIRED, current.owner()));
         }
         return Optional.empty();
+    }
+
+    /**
+     * Checks that {@code access} was read for {@code owner}, so a token never rotates into another session's access.
+     *
+     * @param access the access the caller read
+     * @param owner  the locked token's owner
+     * @throws IllegalArgumentException when {@code access} is for another user or business
+     */
+    private static void requireOwnedBy(SessionAccess access, TokenOwner owner) {
+        if (!owner.equals(new TokenOwner(access.userId(), access.tenantId()))) {
+            throw new IllegalArgumentException(
+                    String.format(MSG_ACCESS_OWNER_MISMATCH, access.userId(), access.tenantId().value()));
+        }
     }
 
     /**

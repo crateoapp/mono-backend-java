@@ -19,17 +19,11 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtException;
 
 /**
- * Issues and checks business-selection tokens: after a user with several businesses signs in, this short-lived JWT
- * proves the password was already checked, so choosing a business never resends it.
- *
- * <p>Its audience ({@code crateo.auth.tokens.selection-audience}) differs from the API's, and it has no {@code bid}
- * or {@code acl} claims, so {@code platform-security} refuses it as an access token; likewise an access token fails
- * {@code verify}. It is not stored, so it can be used more than once within its lifetime, which only ever leads to
- * tokens for the user's own memberships.
+ * The {@code SelectionTokenService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  *
  * <p>Built by {@code AuthConfiguration}, which keeps its decoder out of the context so it never competes with
- * {@code platform-security}'s {@code JwtDecoder}. The constraints, {@code @Validated} and the method documentation
- * live on {@code SelectionTokenService}.
+ * {@code platform-security}'s {@code JwtDecoder}.
  */
 public class SelectionTokenServiceImpl implements SelectionTokenService {
 

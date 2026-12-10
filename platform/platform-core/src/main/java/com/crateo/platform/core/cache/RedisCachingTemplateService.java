@@ -1,14 +1,29 @@
 package com.crateo.platform.core.cache;
 
+import static com.crateo.platform.core.cache.CacheConstants.CACHE_GENERATION_KEY_FORMAT;
+import static com.crateo.platform.core.cache.CacheConstants.REMOVABLE_KEY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
+import static com.crateo.platform.core.cache.CacheConstants.GENERATION_INDEX;
+import static com.crateo.platform.core.cache.CacheConstants.INVALIDATE_SCRIPT;
 import static com.crateo.platform.core.cache.CacheConstants.MSG_CACHE_TIMEOUT;
+import static com.crateo.platform.core.cache.CacheConstants.NO_GENERATION;
 import static com.crateo.platform.core.cache.CacheConstants.NO_KEYS_REMOVED;
 import static com.crateo.platform.core.cache.CacheConstants.OP_GET;
+import static com.crateo.platform.core.cache.CacheConstants.OP_GET_WITH_GENERATION;
+import static com.crateo.platform.core.cache.CacheConstants.OP_INVALIDATE;
 import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE;
 import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE_BY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.OP_SET;
+import static com.crateo.platform.core.cache.CacheConstants.OP_SET_IF_GENERATION;
+import static com.crateo.platform.core.cache.CacheConstants.SCRIPT_APPLIED;
+import static com.crateo.platform.core.cache.CacheConstants.SET_IF_GENERATION_SCRIPT;
+import static com.crateo.platform.core.cache.CacheConstants.VALUE_INDEX;
 
+import com.crateo.platform.core.cache.GenerationalRead.Hit;
+import com.crateo.platform.core.cache.GenerationalRead.Miss;
+import com.crateo.platform.core.cache.GenerationalRead.Unavailable;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
@@ -18,36 +33,45 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Mono;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * {@code CachingTemplateService} on Redis: values are JSON strings written with {@code SET key value PX ttl}, read
- * with {@code GET}, and removed with {@code UNLINK}, which frees memory off Redis's main thread. Pattern removal walks
- * the keyspace with {@code SCAN}, never {@code KEYS}, so it never blocks Redis for the other instances.
+ * {@code CachingTemplateService} and {@code GenerationalCachingTemplateService} on Redis, as one bean sharing one
+ * client. Values are JSON strings written with {@code SET key value PX ttl}, read with {@code GET}, and removed with
+ * {@code UNLINK}, which frees memory off Redis's main thread. Pattern removal walks the keyspace with {@code SCAN},
+ * never {@code KEYS}, so it never blocks Redis for the other instances.
+ *
+ * <p>Generations: a {@code GenerationalKey}'s counter lives at {@code <key>:gen}. {@code getWithGeneration} reads
+ * value and counter with one {@code MGET}; {@code setIfGeneration} and {@code invalidate} are Lua scripts, so the
+ * check-and-write and the bump-and-unlink are each atomic. All O(1).
  *
  * <p>Uses the reactive client so each call carries its own {@code timeout}: a call still running after it is
  * cancelled and reported as a {@code QueryTimeoutException}. A synchronous call blocks for the result; an
  * {@code async} one is subscribed and left to Lettuce's I/O threads, so no thread pool is needed.
  *
- * <p>Every failure (the store, a timeout, a JSON failure) is caught, logged at error on one line with its type and
- * message and no stack, so an outage can't flood the logs, and reported as a miss. Values are never logged.
+ * <p>Failures are logged at error on one line with their type and message and no stack, so an outage can't flood the
+ * logs. Values are never logged.
  *
- * <p>A plain non-final class, so Spring can proxy it and apply the interface's {@code @Validated} constraints,
- * including the {@code CACHE_KEY_PREFIX} check on every key and pattern; this class doesn't repeat them.
- * {@code @Primary}: a module may register its own {@code CachingTemplateService} under a distinct bean name and inject
- * it with {@code @Qualifier}, while every injection by type still receives this one.
+ * <p>A plain non-final class, so Spring can proxy it and apply both interfaces' {@code @Validated} constraints,
+ * including the key checks; this class doesn't repeat them. {@code @Primary}: a module may register its own
+ * implementation of either interface under a distinct bean name and inject it with {@code @Qualifier}, while every
+ * injection by type still receives this one.
  */
 @Service
 @Primary
-public class RedisCachingTemplateService implements CachingTemplateService {
+public class RedisCachingTemplateService implements CachingTemplateService, GenerationalCachingTemplateService {
 
     private static final Logger log = LoggerFactory.getLogger(RedisCachingTemplateService.class);
+    /** Loaded once; Spring sends {@code EVALSHA} and falls back to {@code EVAL} the first time Redis lacks it. */
+    private static final RedisScript<Long> SET_IF_GENERATION = RedisScript.of(SET_IF_GENERATION_SCRIPT, Long.class);
+    private static final RedisScript<Long> INVALIDATE = RedisScript.of(INVALIDATE_SCRIPT, Long.class);
 
-    private final ReactiveStringRedisTemplate redis;
     private final JsonMapper jsonMapper;
+    private final ReactiveStringRedisTemplate redis;
 
     /**
      * Creates the template on {@code redis}, serialising values with {@code jsonMapper}.
@@ -94,6 +118,46 @@ public class RedisCachingTemplateService implements CachingTemplateService {
         return submit(async, removal, OP_REMOVE_BY_PATTERN, pattern);
     }
 
+    @Override
+    public <T> GenerationalRead<T> getWithGeneration(GenerationalKey key, Class<T> type, Duration timeout) {
+        return readWithGeneration(key.value(), json -> jsonMapper.readValue(json, type), timeout);
+    }
+
+    @Override
+    public <T> GenerationalRead<T> getWithGeneration(GenerationalKey key, TypeReference<T> type, Duration timeout) {
+        return readWithGeneration(key.value(), json -> jsonMapper.readValue(json, type), timeout);
+    }
+
+    @Override
+    public <T> boolean setIfGeneration(
+            boolean async,
+            T data,
+            GenerationalKey key,
+            long generation,
+            Duration ttl,
+            Duration timeout
+    ) {
+        String value = key.value();
+        try {
+            String json = jsonMapper.writeValueAsString(data);
+            List<String> args = List.of(String.valueOf(generation), json, String.valueOf(ttl.toMillis()));
+            Mono<Boolean> write = bounded(runScript(SET_IF_GENERATION, value, args), timeout)
+                    .map(applied -> applied == SCRIPT_APPLIED)
+                    .doOnNext(stored -> logIfRefused(stored, value, generation));
+            return submit(async, write, OP_SET_IF_GENERATION, value);
+        } catch (RuntimeException e) {
+            logFailure(OP_SET_IF_GENERATION, value, e);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean invalidate(GenerationalKey key, Duration generationTtl, Duration timeout) {
+        List<String> args = List.of(String.valueOf(generationTtl.toMillis()));
+        Mono<Boolean> invalidation = bounded(runScript(INVALIDATE, key.value(), args), timeout).thenReturn(true);
+        return submit(false, invalidation, OP_INVALIDATE, key.value());
+    }
+
     /**
      * Runs the write or removal {@code call}. Synchronously, waits and returns its outcome, a failure logged and
      * {@code false}. With {@code async}, subscribes without waiting and returns {@code true}; a later failure is
@@ -138,9 +202,105 @@ public class RedisCachingTemplateService implements CachingTemplateService {
     }
 
     /**
-     * Streams every key matching {@code pattern} with {@code SCAN} and unlinks them in batches of
-     * {@code CACHE_SCAN_BATCH_SIZE}, one batch at a time, so neither call blocks Redis. O(n) in the keyspace,
-     * O(batch) memory.
+     * Reads the value under {@code key} and its generation counter with one {@code MGET}. A value is parsed with
+     * {@code parser}; an absent or unreadable one is a {@code Miss} carrying the generation. A store failure, or a
+     * counter that isn't a number, is {@code Unavailable}, since no write-back could be guarded then. Failures are
+     * logged.
+     *
+     * @param key     the key
+     * @param parser  converts the stored JSON to the value
+     * @param timeout how long to wait for the store
+     * @param <T>     the value type
+     * @return the read
+     */
+    private <T> GenerationalRead<T> readWithGeneration(String key, Function<String, T> parser, Duration timeout) {
+        try {
+            List<String> reply = bounded(redis.opsForValue().multiGet(List.of(key, generationKey(key))), timeout)
+                    .blockOptional()
+                    .orElseThrow();
+            long generation = entry(reply, GENERATION_INDEX).map(Long::parseLong).orElse(NO_GENERATION);
+            return entry(reply, VALUE_INDEX)
+                    .flatMap(json -> parse(key, json, parser))
+                    .<GenerationalRead>map(Hit::new)
+                    .orElseGet(() -> new Miss(generation));
+        } catch (RuntimeException e) {
+            logFailure(OP_GET_WITH_GENERATION, key, e);
+            return new Unavailable();
+        }
+    }
+
+    /**
+     * Parses {@code json} with {@code parser}; a JSON {@code null} is empty, and a value that can't be read is logged
+     * and empty, so the caller reloads it and overwrites it.
+     *
+     * @param key    the key it was read from, for the log
+     * @param json   the stored JSON
+     * @param parser converts the JSON to the value
+     * @param <T>    the value type
+     * @return the value, or empty
+     */
+    private static <T> Optional<T> parse(String key, String json, Function<String, T> parser) {
+        try {
+            return Optional.ofNullable(parser.apply(json));
+        } catch (RuntimeException e) {
+            logFailure(OP_GET_WITH_GENERATION, key, e);
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Returns the {@code MGET} reply's element at {@code index}, which Redis leaves null for a missing key.
+     *
+     * @param reply the reply
+     * @param index the element's position
+     * @return the element, or empty when its key was missing
+     */
+    private static Optional<String> entry(List<String> reply, int index) {
+        return Optional.ofNullable(reply.get(index));
+    }
+
+    /**
+     * Runs {@code script} on {@code key} and its generation counter ({@code KEYS[1]} and {@code KEYS[2]}).
+     *
+     * @param script the script
+     * @param key    the value's key
+     * @param args   the script's {@code ARGV}
+     * @return the script's reply
+     */
+    private Mono<Long> runScript(RedisScript<Long> script, String key, List<String> args) {
+        return redis.execute(script, List.of(key, generationKey(key)), args).next();
+    }
+
+    /**
+     * Logs at info a write-back refused because {@code key} was invalidated after it was read, which is how the
+     * generation check keeps stale data out, not a failure.
+     *
+     * @param stored     whether the script stored the value
+     * @param key        the key
+     * @param generation the generation the write-back expected
+     */
+    private static void logIfRefused(boolean stored, String key, long generation) {
+        if (!stored) {
+            log.info("Cache {} skipped for {}: invalidated since generation {}", OP_SET_IF_GENERATION, key, generation);
+        }
+    }
+
+    /**
+     * Returns the key of {@code key}'s generation counter.
+     *
+     * @param key the value's key
+     * @return the counter's key
+     */
+    private static String generationKey(String key) {
+        return String.format(CACHE_GENERATION_KEY_FORMAT, key);
+    }
+
+    /**
+     * Streams every key matching {@code pattern} with {@code SCAN}, skips generational keys and their counters
+     * (any key failing {@code CACHE_PATTERN_REGEX}), and unlinks the rest in batches of
+     * {@code CACHE_SCAN_BATCH_SIZE}, one batch at a time, so neither call blocks Redis. Skipping matters: a deleted
+     * counter resets the generation, which would let a write-back from before an {@code invalidate} through. O(n) in
+     * the keyspace, O(batch) memory.
      *
      * @param pattern the glob pattern
      * @return how many keys were removed, once the walk completes
@@ -148,6 +308,7 @@ public class RedisCachingTemplateService implements CachingTemplateService {
     private Mono<Long> unlinkMatching(String pattern) {
         ScanOptions options = ScanOptions.scanOptions().match(pattern).count(CACHE_SCAN_BATCH_SIZE).build();
         return redis.scan(options)
+                .filter(key -> REMOVABLE_KEY_PATTERN.matcher(key).matches())
                 .buffer(CACHE_SCAN_BATCH_SIZE)
                 .concatMap(batch -> redis.unlink(batch.toArray(String[]::new)))
                 .reduce(NO_KEYS_REMOVED, Long::sum);

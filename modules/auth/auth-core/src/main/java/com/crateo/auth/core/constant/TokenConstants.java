@@ -66,6 +66,8 @@ public final class TokenConstants {
     public static final String MSG_DUPLICATE_SIGNING_KEY = "More than one signing key is named %s";
     public static final String MSG_SAME_AUDIENCE =
             "The business-selection audience must differ from the access-token audience %s";
+    public static final String MSG_ACCESS_OWNER_MISMATCH =
+            "Session access of user %s in business %s does not belong to the refresh token's owner";
     /** Client-visible detail of {@code AUTH_INVALID_REFRESH_TOKEN}. */
     public static final String DETAIL_INVALID_REFRESH_TOKEN = "Your session has ended; sign in again";
 

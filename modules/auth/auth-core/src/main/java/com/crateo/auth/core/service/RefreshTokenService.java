@@ -4,6 +4,7 @@ import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LEN
 
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.Rotation;
+import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.ConstraintViolationException;
@@ -12,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -39,18 +41,31 @@ public interface RefreshTokenService {
     IssuedToken issue(@NotNull UUID userId, @NotNull TenantId tenantId);
 
     /**
+     * Returns who {@code token} belongs to, without locking its row, so the caller can read the session's access
+     * before {@code rotate} opens its transaction.
+     *
+     * @param token the refresh token the client sent
+     * @return the owner, or empty when the token is unknown
+     * @throws ConstraintViolationException when {@code token} is blank or too long
+     */
+    Optional<TokenOwner> owner(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token);
+
+    /**
      * Exchanges {@code token} for the next token of its family, holding the token's row lock until commit so two
      * requests with the same token are decided one after the other. Checks, in order: the token is known, its family
      * is not revoked, it was not used before (a use within the grace period is a client retry and is refused without
-     * harm; a later one revokes the family), it has not expired, and the user still has an active membership in the
-     * business (otherwise the family is revoked). Then marks it rotated and issues the next token, with the access the
-     * new access token must carry.
+     * harm; a later one revokes the family), it has not expired, and {@code access} is present (otherwise the user
+     * has no active membership in the business, and the family is revoked). Then marks it rotated and issues the next
+     * token, returned with {@code access}.
      *
-     * @param token the refresh token the client sent
-     * @return {@code Rotated} with the next token and the current access, or {@code Rejected} with the reason
+     * @param token  the refresh token the client sent
+     * @param access the access the new access token must carry, read for {@code owner(token)} before this call; null
+     *               when the owner has none
+     * @return {@code Rotated} with the next token and {@code access}, or {@code Rejected} with the reason
      * @throws ConstraintViolationException when {@code token} is blank or too long
+     * @throws IllegalArgumentException     when {@code access} is for another user or business than the token
      */
-    Rotation rotate(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token);
+    Rotation rotate(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token, @Nullable SessionAccess access);
 
     /**
      * Revokes the whole family of {@code token}, as at sign-out. An unknown token changes nothing.

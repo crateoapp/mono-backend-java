@@ -18,11 +18,8 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.stereotype.Service;
 
 /**
- * Issues access tokens (design doc §8): RS256 JWTs, 15 minutes by default, with the claims
- * {@code platform-security}'s {@code CrateoJwtConverter} reads: {@code sub}, {@code bid}, {@code acl}, {@code av},
- * plus {@code iss}, {@code aud}, {@code iat}, {@code exp} and a unique {@code jti}.
- *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code AccessTokenService}.
+ * The {@code AccessTokenService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  */
 @Service
 public class AccessTokenServiceImpl implements AccessTokenService {

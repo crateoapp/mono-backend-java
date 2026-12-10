@@ -34,6 +34,11 @@ import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_AUD
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_TOKEN_TTL_SECONDS;
 import static com.crateo.auth.core.constant.TokenConstants.SIGNING_KEY_TO_STRING_FORMAT;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_ENABLED;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_TIMEOUT;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_TTL;
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MILLIS;
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
 import static com.crateo.platform.core.retention.RetentionConstants.MAX_RETENTION_BATCH_SIZE;
@@ -64,6 +69,7 @@ import org.springframework.validation.annotation.Validated;
  * @param rateLimit     sign-in and refresh limits per IP, and the lockout per email
  * @param refreshCookie the cookie that carries the web app's refresh token
  * @param cleanup       the nightly job that deletes expired refresh tokens and clears old client IPs
+ * @param accessCache   the Redis cache of each user's access
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -73,8 +79,25 @@ public record AuthProperties(
         @DefaultValue @Valid @NotNull Password password,
         @DefaultValue @Valid @NotNull RateLimit rateLimit,
         @DefaultValue @Valid @NotNull RefreshCookie refreshCookie,
-        @DefaultValue @Valid @NotNull Cleanup cleanup
+        @DefaultValue @Valid @NotNull Cleanup cleanup,
+        @DefaultValue @Valid @NotNull AccessCache accessCache
 ) {
+
+    /**
+     * The Redis cache of each user's access ({@code MembershipService.activeAccess}).
+     *
+     * @param enabled {@code false} reads MySQL on every call; invalidation still runs, so other instances stay right
+     * @param ttl     how long an entry lives; every access change invalidates it, so this only bounds a lost
+     *                invalidation
+     * @param timeout how long one cache call waits for Redis before the read goes to MySQL instead
+     */
+    public record AccessCache(
+            @DefaultValue(DEFAULT_ACCESS_CACHE_ENABLED) boolean enabled,
+            @DefaultValue(DEFAULT_ACCESS_CACHE_TTL) @NotNull @DurationMin(seconds = MIN_CACHE_TTL_SECONDS) Duration ttl,
+            @DefaultValue(DEFAULT_ACCESS_CACHE_TIMEOUT) @NotNull @DurationMin(millis = MIN_CACHE_TIMEOUT_MILLIS)
+            Duration timeout
+    ) {
+    }
 
     /**
      * Token lifetimes, issuer and audiences.
