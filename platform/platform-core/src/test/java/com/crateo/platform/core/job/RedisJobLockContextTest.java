@@ -15,10 +15,10 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 /**
- * Tests {@code JobLockConfiguration}: it provides the lock on the context's Redis client, and the lock's arguments
- * are checked by method validation before Redis is called.
+ * Tests the {@code RedisJobLock} component: Spring builds it on the context's Redis client, and its arguments are
+ * checked by method validation before Redis is called.
  */
-class JobLockConfigurationTest {
+class RedisJobLockContextTest {
 
     private static final String KEY = "crateo:platform:job:TEST_JOB";
     private static final String TOKEN = "token";
@@ -27,7 +27,7 @@ class JobLockConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withBean(StringRedisTemplate.class, () -> mock(StringRedisTemplate.class))
-            .withUserConfiguration(JobLockConfiguration.class);
+            .withUserConfiguration(RedisJobLock.class);
 
     /**
      * Verifies the context has exactly one {@code RedisJobLock}.

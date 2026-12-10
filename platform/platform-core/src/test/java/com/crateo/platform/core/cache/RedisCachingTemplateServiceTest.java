@@ -1,0 +1,392 @@
+package com.crateo.platform.core.cache;
+
+import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
+import static com.crateo.platform.core.cache.CacheConstants.NO_KEYS_REMOVED;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.slf4j.LoggerFactory;
+import org.springframework.data.redis.RedisConnectionFailureException;
+import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.ReactiveValueOperations;
+import org.springframework.data.redis.core.ScanOptions;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+import reactor.core.publisher.Sinks;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Tests {@code RedisCachingTemplateService} against a mocked reactive Redis client: what each call sends, how Redis's
+ * answers become a result, and that every failure (a store failure, a timeout, an unserialisable or unreadable value)
+ * is logged and reported as {@code false} or empty, never thrown. A store failure is logged on one line, anything else
+ * with its stack. Argument constraints run only through the Spring proxy, so
+ * {@code RedisCachingTemplateServiceContextTest} covers them; {@code RedisCachingTemplateServiceIntegrationTest}
+ * covers a real Redis.
+ */
+class RedisCachingTemplateServiceTest {
+
+    private static final String KEY = "crateo:test:cache:value";
+    private static final String PATTERN = "crateo:test:cache:*";
+    private static final String FOREIGN_PATTERN = "other:*";
+    private static final String REDIS_DOWN = "Redis is down";
+    private static final String NOT_JSON = "{not json";
+    private static final String JSON_NULL = "null";
+    private static final String MAP_JSON = "{\"a\":1}";
+    private static final String MAP_ENTRY_KEY = "a";
+    private static final String SERIALISE_FAILURE = "cannot serialise";
+    /** One numbered key under {@code PATTERN}. */
+    private static final String KEY_FORMAT = "crateo:test:cache:%d";
+    private static final long ONE_KEY = 1L;
+    private static final Duration TTL = Duration.ofSeconds(MIN_CACHE_TTL_SECONDS);
+    /** Short, so the tests that wait it out stay fast. */
+    private static final Duration TIMEOUT = Duration.ofMillis(50);
+    private static final CachedValue VALUE = new CachedValue("name", 3);
+
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
+    private final Logger logger = (Logger) LoggerFactory.getLogger(RedisCachingTemplateService.class);
+    private final ListAppender<ILoggingEvent> appender = new ListAppender<>();
+
+    private ReactiveStringRedisTemplate redis;
+    private ReactiveValueOperations<String, String> values;
+    private RedisCachingTemplateService redisCachingTemplateService;
+
+    /**
+     * Mocks Redis's value operations, builds the service on them, and captures its log.
+     */
+    @BeforeEach
+    @SuppressWarnings("unchecked")
+    void setUp() {
+        redis = mock(ReactiveStringRedisTemplate.class);
+        values = mock(ReactiveValueOperations.class);
+        when(redis.opsForValue()).thenReturn(values);
+        redisCachingTemplateService = new RedisCachingTemplateService(redis, jsonMapper);
+        appender.start();
+        logger.addAppender(appender);
+    }
+
+    /**
+     * Stops capturing the log, so no other test sees it.
+     */
+    @AfterEach
+    void restoreLog() {
+        logger.detachAppender(appender);
+    }
+
+    /**
+     * Verifies {@code set} writes the value's JSON under the key with the TTL, and reports Redis's acknowledgement.
+     */
+    @Test
+    void setWritesJsonWithTtl() {
+        when(values.set(KEY, jsonMapper.writeValueAsString(VALUE), TTL)).thenReturn(Mono.just(true));
+
+        assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isTrue();
+        verify(values).set(KEY, jsonMapper.writeValueAsString(VALUE), TTL);
+        assertThat(appender.list).isEmpty();
+    }
+
+    /**
+     * Verifies a write Redis answers with {@code false}, or with nothing, is reported as not stored.
+     */
+    @Test
+    void setNotAcknowledgedIsFalse() {
+        when(values.set(eq(KEY), anyString(), eq(TTL))).thenReturn(Mono.just(false), Mono.empty());
+
+        assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
+        assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
+    }
+
+    /**
+     * Verifies a failed synchronous write is {@code false} and logged on one line, without a stack.
+     */
+    @Test
+    void setStoreFailureIsFalseAndLoggedOnOneLine() {
+        when(values.set(eq(KEY), anyString(), eq(TTL)))
+                .thenReturn(Mono.error(new RedisConnectionFailureException(REDIS_DOWN)));
+
+        assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
+        assertLoggedOnOneLine();
+    }
+
+    /**
+     * Verifies a write still running at the timeout is cancelled, {@code false}, and logged on one line.
+     */
+    @Test
+    void slowSetIsCancelledAndFalse() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        when(values.set(eq(KEY), anyString(), eq(TTL)))
+                .thenReturn(Mono.<Boolean>never().doOnCancel(() -> cancelled.set(true)));
+
+        assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
+        assertThat(cancelled).isTrue();
+        assertLoggedOnOneLine();
+    }
+
+    /**
+     * Verifies a value that can't be serialised is {@code false}, logged with its stack, and never sent to Redis,
+     * even for an {@code async} write.
+     */
+    @Test
+    void unserialisableValueIsFalseAndNeverSent() {
+        assertThat(redisCachingTemplateService.set(new Unserialisable(), KEY, TTL, TIMEOUT)).isFalse();
+        assertThat(redisCachingTemplateService.set(true, new Unserialisable(), KEY, TTL, TIMEOUT)).isFalse();
+
+        verifyNoInteractions(values);
+        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorWithStack);
+    }
+
+    /**
+     * Verifies an {@code async} write returns {@code true} before Redis answers, and a failure that comes later is
+     * still logged.
+     */
+    @Test
+    void asyncSetReturnsAtOnceAndLogsLaterFailure() {
+        Sinks.One<Boolean> reply = Sinks.one();
+        when(values.set(eq(KEY), anyString(), eq(TTL))).thenReturn(reply.asMono());
+
+        assertThat(redisCachingTemplateService.set(true, VALUE, KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(appender.list).isEmpty();
+
+        reply.tryEmitError(new RedisConnectionFailureException(REDIS_DOWN));
+        assertLoggedOnOneLine();
+    }
+
+    /**
+     * Verifies {@code get} reads the JSON under the key as the given class.
+     */
+    @Test
+    void getReadsClass() {
+        when(values.get(KEY)).thenReturn(Mono.just(jsonMapper.writeValueAsString(VALUE)));
+
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).contains(VALUE);
+    }
+
+    /**
+     * Verifies {@code get} reads the JSON under the key as the given generic type.
+     */
+    @Test
+    void getReadsTypeReference() {
+        when(values.get(KEY)).thenReturn(Mono.just(MAP_JSON));
+
+        Optional<Map<String, Long>> read = redisCachingTemplateService.get(KEY, new TypeReference<>() {
+        }, TIMEOUT);
+
+        assertThat(read).contains(Map.of(MAP_ENTRY_KEY, ONE_KEY));
+    }
+
+    /**
+     * Verifies a missing key and a stored JSON {@code null} are both empty, without a log.
+     */
+    @Test
+    void missingOrNullValueIsEmpty() {
+        when(values.get(KEY)).thenReturn(Mono.empty(), Mono.just(JSON_NULL));
+
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
+        assertThat(appender.list).isEmpty();
+    }
+
+    /**
+     * Verifies a stored value that isn't readable as the type is empty and logged with its stack.
+     */
+    @Test
+    void unreadableValueIsEmptyAndLoggedWithStack() {
+        when(values.get(KEY)).thenReturn(Mono.just(NOT_JSON));
+
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
+        assertThat(appender.list).singleElement().satisfies(RedisCachingTemplateServiceTest::assertErrorWithStack);
+    }
+
+    /**
+     * Verifies a failed read is empty and logged on one line.
+     */
+    @Test
+    void getStoreFailureIsEmpty() {
+        when(values.get(KEY)).thenReturn(Mono.error(new RedisConnectionFailureException(REDIS_DOWN)));
+
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
+        assertLoggedOnOneLine();
+    }
+
+    /**
+     * Verifies a read still running at the timeout is cancelled and empty.
+     */
+    @Test
+    void slowGetIsCancelledAndEmpty() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        when(values.get(KEY)).thenReturn(Mono.<String>never().doOnCancel(() -> cancelled.set(true)));
+
+        assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
+        assertThat(cancelled).isTrue();
+        assertLoggedOnOneLine();
+    }
+
+    /**
+     * Verifies {@code remove} unlinks the key and is {@code true} whether or not it existed.
+     */
+    @Test
+    void removeUnlinksKey() {
+        when(redis.unlink(KEY)).thenReturn(Mono.just(ONE_KEY), Mono.just(NO_KEYS_REMOVED));
+
+        assertThat(redisCachingTemplateService.remove(KEY, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.remove(KEY, TIMEOUT)).isTrue();
+        verify(redis, times(2)).unlink(KEY);
+    }
+
+    /**
+     * Verifies a failed synchronous removal is {@code false}, while an {@code async} one returns {@code true} and logs
+     * the failure.
+     */
+    @Test
+    void removeFailureIsFalseUnlessAsync() {
+        when(redis.unlink(KEY)).thenReturn(Mono.error(new RedisConnectionFailureException(REDIS_DOWN)));
+
+        assertThat(redisCachingTemplateService.remove(KEY, TIMEOUT)).isFalse();
+        assertThat(redisCachingTemplateService.remove(true, KEY, TIMEOUT)).isTrue();
+        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+    }
+
+    /**
+     * Verifies {@code removeByPattern} scans with the pattern and the batch size, unlinks the matches one batch at a
+     * time, and logs how many keys went.
+     */
+    @Test
+    void removeByPatternUnlinksInBatches() {
+        long matches = CACHE_SCAN_BATCH_SIZE + ONE_KEY;
+        when(redis.scan(any(ScanOptions.class))).thenReturn(Flux.fromIterable(keys(matches)));
+        when(redis.unlink(any(String[].class)))
+                .thenReturn(Mono.just((long) CACHE_SCAN_BATCH_SIZE), Mono.just(ONE_KEY));
+
+        assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isTrue();
+
+        ArgumentCaptor<ScanOptions> options = ArgumentCaptor.forClass(ScanOptions.class);
+        verify(redis).scan(options.capture());
+        assertThat(options.getValue().getPattern()).isEqualTo(PATTERN);
+        assertThat(options.getValue().getCount()).isEqualTo(CACHE_SCAN_BATCH_SIZE);
+        verify(redis, times(2)).unlink(any(String[].class));
+        assertThat(appender.list).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.INFO);
+            assertThat(event.getArgumentArray()).startsWith(matches);
+        });
+    }
+
+    /**
+     * Verifies a pattern matching nothing unlinks nothing and is {@code true}.
+     */
+    @Test
+    void removeByPatternWithNoMatchesIsTrue() {
+        when(redis.scan(any(ScanOptions.class))).thenReturn(Flux.empty());
+
+        assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isTrue();
+        verify(redis, never()).unlink(any(String[].class));
+    }
+
+    /**
+     * Verifies a pattern outside {@code CACHE_KEY_PREFIX} is refused, sync or {@code async}, without asking Redis.
+     */
+    @Test
+    void foreignPatternIsRefused() {
+        assertThat(redisCachingTemplateService.removeByPattern(FOREIGN_PATTERN, TIMEOUT)).isFalse();
+        assertThat(redisCachingTemplateService.removeByPattern(true, FOREIGN_PATTERN, TIMEOUT)).isFalse();
+
+        verifyNoInteractions(redis);
+        assertThat(appender.list).hasSize(2).allSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+    }
+
+    /**
+     * Verifies a failed scan is {@code false} synchronously, {@code true} with {@code async}, and logged both times.
+     */
+    @Test
+    void removeByPatternFailureIsFalseUnlessAsync() {
+        when(redis.scan(any(ScanOptions.class)))
+                .thenReturn(Flux.error(new RedisConnectionFailureException(REDIS_DOWN)));
+
+        assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isFalse();
+        assertThat(redisCachingTemplateService.removeByPattern(true, PATTERN, TIMEOUT)).isTrue();
+        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+    }
+
+    /**
+     * Lists {@code count} keys under the test pattern.
+     *
+     * @param count how many keys
+     * @return the keys
+     */
+    private static List<String> keys(long count) {
+        return LongStream.range(0, count).mapToObj(i -> String.format(KEY_FORMAT, i)).toList();
+    }
+
+    /**
+     * Asserts the only captured log event is a one-line error.
+     */
+    private void assertLoggedOnOneLine() {
+        assertThat(appender.list).singleElement().satisfies(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+    }
+
+    /**
+     * Asserts {@code event} is an error logged without a stack, as a store failure is.
+     *
+     * @param event the log event
+     */
+    private static void assertErrorOnOneLine(ILoggingEvent event) {
+        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+        assertThat(event.getThrowableProxy()).isNull();
+    }
+
+    /**
+     * Asserts {@code event} is an error logged with its stack, as an unexpected failure is.
+     *
+     * @param event the log event
+     */
+    private static void assertErrorWithStack(ILoggingEvent event) {
+        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+        assertThat(event.getThrowableProxy()).isNotNull();
+    }
+
+    /**
+     * A cached value.
+     *
+     * @param name  a text field
+     * @param count a number field
+     */
+    record CachedValue(String name, int count) {
+    }
+
+    /**
+     * A value Jackson can't serialise: its only property throws.
+     */
+    static class Unserialisable {
+
+        /**
+         * Fails, so serialising the object fails.
+         *
+         * @return never
+         */
+        public String getValue() {
+            throw new IllegalStateException(SERIALISE_FAILURE);
+        }
+    }
+}

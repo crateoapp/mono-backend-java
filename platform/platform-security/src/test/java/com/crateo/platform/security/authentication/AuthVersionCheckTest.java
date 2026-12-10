@@ -1,94 +1,90 @@
 package com.crateo.platform.security.authentication;
 
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MILLIS;
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 import static com.crateo.platform.security.SecurityConstants.MSG_TOKEN_REVOKED;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.AUTH_VERSION;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.USER_ID;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.expectValidationFailure;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.principal;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.crateo.platform.core.cache.CachingTemplateService;
 import java.time.Duration;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Optional;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
-import org.springframework.dao.QueryTimeoutException;
-import org.springframework.data.redis.RedisConnectionFailureException;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
-import org.springframework.data.redis.core.ReactiveValueOperations;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
-import reactor.core.publisher.Mono;
 
 /**
- * Tests the immediate-revocation check: a newer stored version refuses the token; no version, an equal or older one,
- * a disabled check, or a Redis that can't answer in time accepts it.
+ * Tests the immediate-revocation check against a mocked {@code CachingTemplateService}: a newer stored version refuses
+ * the token; no version (none stored, or a cache that can't answer), an equal or older one, or a disabled check
+ * accepts it. How Redis failures, timeouts and unreadable values become an empty read is covered by
+ * {@code RedisCachingTemplateServiceTest}.
  */
 class AuthVersionCheckTest {
 
     private static final String KEY = String.format(AUTH_VERSION_KEY_FORMAT, USER_ID);
-    private static final String NEWER = String.valueOf(AUTH_VERSION + 1);
-    private static final String SAME = String.valueOf(AUTH_VERSION);
-    private static final String OLDER = String.valueOf(AUTH_VERSION - 1);
-    private static final String NOT_A_NUMBER = "abc";
-    private static final String REDIS_DOWN = "Redis is down";
-    /** Short, so the test that waits it out stays fast. */
     private static final Duration TIMEOUT = Duration.ofMillis(50);
+    private static final Duration FLOOR_TIMEOUT = Duration.ofMillis(MIN_CACHE_TIMEOUT_MILLIS);
+    private static final Duration UNDER_FLOOR_TIMEOUT = Duration.ofMillis(MIN_CACHE_TIMEOUT_MILLIS - 1);
 
-    private ReactiveStringRedisTemplate redis;
-    private ReactiveValueOperations<String, String> values;
+    private CachingTemplateService cachingTemplateService;
 
     /**
-     * Mocks Redis's value operations.
+     * Mocks the cache.
      */
     @BeforeEach
-    @SuppressWarnings("unchecked")
     void setUp() {
-        redis = mock(ReactiveStringRedisTemplate.class);
-        values = mock(ReactiveValueOperations.class);
-        when(redis.opsForValue()).thenReturn(values);
+        cachingTemplateService = mock(CachingTemplateService.class);
     }
 
     /**
-     * Verifies a token issued before AuthModule bumped the user's version is refused.
+     * Verifies a token issued before AuthModule bumped the user's version is refused, and that the version is read
+     * under the user's key with the configured timeout.
      */
     @Test
     void newerStoredVersionRefusesToken() {
-        when(values.get(KEY)).thenReturn(Mono.just(NEWER));
+        when(cachingTemplateService.get(KEY, Long.class, TIMEOUT)).thenReturn(Optional.of(AUTH_VERSION + 1));
         AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
         assertThatThrownBy(() -> authVersionCheck.requireCurrent(principal))
                 .isInstanceOf(InvalidBearerTokenException.class)
                 .hasMessage(MSG_TOKEN_REVOKED);
+        verify(cachingTemplateService).get(KEY, Long.class, TIMEOUT);
     }
 
     /**
-     * Lists Redis answers that accept the token.
+     * Lists cache answers that accept the token.
      *
-     * @return the answer: an equal or older version, or none stored
+     * @return the answer: an equal or older version, or none (not stored, or the cache couldn't answer)
      */
     static Stream<Arguments> acceptedVersions() {
-        return Stream.of(Arguments.of(Mono.just(SAME)), Arguments.of(Mono.just(OLDER)), Arguments.of(Mono.empty()));
+        return Stream.of(
+                Arguments.of(Optional.of(AUTH_VERSION)),
+                Arguments.of(Optional.of(AUTH_VERSION - 1)),
+                Arguments.of(Optional.empty()));
     }
 
     /**
      * Verifies an equal or older stored version, or none at all, accepts the token.
      *
-     * @param stored Redis's answer
+     * @param stored the cache's answer
      */
     @ParameterizedTest
     @MethodSource("acceptedVersions")
-    void currentTokenIsAccepted(Mono<String> stored) {
-        when(values.get(KEY)).thenReturn(stored);
+    void currentTokenIsAccepted(Optional<Long> stored) {
+        when(cachingTemplateService.get(KEY, Long.class, TIMEOUT)).thenReturn(stored);
         AuthVersionCheck authVersionCheck = enabledCheck();
         CrateoPrincipal principal = principal();
 
@@ -96,85 +92,42 @@ class AuthVersionCheckTest {
     }
 
     /**
-     * Lists the ways Redis can fail to answer.
-     *
-     * @return the failure the Redis read ends with
+     * Verifies a disabled check accepts every token without asking the cache.
      */
-    static Stream<Arguments> unanswerable() {
-        return Stream.of(
-                Arguments.of(new RedisConnectionFailureException(REDIS_DOWN)),
-                Arguments.of(new QueryTimeoutException(REDIS_DOWN)));
-    }
-
-    /**
-     * Verifies the token is accepted, falling back to its lifetime, when Redis is down or reports a timeout.
-     *
-     * @param failure the failure the Redis read ends with
-     */
-    @ParameterizedTest
-    @MethodSource("unanswerable")
-    void redisFailureAcceptsToken(RuntimeException failure) {
-        when(values.get(KEY)).thenReturn(Mono.error(failure));
-        AuthVersionCheck authVersionCheck = enabledCheck();
+    @Test
+    void disabledCheckDoesNotAskCache() {
+        AuthVersionCheck authVersionCheck = new AuthVersionCheck(cachingTemplateService, false, TIMEOUT);
         CrateoPrincipal principal = principal();
 
         assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
+        verifyNoInteractions(cachingTemplateService);
     }
 
     /**
-     * Verifies a Redis that never answers costs the request no more than the timeout: the read is cancelled and the
-     * token accepted.
+     * Verifies a timeout at the cache's floor is accepted.
      */
     @Test
-    void slowRedisIsCancelledAndAcceptsToken() {
-        AtomicBoolean cancelled = new AtomicBoolean();
-        when(values.get(KEY)).thenReturn(Mono.<String>never().doOnCancel(() -> cancelled.set(true)));
-        AuthVersionCheck authVersionCheck = enabledCheck();
-        CrateoPrincipal principal = principal();
-
-        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
-        assertThat(cancelled).isTrue();
+    void floorTimeoutIsAccepted() {
+        assertThatCode(() -> new AuthVersionCheck(cachingTemplateService, true, FLOOR_TIMEOUT))
+                .doesNotThrowAnyException();
     }
 
     /**
-     * Verifies a stored value that isn't a number is treated like a Redis failure: the token is accepted.
+     * Verifies a timeout under the cache's floor, which the cache would refuse on every request and so silently turn
+     * revocation off, is refused at startup. The {@code null} principal check runs only through the Spring proxy, so
+     * {@code MethodValidationTest} covers it.
      */
     @Test
-    void malformedStoredVersionAcceptsToken() {
-        when(values.get(KEY)).thenReturn(Mono.just(NOT_A_NUMBER));
-        AuthVersionCheck authVersionCheck = enabledCheck();
-        CrateoPrincipal principal = principal();
-
-        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
+    void underFloorTimeoutIsRefused() {
+        expectValidationFailure(() -> new AuthVersionCheck(cachingTemplateService, true, UNDER_FLOOR_TIMEOUT));
     }
 
     /**
-     * Verifies a disabled check accepts every token without asking Redis.
-     */
-    @Test
-    void disabledCheckDoesNotAskRedis() {
-        AuthVersionCheck authVersionCheck = new AuthVersionCheck(redis, false, TIMEOUT);
-        CrateoPrincipal principal = principal();
-
-        assertThatCode(() -> authVersionCheck.requireCurrent(principal)).doesNotThrowAnyException();
-        verifyNoInteractions(redis);
-    }
-
-    /**
-     * Verifies a zero timeout, which would silently turn revocation off, is refused. The {@code null} principal check
-     * runs only through the Spring proxy, so {@code MethodValidationTest} covers it.
-     */
-    @Test
-    void zeroTimeoutIsRefused() {
-        expectValidationFailure(() -> new AuthVersionCheck(redis, true, Duration.ZERO));
-    }
-
-    /**
-     * Creates an enabled check on the mocked Redis.
+     * Creates an enabled check on the mocked cache.
      *
      * @return the check
      */
     private AuthVersionCheck enabledCheck() {
-        return new AuthVersionCheck(redis, true, TIMEOUT);
+        return new AuthVersionCheck(cachingTemplateService, true, TIMEOUT);
     }
 }

@@ -18,7 +18,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests {@code OutboxFactory}: what it builds is tied to the given module and pool. Argument constraints run only
- * through the Spring proxy, so {@code OutboxConfigurationTest} covers them.
+ * through the Spring proxy, so {@code OutboxFactoryContextTest} covers them.
  */
 class OutboxFactoryTest {
 

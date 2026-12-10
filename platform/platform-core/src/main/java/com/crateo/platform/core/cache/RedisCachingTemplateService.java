@@ -193,7 +193,8 @@ public class RedisCachingTemplateService implements CachingTemplateService {
 
     /**
      * Logs a failed {@code operation} on {@code key} at error: one line for a store failure, so an outage can't flood
-     * the logs, and the full stack for anything unexpected.
+     * the logs, and the full stack for anything unexpected. The one-line form describes {@code e} through a supplier,
+     * so the text is built only when error logging is on.
      *
      * @param operation the operation that failed
      * @param key       the key or pattern it was for
@@ -201,7 +202,12 @@ public class RedisCachingTemplateService implements CachingTemplateService {
      */
     private static void logFailure(String operation, String key, Throwable e) {
         if (e instanceof DataAccessException) {
-            log.error("Cache {} failed for {}: {}", operation, key, e.toString());
+            log.atError()
+                    .setMessage("Cache {} failed for {}: {}")
+                    .addArgument(operation)
+                    .addArgument(key)
+                    .addArgument(e::toString)
+                    .log();
             return;
         }
         log.error("Cache {} failed for {}", operation, key, e);
