@@ -32,8 +32,8 @@
 
         <!-- Test: a real Redis for the filter-chain test's revocation check -->
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test-containers</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

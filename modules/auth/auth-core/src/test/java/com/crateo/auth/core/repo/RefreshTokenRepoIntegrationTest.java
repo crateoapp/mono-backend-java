@@ -1,10 +1,10 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
-import static com.crateo.auth.core.AuthTestFixtures.INTEGRATION;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.entity.AppUser;
@@ -12,6 +12,7 @@ import com.crateo.auth.core.entity.RefreshToken;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.auth.core.util.RefreshTokenCodec;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
@@ -33,8 +34,8 @@ class RefreshTokenRepoIntegrationTest {
     private static final Duration STEP = Duration.ofMinutes(1);
     private static final int CLEANUP_LIMIT = 2;
 
-    private final AuthDatabase authDatabase = AuthDatabase.get();
-    private final RefreshTokenRepo refreshTokenRepo = authDatabase.repository(RefreshTokenRepo.class);
+    private final ModuleDatabase moduleDatabase = AuthDatabase.get();
+    private final RefreshTokenRepo refreshTokenRepo = moduleDatabase.repository(RefreshTokenRepo.class);
 
     private final UUID familyId = Ids.newId();
     private final UUID userId = Ids.newId();
@@ -46,8 +47,8 @@ class RefreshTokenRepoIntegrationTest {
      */
     @BeforeEach
     void seedUser() {
-        authDatabase.deleteAll();
-        authDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.deleteAll();
+        moduleDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW));
     }
 
     /**
@@ -56,9 +57,9 @@ class RefreshTokenRepoIntegrationTest {
     @Test
     void findByTokenHashReturnsMatchingRow() {
         RefreshToken saved = token(familyId, TOKEN, NOW.plus(REFRESH_TTL));
-        authDatabase.persist(saved, token(familyId, OTHER_TOKEN, NOW.plus(REFRESH_TTL)));
+        moduleDatabase.persist(saved, token(familyId, OTHER_TOKEN, NOW.plus(REFRESH_TTL)));
 
-        RefreshToken found = authDatabase.inTransaction(
+        RefreshToken found = moduleDatabase.inTransaction(
                 () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow());
 
         assertThat(found.getId()).isEqualTo(saved.getId());
@@ -78,7 +79,7 @@ class RefreshTokenRepoIntegrationTest {
      */
     @Test
     void findByTokenHashIsEmptyForUnknownHash() {
-        authDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)));
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)));
 
         assertThat(exists(OTHER_TOKEN)).isFalse();
     }
@@ -88,16 +89,16 @@ class RefreshTokenRepoIntegrationTest {
      */
     @Test
     void markRotatedIsSaved() {
-        authDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)));
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)));
         Instant rotatedAt = NOW.plus(STEP);
 
-        authDatabase.inTransaction(() -> {
+        moduleDatabase.inTransaction(() -> {
             RefreshToken loaded = refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow();
             loaded.markRotated(rotatedAt);
             return loaded;
         });
 
-        RefreshToken found = authDatabase.inTransaction(
+        RefreshToken found = moduleDatabase.inTransaction(
                 () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow());
         assertThat(found.getRotatedAt()).isEqualTo(rotatedAt);
         assertThat(found.isRotated()).isTrue();
@@ -109,14 +110,14 @@ class RefreshTokenRepoIntegrationTest {
      */
     @Test
     void revokeFamilyRevokesOnlyUnrevokedRowsOfTheFamily() {
-        authDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)),
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)),
                 token(familyId, OTHER_TOKEN, NOW.plus(REFRESH_TTL)),
                 token(Ids.newId(), THIRD_TOKEN, NOW.plus(REFRESH_TTL)));
-        authDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, NOW));
-        authDatabase.persist(token(familyId, FOURTH_TOKEN, NOW.plus(REFRESH_TTL)));
+        moduleDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, NOW));
+        moduleDatabase.persist(token(familyId, FOURTH_TOKEN, NOW.plus(REFRESH_TTL)));
         Instant later = NOW.plus(STEP);
 
-        int revoked = authDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, later));
+        int revoked = moduleDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, later));
 
         assertThat(revoked).isOne();
         assertThat(revokedAt(TOKEN)).isEqualTo(NOW);
@@ -131,12 +132,12 @@ class RefreshTokenRepoIntegrationTest {
      */
     @Test
     void deleteExpiredDeletesOldestExpiredUpToLimit() {
-        authDatabase.persist(token(familyId, TOKEN, NOW.minus(STEP.multipliedBy(3))),
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.minus(STEP.multipliedBy(3))),
                 token(familyId, OTHER_TOKEN, NOW.minus(STEP.multipliedBy(2))),
                 token(familyId, THIRD_TOKEN, NOW.minus(STEP)),
                 token(familyId, FOURTH_TOKEN, NOW));
 
-        int deleted = authDatabase.inTransaction(() -> refreshTokenRepo.deleteExpired(NOW, CLEANUP_LIMIT));
+        int deleted = moduleDatabase.inTransaction(() -> refreshTokenRepo.deleteExpired(NOW, CLEANUP_LIMIT));
 
         assertThat(deleted).isEqualTo(CLEANUP_LIMIT);
         assertThat(exists(TOKEN)).isFalse();
@@ -164,7 +165,7 @@ class RefreshTokenRepoIntegrationTest {
      * @return its {@code revokedAt}, or {@code null} while live
      */
     private Instant revokedAt(String raw) {
-        return authDatabase.inTransaction(
+        return moduleDatabase.inTransaction(
                 () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(raw)).orElseThrow().getRevokedAt());
     }
 
@@ -175,7 +176,7 @@ class RefreshTokenRepoIntegrationTest {
      * @return {@code true} when the row exists
      */
     private boolean exists(String raw) {
-        return authDatabase.inTransaction(
+        return moduleDatabase.inTransaction(
                 () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(raw)).isPresent());
     }
 }

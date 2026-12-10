@@ -71,7 +71,8 @@ class RateLimitConfigurationTest {
      */
     @Test
     void refusesNonStandaloneTopology() {
-        when(details.getSentinel()).thenReturn(mock(DataRedisConnectionDetails.Sentinel.class));
+        DataRedisConnectionDetails.Sentinel sentinel = mock(DataRedisConnectionDetails.Sentinel.class);
+        when(details.getSentinel()).thenReturn(sentinel);
 
         assertThatIllegalStateException().isThrownBy(this::build).withMessage(MSG_REDIS_TOPOLOGY_UNSUPPORTED);
     }

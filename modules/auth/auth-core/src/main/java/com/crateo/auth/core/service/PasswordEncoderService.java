@@ -11,7 +11,7 @@ import org.springframework.validation.annotation.Validated;
 /**
  * Hashes and checks passwords with Argon2id ({@code AuthConfiguration.passwordEncoder}). Each hash takes
  * {@code crateo.auth.password.memory-kib} of memory, so only {@code max-concurrent} run at once (one per CPU core by
- * default, as Keycloak does); a caller that can't get a slot within {@code max-wait} gets {@code AUTH_SIGN_IN_BUSY}
+ * default); a caller that can't get a slot within {@code max-wait} gets {@code AUTH_SIGN_IN_BUSY}
  * instead of piling up memory.
  *
  * <p>{@code matchDummy} lets a sign-in for an unknown email spend the same time as one with a wrong password, so the

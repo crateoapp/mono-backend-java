@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.crateo</groupId>
+        <artifactId>crateo-backend</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>platform-test-containers</artifactId>
+    <name>Crateo :: Platform :: Test Containers</name>
+    <description>Test support with no platform dependency, so platform-core's own tests can use it: the integration tag and the shared MySQL and Redis containers. Add it with test scope only.</description>
+
+    <dependencies>
+        <!-- Compile scope here so every module that adds this one (test scope) gets them; versions managed by Spring Boot -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-mysql</artifactId>
+        </dependency>
+    </dependencies>
+</project>

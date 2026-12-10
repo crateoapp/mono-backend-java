@@ -7,13 +7,13 @@ public final class PasswordConstants {
 
     /* ---------- Settings (crateo.auth.password.*) ---------- */
     /**
-     * Argon2id as Keycloak ships it since 25.0, and one of OWASP's equivalent settings: 7 MiB, 5 iterations,
-     * parallelism 1. Less memory per hash than OWASP's 19 MiB option, for the same resistance.
+     * Argon2id at one of OWASP's equivalent settings: 7 MiB, 5 iterations, parallelism 1. Less memory per hash
+     * than OWASP's 19 MiB option, for the same resistance.
      */
     public static final String DEFAULT_PASSWORD_MEMORY_KIB = "7168";
     public static final String DEFAULT_PASSWORD_ITERATIONS = "5";
     public static final String DEFAULT_PASSWORD_PARALLELISM = "1";
-    /** Zero means one hash at a time per CPU core, as Keycloak does. */
+    /** Zero means one hash at a time per CPU core. */
     public static final String DEFAULT_PASSWORD_MAX_CONCURRENT = "0";
     /** How long a sign-in waits for a hashing slot before it gets {@code AUTH_SIGN_IN_BUSY}. */
     public static final String DEFAULT_PASSWORD_MAX_WAIT = "2s";

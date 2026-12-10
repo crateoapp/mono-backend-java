@@ -64,15 +64,10 @@
             <artifactId>spring-boot-starter-opentelemetry</artifactId>
         </dependency>
 
-        <!-- Persistence integration tests against a real MySQL (versions managed by Spring Boot) -->
+        <!-- Persistence and Redis integration tests: the shared containers and Testcontainers -->
         <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.testcontainers</groupId>
-            <artifactId>testcontainers-mysql</artifactId>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test-containers</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -1,9 +1,12 @@
 package com.crateo.platform.core.job;
 
-import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.job.TestJob.TTL;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.crateo.platform.test.containers.RedisContainer;
+import com.crateo.platform.test.containers.TestContainers;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -13,10 +16,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Proves {@code RedisJobLock} on a real Redis: one holder at a time, the TTL is set, and only the holder's token
@@ -26,14 +27,11 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 class RedisJobLockIntegrationTest {
 
-    private static final String REDIS_IMAGE = "redis:7.4-alpine";
-    private static final int REDIS_PORT = 6379;
     private static final String KEY = "crateo:platform:job:TEST_JOB";
     private static final String OTHER_TOKEN = "someone-else";
 
     @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE)).withExposedPorts(REDIS_PORT);
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     private static LettuceConnectionFactory connections;
     private static StringRedisTemplate redis;

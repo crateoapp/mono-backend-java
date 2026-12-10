@@ -14,12 +14,12 @@ import org.springframework.data.repository.Repository;
  * specified") and the context would fail. The scope covers only this startup work: queries still run in whatever
  * scope their caller sets, and a malformed {@code @Query} still fails at startup.
  *
- * @param <T>  the repository type
- * @param <S>  the entity type
- * @param <ID> the entity's id type
+ * @param <T> the repository type
+ * @param <S> the entity type
+ * @param <I> the entity's id type
  */
-public class SystemScopedJpaRepositoryFactoryBean<T extends Repository<S, ID>, S, ID>
-        extends JpaRepositoryFactoryBean<T, S, ID> {
+public class SystemScopedJpaRepositoryFactoryBean<T extends Repository<S, I>, S, I>
+        extends JpaRepositoryFactoryBean<T, S, I> {
 
     /**
      * Creates the factory bean for {@code repositoryInterface}, as Spring Data does for each repository it finds.

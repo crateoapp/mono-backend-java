@@ -1,9 +1,10 @@
 package com.crateo.persistence;
 
-import static com.crateo.AppTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_VALIDATE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -20,6 +21,7 @@ import com.crateo.platform.core.retention.RetainedTable;
 import com.crateo.platform.core.retention.RetentionJob;
 import com.crateo.platform.core.retention.RetentionProperties;
 import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.test.containers.TestContainers;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import java.lang.reflect.Method;
@@ -84,8 +86,6 @@ import org.testcontainers.utility.MountableFile;
 @Testcontainers
 class ModulePersistenceWiringTest {
 
-    private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final int MYSQL_PORT = 3306;
     private static final Path INIT_SCRIPT = Path.of("..", "infra", "mysql", "init", "01-crateo-schemas.sql");
     /** World-readable: MySQL's entrypoint runs init scripts as the {@code mysql} user, whatever the host file mode. */
     private static final int INIT_SCRIPT_MODE = 0644;
@@ -128,7 +128,7 @@ class ModulePersistenceWiringTest {
             + " UUID(), UNHEX(SHA2('request', 256)), NULL, ?)";
 
     @Container
-    private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE)
+    private static final MySQLContainer MYSQL = TestContainers.mysql()
             .withCopyFileToContainer(MountableFile.forHostPath(INIT_SCRIPT, INIT_SCRIPT_MODE), INIT_SCRIPT_TARGET);
 
     private final ApplicationContext context;

@@ -1,13 +1,16 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.AuthTestFixtures.INTEGRATION;
 import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.test.containers.RedisContainer;
+import com.crateo.platform.test.containers.TestContainers;
 import io.github.bucket4j.BucketConfiguration;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.RedisURI;
@@ -17,10 +20,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Runs {@code RateLimitBuckets} against a real Redis: Bucket4j's compare-and-swap buckets over Lettuce share their
@@ -33,8 +34,6 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 class RateLimitBucketsIntegrationTest {
 
-    private static final String REDIS_IMAGE = "redis:7.4-alpine";
-    private static final int REDIS_PORT = 6379;
     private static final int CAPACITY = 2;
     private static final Duration REFILL_PERIOD = Duration.ofHours(1);
     private static final Duration REDIS_TIMEOUT = Duration.ofSeconds(2);
@@ -44,8 +43,7 @@ class RateLimitBucketsIntegrationTest {
             .build();
 
     @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE)).withExposedPorts(REDIS_PORT);
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     private static RedisClient client;
 

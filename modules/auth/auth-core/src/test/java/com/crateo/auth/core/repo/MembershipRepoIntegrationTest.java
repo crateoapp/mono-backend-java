@@ -1,10 +1,10 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
-import static com.crateo.auth.core.AuthTestFixtures.INTEGRATION;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.entity.AppUser;
@@ -14,6 +14,7 @@ import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,8 +37,8 @@ class MembershipRepoIntegrationTest {
     private static final String PARAM_ID = "id";
     private static final String ACTIVE = MembershipStatus.ACTIVE.name();
 
-    private final AuthDatabase authDatabase = AuthDatabase.get();
-    private final MembershipRepo membershipRepo = authDatabase.repository(MembershipRepo.class);
+    private final ModuleDatabase moduleDatabase = AuthDatabase.get();
+    private final MembershipRepo membershipRepo = moduleDatabase.repository(MembershipRepo.class);
 
     private final UUID userId = Ids.newId();
     private final UUID otherUserId = Ids.newId();
@@ -50,8 +51,8 @@ class MembershipRepoIntegrationTest {
      */
     @BeforeEach
     void seedUsers() {
-        authDatabase.deleteAll();
-        authDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW),
+        moduleDatabase.deleteAll();
+        moduleDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW),
                 new AppUser(otherUserId, OTHER_EMAIL, PASSWORD_HASH, NOW));
     }
 
@@ -67,7 +68,7 @@ class MembershipRepoIntegrationTest {
         saveRole(membershipId, businessId, locationId, Role.SALES);
         saveRole(otherMembershipId, otherBusinessId, ALL_LOCATIONS_ID, Role.MANAGER);
 
-        List<MembershipGrant> grants = authDatabase.inTransaction(() -> membershipRepo.findGrants(userId, ACTIVE));
+        List<MembershipGrant> grants = moduleDatabase.inTransaction(() -> membershipRepo.findGrants(userId, ACTIVE));
 
         assertThat(grants).containsExactlyInAnyOrder(
                 new MembershipGrant(businessId, ALL_LOCATIONS_ID, Role.OWNER.name()),
@@ -87,7 +88,7 @@ class MembershipRepoIntegrationTest {
         UUID otherUsersId = saveMembership(otherUserId, businessId);
         saveRole(otherUsersId, businessId, ALL_LOCATIONS_ID, Role.OWNER);
 
-        List<MembershipGrant> grants = authDatabase.inTransaction(() -> membershipRepo.findGrants(userId, ACTIVE));
+        List<MembershipGrant> grants = moduleDatabase.inTransaction(() -> membershipRepo.findGrants(userId, ACTIVE));
 
         assertThat(grants).isEmpty();
     }
@@ -102,7 +103,7 @@ class MembershipRepoIntegrationTest {
         saveRole(membershipId, businessId, locationId, Role.ACCOUNTANT);
         saveRole(otherMembershipId, otherBusinessId, ALL_LOCATIONS_ID, Role.OWNER);
 
-        List<MembershipGrant> grants = authDatabase.inTransaction(
+        List<MembershipGrant> grants = moduleDatabase.inTransaction(
                 () -> membershipRepo.findSessionGrants(userId, ACTIVE, businessId));
 
         assertThat(grants).containsExactly(
@@ -118,7 +119,7 @@ class MembershipRepoIntegrationTest {
         saveRole(membershipId, businessId, ALL_LOCATIONS_ID, Role.OWNER);
         deactivate(membershipId);
 
-        List<MembershipGrant> grants = authDatabase.inTransaction(
+        List<MembershipGrant> grants = moduleDatabase.inTransaction(
                 () -> membershipRepo.findSessionGrants(userId, ACTIVE, businessId));
 
         assertThat(grants).isEmpty();
@@ -132,8 +133,8 @@ class MembershipRepoIntegrationTest {
         UUID membershipId = saveMembership(userId, businessId);
         UUID roleId = saveRole(membershipId, businessId, locationId, Role.PROCUREMENT);
 
-        Membership membership = authDatabase.inTransaction(() -> membershipRepo.findById(membershipId).orElseThrow());
-        MembershipRole role = authDatabase.inTransaction(() -> authDatabase.find(MembershipRole.class, roleId));
+        Membership membership = moduleDatabase.inTransaction(() -> membershipRepo.findById(membershipId).orElseThrow());
+        MembershipRole role = moduleDatabase.inTransaction(() -> moduleDatabase.find(MembershipRole.class, roleId));
 
         assertThat(membership.getId()).isEqualTo(membershipId);
         assertThat(membership.getBusinessId()).isEqualTo(businessId);
@@ -158,7 +159,7 @@ class MembershipRepoIntegrationTest {
      */
     private UUID saveMembership(UUID memberId, UUID business) {
         UUID id = Ids.newId();
-        authDatabase.persist(new Membership(id, business, memberId, NOW));
+        moduleDatabase.persist(new Membership(id, business, memberId, NOW));
         return id;
     }
 
@@ -173,7 +174,7 @@ class MembershipRepoIntegrationTest {
      */
     private UUID saveRole(UUID membershipId, UUID business, UUID location, Role role) {
         UUID id = Ids.newId();
-        authDatabase.persist(new MembershipRole(id, membershipId, business, location, role));
+        moduleDatabase.persist(new MembershipRole(id, membershipId, business, location, role));
         return id;
     }
 
@@ -183,7 +184,7 @@ class MembershipRepoIntegrationTest {
      * @param membershipId the membership
      */
     private void deactivate(UUID membershipId) {
-        authDatabase.execute(DEACTIVATE_JPQL,
+        moduleDatabase.execute(DEACTIVATE_JPQL,
                 Map.of(PARAM_STATUS, MembershipStatus.DEACTIVATED.name(), PARAM_ID, membershipId));
     }
 }

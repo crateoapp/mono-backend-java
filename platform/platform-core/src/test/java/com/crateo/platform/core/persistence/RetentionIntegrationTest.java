@@ -1,16 +1,18 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.moduleSettings;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_CRON;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.core.retention.RetainedTable;
 import com.crateo.platform.core.retention.RetentionCleaner;
 import com.crateo.platform.core.retention.RetentionProperties;
+import com.crateo.platform.test.containers.TestContainers;
 import com.zaxxer.hikari.HikariDataSource;
 import java.time.Clock;
 import java.time.Duration;
@@ -43,8 +45,6 @@ import org.testcontainers.mysql.MySQLContainer;
 @Testcontainers
 class RetentionIntegrationTest {
 
-    private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String MODULE = "retention";
     private static final String SCHEMA = "crateo_retention";
@@ -87,7 +87,7 @@ class RetentionIntegrationTest {
     private static final String OLDEST_OUTBOX_SQL = "SELECT MIN(created_at) FROM outbox_event";
 
     @Container
-    private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
+    private static final MySQLContainer MYSQL = TestContainers.mysql();
 
     private static HikariDataSource dataSource;
     private static JdbcTemplate jdbc;

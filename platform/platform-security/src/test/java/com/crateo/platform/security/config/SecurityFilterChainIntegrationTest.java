@@ -10,12 +10,13 @@ import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_FORBIDDEN;
 import static com.crateo.platform.security.SecurityConstants.DETAIL_UNAUTHENTICATED;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.AUDIENCE;
-import static com.crateo.platform.security.testsupport.SecurityTestConstants.INTEGRATION;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.ISSUER;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.KEY_ID;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.OTHER_AUDIENCE;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.OTHER_ISSUER;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.OTHER_KEY_ID;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -34,6 +35,8 @@ import com.crateo.platform.security.SecurityConstants;
 import com.crateo.platform.security.testsupport.JwksServer;
 import com.crateo.platform.security.testsupport.TestTokens;
 import com.crateo.platform.security.web.SecurityProblemDetailsHandler;
+import com.crateo.platform.test.containers.RedisContainer;
+import com.crateo.platform.test.containers.TestContainers;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jwt.JWTClaimsSet;
 import io.lettuce.core.RedisURI;
@@ -77,10 +80,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.WebApplicationContext;
-import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
 
 /**
  * Drives the real security filter chain with real RS256 tokens, keys served from a local JWKS endpoint, and a real
@@ -93,7 +94,6 @@ import org.testcontainers.utility.DockerImageName;
 @Testcontainers
 class SecurityFilterChainIntegrationTest {
 
-    private static final String REDIS_IMAGE = "redis:7.4-alpine";
     private static final String JWK_SET_URI_PROPERTY = "crateo.security.jwt.jwk-set-uri";
     private static final String ISSUER_PROPERTY = "crateo.security.jwt.issuer";
     private static final String AUDIENCE_PROPERTY = "crateo.security.jwt.audience";
@@ -103,7 +103,6 @@ class SecurityFilterChainIntegrationTest {
     private static final String REDIS_PORT_PROPERTY = "spring.data.redis.port";
     /** No OpenTelemetry collector runs in tests. */
     private static final String OTLP_METRICS_PROPERTY = "management.otlp.metrics.export.enabled";
-    private static final int REDIS_PORT = 6379;
     private static final String WHOAMI_PATH = "/api/v1/probe/whoami";
     private static final String DENIED_PATH = "/api/v1/probe/denied";
     private static final String ADJUST_PATH = "/api/v1/probe/stock/{locationId}/adjust";
@@ -137,8 +136,7 @@ class SecurityFilterChainIntegrationTest {
     private static final JwksServer JWKS = new JwksServer(TOKENS.jwks());
 
     @Container
-    private static final GenericContainer<?> REDIS =
-            new GenericContainer<>(DockerImageName.parse(REDIS_IMAGE)).withExposedPorts(REDIS_PORT);
+    private static final RedisContainer REDIS = TestContainers.redis();
 
     @Autowired
     private WebApplicationContext context;

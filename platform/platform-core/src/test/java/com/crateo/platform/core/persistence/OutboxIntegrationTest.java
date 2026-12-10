@@ -1,12 +1,13 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_NO_MODULE_TRANSACTION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ENTITY_PACKAGE;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.ROOT_USER;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.moduleSettings;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -18,6 +19,7 @@ import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.test.containers.TestContainers;
 import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -53,8 +55,6 @@ import tools.jackson.databind.json.JsonMapper;
 @Testcontainers
 class OutboxIntegrationTest {
 
-    private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String MODULE = "outbox";
     private static final String SCHEMA = "crateo_outbox";
@@ -86,7 +86,7 @@ class OutboxIntegrationTest {
     private static final int NO_ROWS = 0;
 
     @Container
-    private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
+    private static final MySQLContainer MYSQL = TestContainers.mysql();
 
     private static ModulePersistenceFactory modulePersistenceFactory;
     private static HikariDataSource dataSource;

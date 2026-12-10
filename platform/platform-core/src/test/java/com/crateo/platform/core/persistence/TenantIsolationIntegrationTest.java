@@ -1,9 +1,10 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.createModuleSchema;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.defaultPool;
 import static com.crateo.platform.core.persistence.PersistenceTestFixtures.moduleSettings;
+import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
+import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -12,6 +13,7 @@ import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.persistence.tenantentity.TenantNote;
 import com.crateo.platform.core.persistence.tenantentity.TenantNoteRepo;
 import com.crateo.platform.core.tenant.TenantContext;
+import com.crateo.platform.test.containers.TestContainers;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
 import java.sql.Connection;
@@ -54,8 +56,6 @@ import org.testcontainers.mysql.MySQLContainer;
 @Testcontainers
 class TenantIsolationIntegrationTest {
 
-    private static final String MYSQL_IMAGE = "mysql:8.4";
-    private static final int MYSQL_PORT = 3306;
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String MODULE = "tenancy";
     private static final String SCHEMA = "crateo_tenancy";
@@ -69,7 +69,7 @@ class TenantIsolationIntegrationTest {
     private static final String HIBERNATE_NO_TENANT = "no tenant identifier specified";
 
     @Container
-    private static final MySQLContainer MYSQL = new MySQLContainer(MYSQL_IMAGE);
+    private static final MySQLContainer MYSQL = TestContainers.mysql();
 
     private static HikariDataSource dataSource;
     private static LocalContainerEntityManagerFactoryBean entityManagerFactory;

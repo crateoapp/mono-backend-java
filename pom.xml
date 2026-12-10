@@ -41,8 +41,11 @@
         <jacoco.version>0.8.16</jacoco.version>
         <sonar-maven-plugin.version>5.9.0.7382</sonar-maven-plugin.version>
         <!-- Every module reads coverage from crateo-app's aggregate report, which includes all modules' tests -->
-        <!-- CI tooling (e.g. the coverage-gate script) is not application code: still analysed, but not counted for coverage -->
-        <sonar.coverage.exclusions>**/.github/**</sonar.coverage.exclusions>
+        <!--
+            CI tooling (e.g. the coverage-gate script) and the test-support modules (platform-test*, used only by other
+            modules' tests) are not application code: still analysed, but not counted for coverage.
+        -->
+        <sonar.coverage.exclusions>**/.github/**,**/platform/platform-test*/**</sonar.coverage.exclusions>
         <sonar.coverage.jacoco.xmlReportPaths>${maven.multiModuleProjectDirectory}/crateo-app/target/site/jacoco-aggregate/jacoco.xml</sonar.coverage.jacoco.xmlReportPaths>
         <!--
             JUnit tags Surefire skips. Tests tagged "integration" start Docker containers (MySQL, a full app boot), so a
@@ -90,8 +93,10 @@
 
     <modules>
         <module>platform/platform-contracts</module>
+        <module>platform/platform-test-containers</module>
         <module>platform/platform-core</module>
         <module>platform/platform-security</module>
+        <module>platform/platform-test</module>
         <module>modules/auth/auth-api</module>
         <module>modules/auth/auth-core</module>
         <module>modules/customer/customer-api</module>
@@ -128,6 +133,17 @@
             <dependency>
                 <groupId>com.crateo</groupId>
                 <artifactId>platform-security</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <!-- Test support; only ever added with <scope>test</scope> -->
+            <dependency>
+                <groupId>com.crateo</groupId>
+                <artifactId>platform-test-containers</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.crateo</groupId>
+                <artifactId>platform-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
