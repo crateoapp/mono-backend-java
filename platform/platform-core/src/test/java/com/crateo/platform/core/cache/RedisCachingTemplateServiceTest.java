@@ -29,6 +29,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.ReactiveValueOperations;
@@ -36,22 +37,22 @@ import org.springframework.data.redis.core.ScanOptions;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
+import tools.jackson.core.exc.StreamReadException;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.DatabindException;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests {@code RedisCachingTemplateService} against a mocked reactive Redis client: what each call sends, how Redis's
  * answers become a result, and that every failure (a store failure, a timeout, an unserialisable or unreadable value)
- * is logged and reported as {@code false} or empty, never thrown. A store failure is logged on one line, anything else
- * with its stack. Argument constraints run only through the Spring proxy, so
- * {@code RedisCachingTemplateServiceContextTest} covers them; {@code RedisCachingTemplateServiceIntegrationTest}
- * covers a real Redis.
+ * is logged on one line with its type and without a stack, and reported as {@code false} or empty, never thrown.
+ * Argument constraints run only through the Spring proxy, so {@code RedisCachingTemplateServiceContextTest} covers
+ * them; {@code RedisCachingTemplateServiceIntegrationTest} covers a real Redis.
  */
 class RedisCachingTemplateServiceTest {
 
     private static final String KEY = "crateo:test:cache:value";
     private static final String PATTERN = "crateo:test:cache:*";
-    private static final String FOREIGN_PATTERN = "other:*";
     private static final String REDIS_DOWN = "Redis is down";
     private static final String NOT_JSON = "{not json";
     private static final String JSON_NULL = "null";
@@ -61,6 +62,8 @@ class RedisCachingTemplateServiceTest {
     /** One numbered key under {@code PATTERN}. */
     private static final String KEY_FORMAT = "crateo:test:cache:%d";
     private static final long ONE_KEY = 1L;
+    /** The failure log's arguments are operation, key, failure type, message: the type is the third. */
+    private static final int FAILURE_TYPE_ARGUMENT = 2;
     private static final Duration TTL = Duration.ofSeconds(MIN_CACHE_TTL_SECONDS);
     /** Short, so the tests that wait it out stay fast. */
     private static final Duration TIMEOUT = Duration.ofMillis(50);
@@ -128,7 +131,7 @@ class RedisCachingTemplateServiceTest {
                 .thenReturn(Mono.error(new RedisConnectionFailureException(REDIS_DOWN)));
 
         assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
-        assertLoggedOnOneLine();
+        assertLoggedOnOneLine(RedisConnectionFailureException.class);
     }
 
     /**
@@ -142,11 +145,11 @@ class RedisCachingTemplateServiceTest {
 
         assertThat(redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT)).isFalse();
         assertThat(cancelled).isTrue();
-        assertLoggedOnOneLine();
+        assertLoggedOnOneLine(QueryTimeoutException.class);
     }
 
     /**
-     * Verifies a value that can't be serialised is {@code false}, logged with its stack, and never sent to Redis,
+     * Verifies a value that can't be serialised is {@code false}, logged on one line, and never sent to Redis,
      * even for an {@code async} write.
      */
     @Test
@@ -155,7 +158,7 @@ class RedisCachingTemplateServiceTest {
         assertThat(redisCachingTemplateService.set(true, new Unserialisable(), KEY, TTL, TIMEOUT)).isFalse();
 
         verifyNoInteractions(values);
-        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorWithStack);
+        assertLoggedTwiceOnOneLine(DatabindException.class);
     }
 
     /**
@@ -171,7 +174,7 @@ class RedisCachingTemplateServiceTest {
         assertThat(appender.list).isEmpty();
 
         reply.tryEmitError(new RedisConnectionFailureException(REDIS_DOWN));
-        assertLoggedOnOneLine();
+        assertLoggedOnOneLine(RedisConnectionFailureException.class);
     }
 
     /**
@@ -210,14 +213,14 @@ class RedisCachingTemplateServiceTest {
     }
 
     /**
-     * Verifies a stored value that isn't readable as the type is empty and logged with its stack.
+     * Verifies a stored value that isn't readable as the type is empty and logged on one line.
      */
     @Test
-    void unreadableValueIsEmptyAndLoggedWithStack() {
+    void unreadableValueIsEmptyAndLoggedOnOneLine() {
         when(values.get(KEY)).thenReturn(Mono.just(NOT_JSON));
 
         assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
-        assertThat(appender.list).singleElement().satisfies(RedisCachingTemplateServiceTest::assertErrorWithStack);
+        assertLoggedOnOneLine(StreamReadException.class);
     }
 
     /**
@@ -228,7 +231,7 @@ class RedisCachingTemplateServiceTest {
         when(values.get(KEY)).thenReturn(Mono.error(new RedisConnectionFailureException(REDIS_DOWN)));
 
         assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
-        assertLoggedOnOneLine();
+        assertLoggedOnOneLine(RedisConnectionFailureException.class);
     }
 
     /**
@@ -241,7 +244,7 @@ class RedisCachingTemplateServiceTest {
 
         assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).isEmpty();
         assertThat(cancelled).isTrue();
-        assertLoggedOnOneLine();
+        assertLoggedOnOneLine(QueryTimeoutException.class);
     }
 
     /**
@@ -266,7 +269,7 @@ class RedisCachingTemplateServiceTest {
 
         assertThat(redisCachingTemplateService.remove(KEY, TIMEOUT)).isFalse();
         assertThat(redisCachingTemplateService.remove(true, KEY, TIMEOUT)).isTrue();
-        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+        assertLoggedTwiceOnOneLine(RedisConnectionFailureException.class);
     }
 
     /**
@@ -305,18 +308,6 @@ class RedisCachingTemplateServiceTest {
     }
 
     /**
-     * Verifies a pattern outside {@code CACHE_KEY_PREFIX} is refused, sync or {@code async}, without asking Redis.
-     */
-    @Test
-    void foreignPatternIsRefused() {
-        assertThat(redisCachingTemplateService.removeByPattern(FOREIGN_PATTERN, TIMEOUT)).isFalse();
-        assertThat(redisCachingTemplateService.removeByPattern(true, FOREIGN_PATTERN, TIMEOUT)).isFalse();
-
-        verifyNoInteractions(redis);
-        assertThat(appender.list).hasSize(2).allSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
-    }
-
-    /**
      * Verifies a failed scan is {@code false} synchronously, {@code true} with {@code async}, and logged both times.
      */
     @Test
@@ -326,7 +317,7 @@ class RedisCachingTemplateServiceTest {
 
         assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isFalse();
         assertThat(redisCachingTemplateService.removeByPattern(true, PATTERN, TIMEOUT)).isTrue();
-        assertThat(appender.list).hasSize(2).allSatisfy(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+        assertLoggedTwiceOnOneLine(RedisConnectionFailureException.class);
     }
 
     /**
@@ -340,30 +331,35 @@ class RedisCachingTemplateServiceTest {
     }
 
     /**
-     * Asserts the only captured log event is a one-line error.
+     * Asserts the only captured log event is a one-line error naming {@code failure}.
+     *
+     * @param failure the type of the failure logged
      */
-    private void assertLoggedOnOneLine() {
-        assertThat(appender.list).singleElement().satisfies(RedisCachingTemplateServiceTest::assertErrorOnOneLine);
+    private void assertLoggedOnOneLine(Class<? extends Throwable> failure) {
+        assertThat(appender.list).singleElement().satisfies(event -> assertErrorOnOneLine(event, failure));
     }
 
     /**
-     * Asserts {@code event} is an error logged without a stack, as a store failure is.
+     * Asserts exactly two log events were captured, the sync and the {@code async} call's, each a one-line error
+     * naming {@code failure}.
      *
-     * @param event the log event
+     * @param failure the type of the failure logged
      */
-    private static void assertErrorOnOneLine(ILoggingEvent event) {
+    private void assertLoggedTwiceOnOneLine(Class<? extends Throwable> failure) {
+        assertThat(appender.list).hasSize(2).allSatisfy(event -> assertErrorOnOneLine(event, failure));
+    }
+
+    /**
+     * Asserts {@code event} is an error logged without a stack, as every failure is, naming {@code failure} by its
+     * simple class name.
+     *
+     * @param event   the log event
+     * @param failure the type of the failure logged
+     */
+    private static void assertErrorOnOneLine(ILoggingEvent event, Class<? extends Throwable> failure) {
         assertThat(event.getLevel()).isEqualTo(Level.ERROR);
         assertThat(event.getThrowableProxy()).isNull();
-    }
-
-    /**
-     * Asserts {@code event} is an error logged with its stack, as an unexpected failure is.
-     *
-     * @param event the log event
-     */
-    private static void assertErrorWithStack(ILoggingEvent event) {
-        assertThat(event.getLevel()).isEqualTo(Level.ERROR);
-        assertThat(event.getThrowableProxy()).isNotNull();
+        assertThat(event.getArgumentArray()[FAILURE_TYPE_ARGUMENT]).isEqualTo(failure.getSimpleName());
     }
 
     /**

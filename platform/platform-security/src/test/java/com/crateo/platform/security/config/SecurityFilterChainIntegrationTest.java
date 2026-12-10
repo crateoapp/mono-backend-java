@@ -28,6 +28,7 @@ import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.core.actor.CurrentActor;
+import com.crateo.platform.core.cache.CachingTemplateService;
 import com.crateo.platform.core.cache.RedisCachingTemplateService;
 import com.crateo.platform.core.config.ClockConfiguration;
 import com.crateo.platform.core.tenant.TenantContext;
@@ -148,6 +149,9 @@ class SecurityFilterChainIntegrationTest {
 
     @Autowired
     private StringRedisTemplate redis;
+
+    @Autowired
+    private CachingTemplateService cachingTemplateService;
 
     private MockMvc mvc;
     private UUID userId;
@@ -456,12 +460,14 @@ class SecurityFilterChainIntegrationTest {
     }
 
     /**
-     * Stores the user's current authorization version, as AuthModule does when it revokes access.
+     * Stores the user's current authorization version under the key {@code getKey} builds, as AuthModule does when it
+     * revokes access.
      *
      * @param version the version
      */
     private void storeAuthVersion(long version) {
-        redis.opsForValue().set(String.format(AUTH_VERSION_KEY_FORMAT, userId), String.valueOf(version));
+        String key = cachingTemplateService.getKey(String.format(AUTH_VERSION_KEY_FORMAT, userId));
+        redis.opsForValue().set(key, String.valueOf(version));
     }
 
     /**

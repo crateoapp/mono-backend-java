@@ -1,10 +1,12 @@
 package com.crateo.platform.core.cache;
 
+import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_PREFIX;
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MILLIS;
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import jakarta.validation.ConstraintViolationException;
 import java.time.Duration;
@@ -20,13 +22,18 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tests the {@code RedisCachingTemplateService} component in a minimal Spring context: it is the {@code @Primary}
- * {@code CachingTemplateService}, proxied so the interface's constraints (blank keys, {@code null}s, a TTL or timeout
- * under its floor) are checked before Redis is called, the {@code async} overloads included. Redis is a mock that is
- * never reached.
+ * {@code CachingTemplateService}, proxied so the interface's constraints (blank keys or keys outside
+ * {@code CACHE_KEY_PREFIX}, {@code null}s, a TTL or timeout under its floor) are checked before Redis is called, the
+ * {@code async} overloads included; and {@code getKey} adds the prefix. Redis is a mock that is never reached.
  */
 class RedisCachingTemplateServiceContextTest {
 
     private static final String KEY = "crateo:test:cache:value";
+    /** A key without {@code CACHE_KEY_PREFIX}, as a caller passes it to {@code getKey}. */
+    private static final String UNPREFIXED_KEY = "test:cache:value";
+    /** What {@code getKey} returns for a key that already has the prefix: it is added again, never skipped. */
+    private static final String DOUBLE_PREFIXED_KEY = "crateo:crateo:test:cache:value";
+    private static final String FOREIGN_PATTERN = "other:*";
     private static final String BLANK = "   ";
     private static final String VALUE = "value";
     private static final String OTHER_BEAN = "otherCachingTemplateService";
@@ -66,6 +73,60 @@ class RedisCachingTemplateServiceContextTest {
     }
 
     /**
+     * Verifies {@code getKey} puts {@code CACHE_KEY_PREFIX} in front of the key, even one that already has it.
+     */
+    @Test
+    void getKeyAddsPrefix() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            assertThat(cachingTemplateService.getKey(UNPREFIXED_KEY)).isEqualTo(KEY).startsWith(CACHE_KEY_PREFIX);
+            assertThat(cachingTemplateService.getKey(KEY)).isEqualTo(DOUBLE_PREFIXED_KEY);
+        });
+    }
+
+    /**
+     * Verifies {@code getKey} rejects a blank key through method validation.
+     */
+    @Test
+    void getKeyArgumentIsValidated() {
+        runner.run(context -> assertConstraintViolation(
+                () -> context.getBean(CachingTemplateService.class).getKey(BLANK)));
+    }
+
+    /**
+     * Verifies a key built by {@code getKey} passes the prefix constraint and reaches the implementation, which
+     * reports the mocked Redis's missing answer as a miss.
+     */
+    @Test
+    void keyFromGetKeyIsAccepted() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            String key = cachingTemplateService.getKey(UNPREFIXED_KEY);
+            assertThat(cachingTemplateService.get(key, String.class, TIMEOUT)).isEmpty();
+        });
+    }
+
+    /**
+     * Verifies every method, sync and {@code async}, rejects a key or pattern outside {@code CACHE_KEY_PREFIX}
+     * before Redis is asked.
+     */
+    @Test
+    void keysOutsidePrefixAreRejected() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            assertConstraintViolation(() -> cachingTemplateService.set(VALUE, UNPREFIXED_KEY, TTL, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.set(true, VALUE, UNPREFIXED_KEY, TTL, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.get(UNPREFIXED_KEY, String.class, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.get(UNPREFIXED_KEY, STRING_TYPE, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.remove(UNPREFIXED_KEY, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.remove(true, UNPREFIXED_KEY, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.removeByPattern(FOREIGN_PATTERN, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.removeByPattern(true, FOREIGN_PATTERN, TIMEOUT));
+            verifyNoInteractions(context.getBean(ReactiveStringRedisTemplate.class));
+        });
+    }
+
+    /**
      * Verifies both {@code set} forms reject a {@code null} value, a blank key, a {@code null} or too short TTL, and
      * a {@code null} or too short timeout.
      */
@@ -73,7 +134,7 @@ class RedisCachingTemplateServiceContextTest {
     @SuppressWarnings("DataFlowIssue")
     void setArgumentsAreValidated() {
         runner.run(context -> {
-            CachingTemplateService cachingTemplateService =context.getBean(CachingTemplateService.class);
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
             for (boolean async : new boolean[] {false, true}) {
                 assertConstraintViolation(() -> cachingTemplateService.set(async, null, KEY, TTL, TIMEOUT));
                 assertConstraintViolation(() -> cachingTemplateService.set(async, VALUE, BLANK, TTL, TIMEOUT));
@@ -95,7 +156,7 @@ class RedisCachingTemplateServiceContextTest {
     @SuppressWarnings("DataFlowIssue")
     void getArgumentsAreValidated() {
         runner.run(context -> {
-            CachingTemplateService cachingTemplateService =context.getBean(CachingTemplateService.class);
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
             assertConstraintViolation(() -> cachingTemplateService.get(BLANK, String.class, TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.get(KEY, (Class<String>) null, TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.get(KEY, String.class, null));
@@ -114,7 +175,7 @@ class RedisCachingTemplateServiceContextTest {
     @SuppressWarnings("DataFlowIssue")
     void removeArgumentsAreValidated() {
         runner.run(context -> {
-            CachingTemplateService cachingTemplateService =context.getBean(CachingTemplateService.class);
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
             assertConstraintViolation(() -> cachingTemplateService.remove(BLANK, TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.remove(KEY, SHORT_TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.remove(true, BLANK, TIMEOUT));

@@ -44,8 +44,12 @@ public final class SecurityConstants {
     public static final String MSG_MALFORMED_CLAIM = "Access token has a malformed %s claim";
 
     /* ---------- Revocation (design doc §8) ---------- */
-    /** AuthModule's Redis key for a user's current authorization version; AuthModule bumps it, this layer reads it. */
-    public static final String AUTH_VERSION_KEY_FORMAT = "crateo:auth:av:%s";
+    /**
+     * AuthModule's Redis key for a user's current authorization version, without the {@code crateo:} prefix: pass the
+     * formatted key through {@code CachingTemplateService.getKey}, which adds it. AuthModule bumps it, this layer
+     * reads it.
+     */
+    public static final String AUTH_VERSION_KEY_FORMAT = "auth:av:%s";
 
     /* ---------- Authorization ---------- */
     /** Name of the permission-check bean, as {@code @PreAuthorize} expressions call it: {@code @authz.can(...)}. */
