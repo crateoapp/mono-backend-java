@@ -1,6 +1,7 @@
 package com.crateo.platform.security.authorization;
 
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
+import static com.crateo.platform.security.SecurityConstants.AUTHZ_BEAN;
 
 import com.crateo.platform.contracts.security.Permission;
 import com.crateo.platform.contracts.security.Role;
@@ -18,6 +19,8 @@ import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -31,7 +34,10 @@ import org.springframework.validation.annotation.Validated;
  * nothing (404). Each check walks the {@code acl}, which holds a handful of entries.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
+ * Registered only in a servlet web application, like the method security that calls it.
  */
+@Component(AUTHZ_BEAN)
+@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Validated
 public class Authz {
 

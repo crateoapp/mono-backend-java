@@ -1,20 +1,16 @@
 package com.crateo.platform.security.config;
 
 import static com.crateo.platform.security.SecurityConstants.API_PATHS;
-import static com.crateo.platform.security.SecurityConstants.AUTHZ_BEAN;
 import static com.crateo.platform.security.SecurityConstants.CORS_MAX_AGE_SECONDS;
 import static com.crateo.platform.security.SecurityConstants.CORS_PATHS;
-import static com.crateo.platform.security.SecurityConstants.HANDLER_EXCEPTION_RESOLVER;
 import static com.crateo.platform.security.SecurityConstants.HEADER_CRATEO_CLIENT;
 import static com.crateo.platform.security.SecurityConstants.HEADER_IDEMPOTENCY_KEY;
 import static com.crateo.platform.security.SecurityConstants.JWK_SET_SIZE_LIMIT_BYTES;
 
-import com.crateo.platform.core.actor.CurrentActor;
-import com.crateo.platform.security.actor.SecurityCurrentActor;
+import com.crateo.platform.core.cache.CachingTemplateService;
 import com.crateo.platform.security.authentication.AuthVersionCheck;
 import com.crateo.platform.security.authentication.CrateoJwtConverter;
 import com.crateo.platform.security.authentication.JwtValidators;
-import com.crateo.platform.security.authorization.Authz;
 import com.crateo.platform.security.config.CrateoSecurityProperties.JwtSettings;
 import com.crateo.platform.security.config.CrateoSecurityProperties.Revocation;
 import com.crateo.platform.security.web.PublicPathBearerTokenResolver;
@@ -29,12 +25,10 @@ import java.net.MalformedURLException;
 import java.time.Clock;
 import java.util.List;
 import java.util.stream.Stream;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -54,7 +48,6 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * The one security configuration of the application (AGENTS.md rule 10, design doc §8). Every module's routes sit
@@ -154,57 +147,17 @@ public class SecurityConfiguration {
      * Creates the immediate-revocation check, with {@code crateo.security.revocation.timeout} bounding its Redis read
      * only.
      *
-     * @param redis      the Redis client
-     * @param properties the bound {@code crateo.security} settings
+     * @param cachingTemplateService reads the stored authorization version
+     * @param properties             the bound {@code crateo.security} settings
      * @return the check
      */
     @Bean
-    AuthVersionCheck authVersionCheck(ReactiveStringRedisTemplate redis, CrateoSecurityProperties properties) {
+    AuthVersionCheck authVersionCheck(
+            CrateoSecurityProperties properties,
+            CachingTemplateService cachingTemplateService
+    ) {
         Revocation revocation = properties.revocation();
-        return new AuthVersionCheck(redis, revocation.enabled(), revocation.timeout());
-    }
-
-    /**
-     * Creates the converter from a checked token to the signed-in user.
-     *
-     * @param authVersionCheck the immediate-revocation check
-     * @return the converter
-     */
-    @Bean
-    CrateoJwtConverter crateoJwtConverter(AuthVersionCheck authVersionCheck) {
-        return new CrateoJwtConverter(authVersionCheck);
-    }
-
-    /**
-     * Creates the responder for requests the filter chain refuses.
-     *
-     * @param exceptionResolver Spring MVC's composite exception resolver
-     * @return the responder
-     */
-    @Bean
-    SecurityFailureResponder securityFailureResponder(
-            @Qualifier(HANDLER_EXCEPTION_RESOLVER) HandlerExceptionResolver exceptionResolver) {
-        return new SecurityFailureResponder(exceptionResolver);
-    }
-
-    /**
-     * Creates the permission checks, named {@code authz} so {@code @PreAuthorize} expressions can call them.
-     *
-     * @return the permission checks
-     */
-    @Bean(AUTHZ_BEAN)
-    Authz authz() {
-        return new Authz();
-    }
-
-    /**
-     * Creates the {@code CurrentActor} that platform code, such as the outbox, uses to stamp the signed-in user.
-     *
-     * @return the current actor
-     */
-    @Bean
-    CurrentActor currentActor() {
-        return new SecurityCurrentActor();
+        return new AuthVersionCheck(cachingTemplateService, revocation.enabled(), revocation.timeout());
     }
 
     /**

@@ -9,6 +9,8 @@ import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.constraints.NotNull;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Component;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -17,23 +19,25 @@ import tools.jackson.databind.json.JsonMapper;
  * used with. The request is written as JSON with map entries sorted by key, so equal requests always give equal
  * hashes, then hashed with SHA-256.
  *
- * <p>One shared bean, from {@code IdempotencyConfiguration}. It is final and has no {@code @Validated}, so its
- * constraints are documentation and the {@code Guards} checks enforce them.
+ * <p>One shared bean. It is final and has no {@code @Validated}, so its constraints are documentation and the
+ * {@code Guards} checks enforce them.
  *
  * <p>A class, not a record: it is a service, and a record would expose its mapper and algorithm through accessors
  * and give it meaningless {@code equals} and {@code toString}.
  */
-@SuppressWarnings("ClassCanBeRecord")
+@Component
 public final class RequestHasher {
 
     private final JsonMapper canonicalMapper;
     private final String algorithm;
 
     /**
-     * Creates a SHA-256 hasher on a copy of {@code jsonMapper} that sorts map entries by key.
+     * Creates a SHA-256 hasher on a copy of {@code jsonMapper} that sorts map entries by key. The constructor Spring
+     * uses ({@code @Autowired}), since the class has a second one for tests.
      *
      * @param jsonMapper the application's mapper, whose modules and settings the copy keeps
      */
+    @Autowired
     public RequestHasher(JsonMapper jsonMapper) {
         this(jsonMapper, SHA_256);
     }

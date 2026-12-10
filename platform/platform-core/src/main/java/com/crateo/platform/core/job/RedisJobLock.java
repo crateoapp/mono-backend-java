@@ -12,6 +12,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.RedisScript;
+import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
@@ -27,6 +28,7 @@ import org.springframework.validation.annotation.Validated;
  * <p>A class, not a record: it is a service, and a record would expose its {@code StringRedisTemplate} through an
  * accessor and give it meaningless {@code equals} and {@code toString}.
  */
+@Component
 @Validated
 public class RedisJobLock {
 

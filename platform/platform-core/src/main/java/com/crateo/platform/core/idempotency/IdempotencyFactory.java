@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
 import javax.sql.DataSource;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -16,6 +17,7 @@ import tools.jackson.databind.json.JsonMapper;
  * <p>{@code @Validated}: Spring checks every argument constraint before the method runs. This needs a proxyable
  * class, so it stays a plain non-final class.
  */
+@Component
 @Validated
 public class IdempotencyFactory {
 
