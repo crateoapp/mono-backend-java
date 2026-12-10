@@ -8,6 +8,7 @@ import static com.crateo.ai.core.AiConstants.AI_MODULE;
 import static com.crateo.ai.core.AiConstants.AI_TRANSACTION_MANAGER;
 
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.crateo.platform.core.persistence.SystemScopedJpaRepositoryFactoryBean;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -30,7 +31,8 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 @EnableJpaRepositories(
         basePackages = AI_CORE_PACKAGE,
         entityManagerFactoryRef = AI_ENTITY_MANAGER_FACTORY,
-        transactionManagerRef = AI_TRANSACTION_MANAGER)
+        transactionManagerRef = AI_TRANSACTION_MANAGER,
+        repositoryFactoryBeanClass = SystemScopedJpaRepositoryFactoryBean.class)
 public class AiPersistenceConfig {
 
     private final ModulePersistenceFactory modulePersistenceFactory;

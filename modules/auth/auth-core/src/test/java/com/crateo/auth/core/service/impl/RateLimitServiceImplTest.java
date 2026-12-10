@@ -1,0 +1,167 @@
+package com.crateo.auth.core.service.impl;
+
+import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
+import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
+import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
+import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
+import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
+import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.crateo.auth.core.component.RateLimitBuckets;
+import com.crateo.auth.core.config.AuthProperties;
+import com.crateo.auth.core.enums.RateLimitScope;
+import com.crateo.auth.core.util.Sha256;
+import com.crateo.platform.contracts.error.CommonErrorCode;
+import io.github.bucket4j.BucketConfiguration;
+import io.github.bucket4j.BucketExceptions.BucketExecutionException;
+import io.github.bucket4j.distributed.BucketProxy;
+import io.lettuce.core.RedisException;
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Unit tests for {@code RateLimitServiceImpl} over stubbed buckets: the per-IP and per-email keys, refusal when a
+ * bucket is empty, refund and reset, and failing open when Redis or Bucket4j fails.
+ */
+class RateLimitServiceImplTest {
+
+    private static final int IP_CAPACITY = 20;
+    private static final Duration IP_REFILL = Duration.ofMinutes(1);
+    private static final int MAX_FAILURES = 5;
+    private static final Duration LOCKOUT = Duration.ofMinutes(15);
+    private static final Duration REDIS_TIMEOUT = Duration.ofMillis(500);
+    private static final String REDIS_DOWN = "redis down";
+    private static final RateLimitScope SCOPE = RateLimitScope.SIGN_IN;
+    private static final String IP_KEY = String.format(IP_BUCKET_KEY_FORMAT, SCOPE.name(), CLIENT_IP);
+    private static final String FAILURES_KEY = String.format(FAILURES_KEY_FORMAT, Sha256.hex(EMAIL));
+
+    private final RateLimitBuckets rateLimitBuckets = mock(RateLimitBuckets.class);
+    private final BucketProxy bucketProxy = mock(BucketProxy.class);
+    private final RateLimitServiceImpl rateLimitService = new RateLimitServiceImpl(rateLimitBuckets, properties());
+
+    /**
+     * Verifies a request passes while its IP's bucket has a token.
+     */
+    @Test
+    void ipAllowedWhileBucketHasToken() {
+        stubBucket(IP_KEY, true);
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP));
+    }
+
+    /**
+     * Verifies a request is refused with {@code RATE_LIMITED} once its IP's bucket is empty.
+     */
+    @Test
+    void ipRefusedWhenBucketEmpty() {
+        stubBucket(IP_KEY, false);
+
+        assertCrateoFailure(() -> rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP), CommonErrorCode.RATE_LIMITED,
+                DETAIL_TOO_MANY_ATTEMPTS);
+    }
+
+    /**
+     * Verifies a sign-in attempt is reserved from the email's bucket, keyed by its hash, never the email itself.
+     */
+    @Test
+    void attemptReservedWhileEmailHasTokens() {
+        stubBucket(FAILURES_KEY, true);
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.reserveAttempt(EMAIL));
+    }
+
+    /**
+     * Verifies a sign-in is refused with {@code RATE_LIMITED} once the email has no attempts left.
+     */
+    @Test
+    void attemptRefusedWhenEmailLocked() {
+        stubBucket(FAILURES_KEY, false);
+
+        assertCrateoFailure(() -> rateLimitService.reserveAttempt(EMAIL), CommonErrorCode.RATE_LIMITED,
+                DETAIL_TOO_MANY_ATTEMPTS);
+    }
+
+    /**
+     * Verifies {@code refundAttempt} gives the email's token back and {@code clearFailures} removes its bucket.
+     */
+    @Test
+    void refundAndClearUpdateEmailBucket() {
+        when(rateLimitBuckets.bucket(eq(FAILURES_KEY), any(BucketConfiguration.class))).thenReturn(bucketProxy);
+
+        rateLimitService.refundAttempt(EMAIL);
+        rateLimitService.clearFailures(EMAIL);
+
+        verify(bucketProxy).addTokens(ONE_TOKEN);
+        verify(rateLimitBuckets).remove(FAILURES_KEY);
+    }
+
+    /**
+     * Verifies checks fail open when Redis is unreachable, so an outage never locks everyone out.
+     */
+    @Test
+    void failsOpenWhenRedisFails() {
+        when(rateLimitBuckets.bucket(anyString(), any(BucketConfiguration.class)))
+                .thenThrow(new RedisException(REDIS_DOWN));
+        doThrow(new RedisException(REDIS_DOWN)).when(rateLimitBuckets).remove(FAILURES_KEY);
+
+        assertThatNoException().isThrownBy(() -> {
+            rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP);
+            rateLimitService.reserveAttempt(EMAIL);
+            rateLimitService.refundAttempt(EMAIL);
+            rateLimitService.clearFailures(EMAIL);
+        });
+    }
+
+    /**
+     * Verifies checks fail open when a Bucket4j command fails.
+     */
+    @Test
+    void failsOpenWhenBucketCommandFails() {
+        when(rateLimitBuckets.bucket(eq(IP_KEY), any(BucketConfiguration.class))).thenReturn(bucketProxy);
+        when(bucketProxy.tryConsume(ONE_TOKEN)).thenThrow(new BucketExecutionException(new RedisException(REDIS_DOWN)));
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP));
+    }
+
+    /**
+     * Verifies checks fail open when Bucket4j and Lettuce are binary-incompatible, rather than failing every sign-in.
+     */
+    @Test
+    void failsOpenOnLinkageError() {
+        when(rateLimitBuckets.bucket(eq(IP_KEY), any(BucketConfiguration.class))).thenThrow(new NoSuchMethodError());
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP));
+    }
+
+    /**
+     * Makes the bucket for {@code key} answer {@code allowed} to a one-token consume.
+     *
+     * @param key     the bucket key
+     * @param allowed whether a token is left
+     */
+    private void stubBucket(String key, boolean allowed) {
+        when(rateLimitBuckets.bucket(eq(key), any(BucketConfiguration.class))).thenReturn(bucketProxy);
+        when(bucketProxy.tryConsume(ONE_TOKEN)).thenReturn(allowed);
+    }
+
+    /**
+     * Returns auth settings carrying only the rate-limit group.
+     *
+     * @return the settings
+     */
+    private static AuthProperties properties() {
+        AuthProperties properties = mock(AuthProperties.class);
+        when(properties.rateLimit()).thenReturn(
+                new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT));
+        return properties;
+    }
+}

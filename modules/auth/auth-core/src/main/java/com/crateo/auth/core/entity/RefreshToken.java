@@ -32,7 +32,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
+import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -57,6 +59,7 @@ public class RefreshToken extends AssignedIdEntity {
     @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
     private UUID businessId;
 
+    @JdbcTypeCode(SqlTypes.BINARY)
     @Column(name = COLUMN_TOKEN_HASH, nullable = false, updatable = false, length = TOKEN_HASH_BYTES)
     private byte[] tokenHash;
 

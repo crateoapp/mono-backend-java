@@ -54,6 +54,11 @@ public final class UserConstants {
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
 
+    /* ---------- Log-safe text ---------- */
+    /** {@code AppUserModel.toString}: the password hash is never printed. */
+    public static final String APP_USER_MODEL_TO_STRING_FORMAT =
+            "AppUserModel[id=%s, passwordHash=****, authVersion=%d]";
+
     /**
      * Not instantiable.
      */

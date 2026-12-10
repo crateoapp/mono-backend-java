@@ -1,0 +1,82 @@
+package com.crateo.auth.core.repo;
+
+import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.INTEGRATION;
+import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.crateo.auth.core.entity.AppUser;
+import com.crateo.auth.core.model.AppUserModel;
+import com.crateo.platform.contracts.id.Ids;
+import java.util.Optional;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Runs {@code AppUserRepo}'s projection against the real auth schema.
+ */
+@Tag(INTEGRATION)
+class AppUserRepoIntegrationTest {
+
+    private static final String OTHER_EMAIL = "someone.else@example.com";
+    private static final long NEW_USER_AUTH_VERSION = 0L;
+
+    private final AuthDatabase authDatabase = AuthDatabase.get();
+    private final AppUserRepo appUserRepo = authDatabase.repository(AppUserRepo.class);
+
+    /**
+     * Empties the auth tables, so each test starts from a known state.
+     */
+    @BeforeEach
+    void emptyTables() {
+        authDatabase.deleteAll();
+    }
+
+    /**
+     * {@code findByEmail} returns the id, hash and auth version of the matching user, and only that user.
+     */
+    @Test
+    void findByEmailProjectsTheMatchingUser() {
+        UUID id = Ids.newId();
+        authDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW),
+                new AppUser(Ids.newId(), OTHER_EMAIL, PASSWORD_HASH, NOW));
+
+        Optional<AppUserModel> found = authDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
+
+        assertThat(found).contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION));
+    }
+
+    /**
+     * {@code findByEmail} returns empty for an email nobody registered.
+     */
+    @Test
+    void findByEmailIsEmptyForUnknownEmail() {
+        authDatabase.persist(new AppUser(Ids.newId(), OTHER_EMAIL, PASSWORD_HASH, NOW));
+
+        Optional<AppUserModel> found = authDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
+
+        assertThat(found).isEmpty();
+    }
+
+    /**
+     * The saved row reads back through the entity with every column as written.
+     */
+    @Test
+    void savedUserReadsBack() {
+        UUID id = Ids.newId();
+        authDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW));
+
+        AppUser user = authDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+
+        assertThat(user.getId()).isEqualTo(id);
+        assertThat(user.getEmail()).isEqualTo(EMAIL);
+        assertThat(user.getPasswordHash()).isEqualTo(PASSWORD_HASH);
+        assertThat(user.getAuthVersion()).isEqualTo(NEW_USER_AUTH_VERSION);
+        assertThat(user.getCreatedAt()).isEqualTo(NOW);
+        assertThat(user.getUpdatedAt()).isEqualTo(NOW);
+        assertThat(user.getVersion()).isZero();
+    }
+}

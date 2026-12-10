@@ -2,9 +2,8 @@ package com.crateo.platform.core.retention;
 
 import static com.crateo.platform.core.retention.RetentionConstants.RETENTION_JOB_NAME;
 
-import com.crateo.platform.core.job.CronJob;
+import com.crateo.platform.core.job.ScheduledCronJob;
 import java.time.DateTimeException;
-import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import org.slf4j.Logger;
@@ -20,14 +19,11 @@ import org.springframework.dao.DataAccessException;
  * <p>A class, not a record: it is a service, and a record would expose its cleaners and settings through accessors
  * and give it meaningless {@code equals} and {@code toString}.
  */
-public class RetentionJob implements CronJob {
+public class RetentionJob extends ScheduledCronJob {
 
     private static final Logger log = LoggerFactory.getLogger(RetentionJob.class);
 
     private final List<RetentionCleaner> retentionCleaners;
-    private final String cron;
-    private final ZoneId zone;
-    private final RetentionProperties.Lock lock;
 
     /**
      * Creates the job.
@@ -37,45 +33,14 @@ public class RetentionJob implements CronJob {
      * @throws DateTimeException when {@code properties.zone()} is not a valid time zone
      */
     public RetentionJob(List<RetentionCleaner> retentionCleaners, RetentionProperties properties) {
+        super(properties.cron(), ZoneId.of(properties.zone()), properties.lock().ttl(), properties.lock().attempts(),
+                properties.lock().retryDelay(), properties.lock().retryMultiplier());
         this.retentionCleaners = List.copyOf(retentionCleaners);
-        this.cron = properties.cron();
-        this.zone = ZoneId.of(properties.zone());
-        this.lock = properties.lock();
     }
 
     @Override
     public String name() {
         return RETENTION_JOB_NAME;
-    }
-
-    @Override
-    public String cron() {
-        return cron;
-    }
-
-    @Override
-    public ZoneId zone() {
-        return zone;
-    }
-
-    @Override
-    public Duration lockTtl() {
-        return lock.ttl();
-    }
-
-    @Override
-    public int lockAttempts() {
-        return lock.attempts();
-    }
-
-    @Override
-    public Duration lockRetryDelay() {
-        return lock.retryDelay();
-    }
-
-    @Override
-    public double lockRetryMultiplier() {
-        return lock.retryMultiplier();
     }
 
     /**

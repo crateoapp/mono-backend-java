@@ -11,6 +11,7 @@ import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_TR
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.crateo.platform.core.persistence.SystemScopedJpaRepositoryFactoryBean;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -33,7 +34,8 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 @EnableJpaRepositories(
         basePackages = NOTIFICATION_CORE_PACKAGE,
         entityManagerFactoryRef = NOTIFICATION_ENTITY_MANAGER_FACTORY,
-        transactionManagerRef = NOTIFICATION_TRANSACTION_MANAGER)
+        transactionManagerRef = NOTIFICATION_TRANSACTION_MANAGER,
+        repositoryFactoryBeanClass = SystemScopedJpaRepositoryFactoryBean.class)
 public class NotificationPersistenceConfig {
 
     private final ModulePersistenceFactory modulePersistenceFactory;

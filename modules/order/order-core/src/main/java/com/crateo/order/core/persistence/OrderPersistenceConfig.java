@@ -16,6 +16,7 @@ import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.crateo.platform.core.persistence.SystemScopedJpaRepositoryFactoryBean;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -38,7 +39,8 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 @EnableJpaRepositories(
         basePackages = ORDER_CORE_PACKAGE,
         entityManagerFactoryRef = ORDER_ENTITY_MANAGER_FACTORY,
-        transactionManagerRef = ORDER_TRANSACTION_MANAGER)
+        transactionManagerRef = ORDER_TRANSACTION_MANAGER,
+        repositoryFactoryBeanClass = SystemScopedJpaRepositoryFactoryBean.class)
 public class OrderPersistenceConfig {
 
     private final ModulePersistenceFactory modulePersistenceFactory;
