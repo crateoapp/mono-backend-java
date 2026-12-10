@@ -5,6 +5,7 @@ import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_VALIDATE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.JDBC_BATCH_SIZE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MSG_MISSING_MODULE_DB;
 import static com.crateo.platform.core.persistence.PersistenceConstants.UTC;
@@ -86,6 +87,24 @@ class ModulePersistenceFactoryTest {
                 entry(BatchSettings.ORDER_UPDATES, Boolean.TRUE),
                 entry(QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE),
                 entry(MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class));
+    }
+
+    /**
+     * Verifies {@code crateo.db.validate-schema=true} makes Hibernate validate the mapping against the migrated
+     * schema ({@code HIBERNATE_SCHEMA_ACTION_VALIDATE}) instead of leaving it alone.
+     */
+    @Test
+    void entityManagerFactoryValidatesSchemaWhenEnabled() {
+        CrateoDatabaseProperties defaults = properties();
+        CrateoDatabaseProperties validating = new CrateoDatabaseProperties(defaults.host(), defaults.port(),
+                defaults.urlParameters(), defaults.pool(), defaults.modules(), true);
+        ModulePersistenceFactory validatingModulePersistenceFactory = new ModulePersistenceFactory(validating);
+
+        LocalContainerEntityManagerFactoryBean emf =
+                validatingModulePersistenceFactory.entityManagerFactory(ALPHA, dataSource, ENTITY_PACKAGE);
+
+        assertThat(emf.getJpaPropertyMap())
+                .containsEntry(SchemaToolingSettings.HBM2DDL_AUTO, HIBERNATE_SCHEMA_ACTION_VALIDATE);
     }
 
     /**

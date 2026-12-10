@@ -11,6 +11,7 @@ import static com.crateo.report.core.ReportConstants.REPORT_TRANSACTION_MANAGER;
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
+import com.crateo.platform.core.persistence.SystemScopedJpaRepositoryFactoryBean;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManagerFactory;
 import javax.sql.DataSource;
@@ -33,7 +34,8 @@ import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 @EnableJpaRepositories(
         basePackages = REPORT_CORE_PACKAGE,
         entityManagerFactoryRef = REPORT_ENTITY_MANAGER_FACTORY,
-        transactionManagerRef = REPORT_TRANSACTION_MANAGER)
+        transactionManagerRef = REPORT_TRANSACTION_MANAGER,
+        repositoryFactoryBeanClass = SystemScopedJpaRepositoryFactoryBean.class)
 public class ReportPersistenceConfig {
 
     private final ModulePersistenceFactory modulePersistenceFactory;

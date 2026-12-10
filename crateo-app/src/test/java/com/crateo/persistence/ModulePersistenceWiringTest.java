@@ -2,6 +2,7 @@ package com.crateo.persistence;
 
 import static com.crateo.AppTestConstants.INTEGRATION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_VALIDATE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.POOL_NAME_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -39,6 +40,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 import liquibase.integration.spring.SpringLiquibase;
+import org.hibernate.cfg.SchemaToolingSettings;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -91,6 +93,7 @@ class ModulePersistenceWiringTest {
     private static final String DB_HOST_PROPERTY = "crateo.db.host";
     private static final String DB_PORT_PROPERTY = "crateo.db.port";
     private static final String EPHEMERAL_KEY_PROPERTY = "crateo.auth.keys.ephemeral";
+    private static final String VALIDATE_SCHEMA_PROPERTY = "crateo.db.validate-schema";
     private static final String ENABLED = "true";
     private static final String FACTORY_BEAN_PREFIX = "&";
     private static final String READ_COMMITTED = "READ-COMMITTED";
@@ -150,6 +153,7 @@ class ModulePersistenceWiringTest {
     /**
      * Points {@code crateo.db} at the container; every module's schema, user and password come from
      * {@code application.yml}'s local defaults, which match the init script. AuthModule signs with a throwaway key.
+     * Schema validation is on, so the context only starts when every module's entities match its migrated schema.
      *
      * @param registry the dynamic property registry
      */
@@ -158,6 +162,7 @@ class ModulePersistenceWiringTest {
         registry.add(DB_HOST_PROPERTY, MYSQL::getHost);
         registry.add(DB_PORT_PROPERTY, () -> MYSQL.getMappedPort(MYSQL_PORT));
         registry.add(EPHEMERAL_KEY_PROPERTY, () -> ENABLED);
+        registry.add(VALIDATE_SCHEMA_PROPERTY, () -> ENABLED);
     }
 
     /**
@@ -225,6 +230,22 @@ class ModulePersistenceWiringTest {
         assertThat(factoryBean.getPersistenceUnitName()).isEqualTo(wiring.module());
         assertThat(factoryBean.getDataSource()).isSameAs(context.getBean(wiring.dataSource()));
         assertThat(transactionManager.getEntityManagerFactory()).isSameAs(entityManagerFactory);
+    }
+
+    /**
+     * Verifies the module's {@code EntityManagerFactory} validated its mapping against the migrated schema, since
+     * {@code crateo.db.validate-schema} is on; the context starting at all proves every entity matched.
+     *
+     * @param wiring the module under test
+     */
+    @ParameterizedTest
+    @FieldSource("MODULES")
+    void entityManagerFactoryValidatesSchema(ModuleWiring wiring) {
+        LocalContainerEntityManagerFactoryBean factoryBean = context.getBean(
+                FACTORY_BEAN_PREFIX + wiring.entityManagerFactory(), LocalContainerEntityManagerFactoryBean.class);
+
+        assertThat(factoryBean.getJpaPropertyMap())
+                .containsEntry(SchemaToolingSettings.HBM2DDL_AUTO, HIBERNATE_SCHEMA_ACTION_VALIDATE);
     }
 
     /**

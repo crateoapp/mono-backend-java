@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.persistence.tenantentity.TenantNote;
+import com.crateo.platform.core.persistence.tenantentity.TenantNoteRepo;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.zaxxer.hikari.HikariDataSource;
 import jakarta.persistence.EntityManager;
@@ -31,9 +32,11 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.data.jpa.repository.support.JpaRepositoryFactoryBean;
 import org.springframework.orm.jpa.EntityManagerFactoryUtils;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
+import org.springframework.orm.jpa.SharedEntityManagerCreator;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -187,6 +190,57 @@ class TenantIsolationIntegrationTest {
                 save(entityManager, new TenantNote(noteId, tenant.value()))));
 
         assertThat(storedBusinessId(noteId)).isEqualTo(tenant.value());
+    }
+
+    /**
+     * Verifies Spring Data's own factory bean cannot build a repository with an {@code @Query} method outside a
+     * tenant scope: resolving the query opens a session, which Hibernate refuses.
+     */
+    @Test
+    void plainRepositoryFactoryFailsOutsideScope() {
+        JpaRepositoryFactoryBean<TenantNoteRepo, TenantNote, UUID> factoryBean =
+                new JpaRepositoryFactoryBean<>(TenantNoteRepo.class);
+
+        assertThatThrownBy(() -> build(factoryBean))
+                .satisfies(failure -> assertThat(ExceptionUtils.getThrowableList(failure))
+                        .anyMatch(cause -> cause instanceof HibernateException
+                                && Strings.CS.contains(cause.getMessage(), HIBERNATE_NO_TENANT)));
+    }
+
+    /**
+     * Verifies {@code SystemScopedJpaRepositoryFactoryBean} builds the same repository outside a tenant scope, leaves
+     * no scope behind, and the repository's queries still see only the caller's tenant.
+     */
+    @Test
+    void systemScopedRepositoryFactoryBuildsAndKeepsTenantFilter() {
+        SystemScopedJpaRepositoryFactoryBean<TenantNoteRepo, TenantNote, UUID> factoryBean =
+                new SystemScopedJpaRepositoryFactoryBean<>(TenantNoteRepo.class);
+        TenantId tenantA = newTenant();
+        UUID noteA = saveAs(tenantA);
+        UUID noteB = saveAs(newTenant());
+
+        TenantNoteRepo tenantNoteRepo = build(factoryBean);
+        List<UUID> visible = TenantContext.callAs(tenantA,
+                () -> inTransaction(entityManager -> tenantNoteRepo.findVisibleIds(List.of(noteA, noteB))));
+
+        assertThat(TenantContext.currentIfPresent()).isEmpty();
+        assertThat(TenantContext.isSystem()).isFalse();
+        assertThat(visible).containsExactly(noteA);
+    }
+
+    /**
+     * Wires {@code factoryBean} to the module's {@code EntityManagerFactory}, as Spring would, and builds the
+     * repository.
+     *
+     * @param factoryBean the factory bean
+     * @return the repository
+     */
+    private static TenantNoteRepo build(JpaRepositoryFactoryBean<TenantNoteRepo, TenantNote, UUID> factoryBean) {
+        factoryBean.setEntityManager(SharedEntityManagerCreator.createSharedEntityManager(
+                entityManagerFactory.getObject()));
+        factoryBean.setBeanClassLoader(TenantIsolationIntegrationTest.class.getClassLoader());
+        factoryBean.afterPropertiesSet();
+        return factoryBean.getObject();
     }
 
     /**

@@ -7,11 +7,9 @@ import static com.crateo.auth.core.constant.CleanupConstants.TASK_EXPIRED_REFRES
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
 import com.crateo.auth.core.repo.SecurityAuditEventRepo;
-import com.crateo.platform.core.job.CronJob;
-import com.crateo.platform.core.retention.RetentionProperties;
+import com.crateo.platform.core.job.ScheduledCronJob;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.function.IntUnaryOperator;
@@ -28,7 +26,7 @@ import org.springframework.stereotype.Component;
  * does not stop the other.
  */
 @Component
-public class AuthCleanupJob implements CronJob {
+public class AuthCleanupJob extends ScheduledCronJob {
 
     private static final Logger log = LoggerFactory.getLogger(AuthCleanupJob.class);
 
@@ -36,8 +34,6 @@ public class AuthCleanupJob implements CronJob {
     private final SecurityAuditEventRepo securityAuditEventRepo;
     private final Clock clock;
     private final AuthProperties.Cleanup settings;
-    private final RetentionProperties.Lock lock;
-    private final ZoneId zone;
 
     /**
      * Creates the job.
@@ -50,47 +46,18 @@ public class AuthCleanupJob implements CronJob {
      */
     public AuthCleanupJob(RefreshTokenRepo refreshTokenRepo, SecurityAuditEventRepo securityAuditEventRepo,
                           Clock clock, AuthProperties properties) {
+        super(properties.cleanup().cron(), ZoneId.of(properties.cleanup().zone()),
+                properties.cleanup().lock().ttl(), properties.cleanup().lock().attempts(),
+                properties.cleanup().lock().retryDelay(), properties.cleanup().lock().retryMultiplier());
         this.refreshTokenRepo = refreshTokenRepo;
         this.securityAuditEventRepo = securityAuditEventRepo;
         this.clock = clock;
         this.settings = properties.cleanup();
-        this.lock = settings.lock();
-        this.zone = ZoneId.of(settings.zone());
     }
 
     @Override
     public String name() {
         return AUTH_CLEANUP_JOB_NAME;
-    }
-
-    @Override
-    public String cron() {
-        return settings.cron();
-    }
-
-    @Override
-    public ZoneId zone() {
-        return zone;
-    }
-
-    @Override
-    public Duration lockTtl() {
-        return lock.ttl();
-    }
-
-    @Override
-    public int lockAttempts() {
-        return lock.attempts();
-    }
-
-    @Override
-    public Duration lockRetryDelay() {
-        return lock.retryDelay();
-    }
-
-    @Override
-    public double lockRetryMultiplier() {
-        return lock.retryMultiplier();
     }
 
     /**

@@ -4,10 +4,10 @@ import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_BUSIN
 import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_CREDENTIALS;
 
 import com.crateo.auth.api.AuthErrorCode;
-import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.enums.RateLimitScope;
+import com.crateo.auth.core.model.AppUserModel;
 import com.crateo.auth.core.model.AuditEntry;
 import com.crateo.auth.core.model.IssuedTokens;
 import com.crateo.auth.core.model.SessionAccess;
@@ -90,7 +90,7 @@ public class SignInServiceImpl implements SignInService {
         String normalized = Emails.normalize(email);
         return TenantContext.callAsSystem(() -> {
             reserveAttempt(normalized, clientIp);
-            AppUser user = authenticate(normalized, password, clientIp);
+            AppUserModel user = authenticate(normalized, password, clientIp);
             rateLimitService.clearFailures(normalized);
             return openSession(user, clientIp);
         });
@@ -99,14 +99,29 @@ public class SignInServiceImpl implements SignInService {
     @Override
     public IssuedTokens selectBusiness(String selectionToken, TenantId tenantId, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.SIGN_IN, clientIp);
-        Optional<UUID> userId = selectionTokenService.verify(selectionToken);
-        return TenantContext.callAsSystem(() -> {
-            SessionAccess access = userId.flatMap(user -> membershipService.sessionAccess(user, tenantId))
-                    .orElseThrow(() -> invalidSelection(userId.orElse(null), tenantId, clientIp));
-            IssuedTokens tokens = sessionService.start(access);
-            audit(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), tenantId.value(), clientIp);
-            return tokens;
-        });
+        UUID userId = selectionTokenService.verify(selectionToken).orElse(null);
+        return TenantContext.callAsSystem(() -> startSelected(userId, tenantId, clientIp));
+    }
+
+    /**
+     * Starts the session of the selection token's user in {@code tenantId}: guard, the token was valid and the user
+     * still has an active membership with a role there (otherwise audited as {@code INVALID_SELECTION}); then starts
+     * the session and audits the success. Runs in the caller's system scope.
+     *
+     * @param userId   the selection token's user, or {@code null} when the token was invalid or expired
+     * @param tenantId the chosen business
+     * @param clientIp the caller's IP address
+     * @return the session's tokens
+     * @throws CrateoException with {@code AUTH_INVALID_BUSINESS_SELECTION} when {@code userId} is null or the user has
+     *                         no active membership in {@code tenantId}
+     */
+    private IssuedTokens startSelected(@Nullable UUID userId, TenantId tenantId, String clientIp) {
+        SessionAccess access = Optional.ofNullable(userId)
+                .flatMap(user -> membershipService.sessionAccess(user, tenantId))
+                .orElseThrow(() -> invalidSelection(userId, tenantId, clientIp));
+        IssuedTokens tokens = sessionService.start(access);
+        audit(AuditAction.SELECT_BUSINESS, AuditOutcome.SUCCESS, access.userId(), tenantId.value(), clientIp);
+        return tokens;
     }
 
     /**
@@ -136,7 +151,7 @@ public class SignInServiceImpl implements SignInService {
      * @throws CrateoException with {@code AUTH_INVALID_CREDENTIALS} when the email is unknown or the password wrong,
      *                         or {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
-    private AppUser authenticate(String email, String password, String clientIp) {
+    private AppUserModel authenticate(String email, String password, String clientIp) {
         try {
             return checkPassword(email, password, clientIp);
         } catch (CrateoException e) {
@@ -159,15 +174,15 @@ public class SignInServiceImpl implements SignInService {
      * @throws CrateoException with {@code AUTH_INVALID_CREDENTIALS} when the email is unknown or the password wrong,
      *                         or {@code AUTH_SIGN_IN_BUSY} when no hashing slot frees up in time
      */
-    private AppUser checkPassword(String email, String password, String clientIp) {
-        Optional<AppUser> found = appUserRepo.findByEmail(email);
+    private AppUserModel checkPassword(String email, String password, String clientIp) {
+        Optional<AppUserModel> found = appUserRepo.findByEmail(email);
         if (found.isEmpty()) {
             passwordEncoderService.matchDummy(password);
             throw failedSignIn(null, clientIp);
         }
-        AppUser user = found.get();
-        if (!passwordEncoderService.matches(password, user.getPasswordHash())) {
-            throw failedSignIn(user.getId(), clientIp);
+        AppUserModel user = found.get();
+        if (!passwordEncoderService.matches(password, user.passwordHash())) {
+            throw failedSignIn(user.id(), clientIp);
         }
         return user;
     }
@@ -181,21 +196,21 @@ public class SignInServiceImpl implements SignInService {
      * @return the sign-in result
      * @throws CrateoException with {@code AUTH_INVALID_CREDENTIALS} when the user has no active business
      */
-    private SignInResult openSession(AppUser user, String clientIp) {
-        Map<UUID, Map<String, Role>> access = membershipService.activeAccess(user.getId());
+    private SignInResult openSession(AppUserModel user, String clientIp) {
+        Map<UUID, Map<String, Role>> access = membershipService.activeAccess(user.id());
         if (access.isEmpty()) {
-            audit(AuditAction.SIGN_IN, AuditOutcome.NO_ACTIVE_MEMBERSHIP, user.getId(), null, clientIp);
+            audit(AuditAction.SIGN_IN, AuditOutcome.NO_ACTIVE_MEMBERSHIP, user.id(), null, clientIp);
             throw invalidCredentials();
         }
         if (access.size() > 1) {
-            audit(AuditAction.SIGN_IN, AuditOutcome.BUSINESS_SELECTION_REQUIRED, user.getId(), null, clientIp);
-            return new SelectionRequired(selectionTokenService.issue(user.getId()), sorted(access));
+            audit(AuditAction.SIGN_IN, AuditOutcome.BUSINESS_SELECTION_REQUIRED, user.id(), null, clientIp);
+            return new SelectionRequired(selectionTokenService.issue(user.id()), sorted(access));
         }
         Map.Entry<UUID, Map<String, Role>> only = access.entrySet().iterator().next();
-        SessionAccess session = new SessionAccess(user.getId(), TenantId.of(only.getKey()), only.getValue(),
-                user.getAuthVersion());
+        SessionAccess session = new SessionAccess(user.id(), TenantId.of(only.getKey()), only.getValue(),
+                user.authVersion());
         IssuedTokens tokens = sessionService.start(session);
-        audit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.getId(), only.getKey(), clientIp);
+        audit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.id(), only.getKey(), clientIp);
         return new SignedIn(tokens);
     }
 
