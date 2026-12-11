@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code AppUserRepo}'s projection against the real auth schema.
+ * Runs {@code AppUserRepo}'s projections against the real auth schema.
  */
 @Tag(INTEGRATION)
 class AppUserRepoIntegrationTest {
@@ -60,6 +60,21 @@ class AppUserRepoIntegrationTest {
         Optional<AppUserModel> found = moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
 
         assertThat(found).isEmpty();
+    }
+
+    /**
+     * {@code findAuthVersionById} returns the user's authorization version, and empty for an unknown user.
+     */
+    @Test
+    void findAuthVersionByIdReadsVersion() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW));
+
+        Optional<Long> found = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(id));
+        Optional<Long> unknown = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(Ids.newId()));
+
+        assertThat(found).contains(NEW_USER_AUTH_VERSION);
+        assertThat(unknown).isEmpty();
     }
 
     /**

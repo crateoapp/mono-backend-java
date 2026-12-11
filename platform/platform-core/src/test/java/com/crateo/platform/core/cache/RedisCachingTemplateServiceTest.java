@@ -1,12 +1,17 @@
 package com.crateo.platform.core.cache;
 
+import static com.crateo.platform.core.cache.CacheConstants.CACHE_GENERATION_KEY_FORMAT;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
+import static com.crateo.platform.core.cache.CacheConstants.NO_GENERATION;
 import static com.crateo.platform.core.cache.CacheConstants.NO_KEYS_REMOVED;
+import static com.crateo.platform.core.cache.CacheConstants.SCRIPT_APPLIED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -19,8 +24,10 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.LongStream;
@@ -34,6 +41,7 @@ import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
 import org.springframework.data.redis.core.ReactiveValueOperations;
 import org.springframework.data.redis.core.ScanOptions;
+import org.springframework.data.redis.core.script.RedisScript;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -45,14 +53,24 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Tests {@code RedisCachingTemplateService} against a mocked reactive Redis client: what each call sends, how Redis's
  * answers become a result, and that every failure (a store failure, a timeout, an unserialisable or unreadable value)
- * is logged on one line with its type and without a stack, and reported as {@code false} or empty, never thrown.
+ * is logged on one line with its type and without a stack, and reported as {@code false}, empty or
+ * {@code Unavailable}, never thrown. Covers the plain methods and the generational ones ({@code MGET} reads, the
+ * generation scripts), and that pattern removal never unlinks a generational key or counter.
  * Argument constraints run only through the Spring proxy, so {@code RedisCachingTemplateServiceContextTest} covers
  * them; {@code RedisCachingTemplateServiceIntegrationTest} covers a real Redis.
  */
 class RedisCachingTemplateServiceTest {
 
-    private static final String KEY = "crateo:test:cache:value";
-    private static final String PATTERN = "crateo:test:cache:*";
+    private static final String KEY = "crateo:test:value";
+    private static final String PATTERN = "crateo:test:*";
+    private static final GenerationalKey GENERATIONAL_KEY = new GenerationalKey("crateo:test:cache:value");
+    private static final String COUNTER_KEY = String.format(CACHE_GENERATION_KEY_FORMAT, GENERATIONAL_KEY.value());
+    private static final List<String> GENERATIONAL_KEYS = List.of(GENERATIONAL_KEY.value(), COUNTER_KEY);
+    private static final long GENERATION = 3L;
+    private static final String NOT_A_NUMBER = "three";
+    private static final long SCRIPT_REFUSED = 0L;
+    /** The failed, empty and slow {@code MGET} answers stubbed in turn. */
+    private static final int FAILED_READS = 3;
     private static final String REDIS_DOWN = "Redis is down";
     private static final String NOT_JSON = "{not json";
     private static final String JSON_NULL = "null";
@@ -60,7 +78,7 @@ class RedisCachingTemplateServiceTest {
     private static final String MAP_ENTRY_KEY = "a";
     private static final String SERIALISE_FAILURE = "cannot serialise";
     /** One numbered key under {@code PATTERN}. */
-    private static final String KEY_FORMAT = "crateo:test:cache:%d";
+    private static final String KEY_FORMAT = "crateo:test:%d";
     private static final long ONE_KEY = 1L;
     /** The failure log's arguments are operation, key, failure type, message: the type is the third. */
     private static final int FAILURE_TYPE_ARGUMENT = 2;
@@ -318,6 +336,168 @@ class RedisCachingTemplateServiceTest {
         assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isFalse();
         assertThat(redisCachingTemplateService.removeByPattern(true, PATTERN, TIMEOUT)).isTrue();
         assertLoggedTwiceOnOneLine(RedisConnectionFailureException.class);
+    }
+
+    /**
+     * Verifies {@code removeByPattern} unlinks only plain keys among the matches, never a generational value or its
+     * counter.
+     */
+    @Test
+    void removeByPatternSkipsGenerationalKeys() {
+        when(redis.scan(any(ScanOptions.class))).thenReturn(Flux.just(KEY, GENERATIONAL_KEY.value(), COUNTER_KEY));
+        when(redis.unlink(any(String[].class))).thenReturn(Mono.just(ONE_KEY));
+
+        assertThat(redisCachingTemplateService.removeByPattern(PATTERN, TIMEOUT)).isTrue();
+
+        verify(redis).unlink(KEY);
+    }
+
+    /**
+     * Verifies {@code getWithGeneration} reads value and counter with one {@code MGET}, and a stored value is a hit,
+     * through either type form.
+     */
+    @Test
+    void getWithGenerationReadsHit() {
+        stubMultiGet(jsonMapper.writeValueAsString(VALUE), String.valueOf(GENERATION));
+
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Hit<>(VALUE));
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, new TypeReference<CachedValue>() {
+        }, TIMEOUT)).isEqualTo(new GenerationalRead.Hit<>(VALUE));
+        verify(values, times(2)).multiGet(GENERATIONAL_KEYS);
+        assertThat(appender.list).isEmpty();
+    }
+
+    /**
+     * Verifies a missing value is a miss carrying the counter, and a missing counter reads as {@code NO_GENERATION}.
+     */
+    @Test
+    void getWithGenerationMissCarriesCounter() {
+        stubMultiGet(null, String.valueOf(GENERATION));
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(GENERATION));
+
+        stubMultiGet(null, null);
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(NO_GENERATION));
+    }
+
+    /**
+     * Verifies a stored JSON {@code null} is a quiet miss, and an unreadable value a miss logged on one line, so the
+     * caller reloads and overwrites it.
+     */
+    @Test
+    void getWithGenerationNullOrUnreadableValueIsMiss() {
+        stubMultiGet(JSON_NULL, String.valueOf(GENERATION));
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(GENERATION));
+        assertThat(appender.list).isEmpty();
+
+        stubMultiGet(NOT_JSON, String.valueOf(GENERATION));
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(GENERATION));
+        assertLoggedOnOneLine(StreamReadException.class);
+    }
+
+    /**
+     * Verifies a counter that isn't a number is {@code Unavailable}, since no write-back could be guarded, and logged.
+     */
+    @Test
+    void getWithGenerationBadCounterIsUnavailable() {
+        stubMultiGet(jsonMapper.writeValueAsString(VALUE), NOT_A_NUMBER);
+
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Unavailable<CachedValue>());
+        assertLoggedOnOneLine(NumberFormatException.class);
+    }
+
+    /**
+     * Verifies a failed, empty or slow {@code MGET} is {@code Unavailable}, each logged.
+     */
+    @Test
+    void getWithGenerationStoreFailureIsUnavailable() {
+        when(values.multiGet(GENERATIONAL_KEYS)).thenReturn(
+                Mono.error(new RedisConnectionFailureException(REDIS_DOWN)), Mono.empty(), Mono.never());
+
+        for (int call = 0; call < FAILED_READS; call++) {
+            assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                    .isEqualTo(new GenerationalRead.Unavailable<CachedValue>());
+        }
+        assertThat(appender.list).extracting(event -> event.getArgumentArray()[FAILURE_TYPE_ARGUMENT])
+                .containsExactly(RedisConnectionFailureException.class.getSimpleName(),
+                        NoSuchElementException.class.getSimpleName(), QueryTimeoutException.class.getSimpleName());
+    }
+
+    /**
+     * Verifies {@code setIfGeneration} runs the script on the value and its counter with the generation, the JSON and
+     * the TTL in milliseconds, and reports whether it stored, logging a refusal at info.
+     */
+    @Test
+    void setIfGenerationRunsScript() {
+        List<String> args = List.of(String.valueOf(GENERATION), jsonMapper.writeValueAsString(VALUE),
+                String.valueOf(TTL.toMillis()));
+        doReturn(Flux.just(SCRIPT_APPLIED), Flux.just(SCRIPT_REFUSED))
+                .when(redis).execute(anyScript(), eq(GENERATIONAL_KEYS), eq(args));
+
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, GENERATION, TTL, TIMEOUT))
+                .isTrue();
+        assertThat(appender.list).isEmpty();
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, GENERATION, TTL, TIMEOUT))
+                .isFalse();
+        assertThat(appender.list).singleElement()
+                .satisfies(event -> assertThat(event.getLevel()).isEqualTo(Level.INFO));
+    }
+
+    /**
+     * Verifies a failed {@code setIfGeneration} is {@code false} and logged, an {@code async} one {@code true}, and
+     * an unserialisable value never sent.
+     */
+    @Test
+    void setIfGenerationFailureIsFalseUnlessAsync() {
+        doReturn(Flux.error(new RedisConnectionFailureException(REDIS_DOWN)))
+                .when(redis).execute(anyScript(), eq(GENERATIONAL_KEYS), anyList());
+
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, GENERATION, TTL, TIMEOUT))
+                .isFalse();
+        assertThat(redisCachingTemplateService.setIfGeneration(true, VALUE, GENERATIONAL_KEY, GENERATION, TTL,
+                TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.setIfGeneration(new Unserialisable(), GENERATIONAL_KEY, GENERATION,
+                TTL, TIMEOUT)).isFalse();
+        assertThat(appender.list).hasSize(3).allSatisfy(event -> assertThat(event.getLevel()).isEqualTo(Level.ERROR));
+    }
+
+    /**
+     * Verifies {@code invalidate} runs its script on the value and counter with the counter's TTL in milliseconds,
+     * and a failure is {@code false} and logged.
+     */
+    @Test
+    void invalidateRunsScript() {
+        List<String> args = List.of(String.valueOf(TTL.toMillis()));
+        doReturn(Flux.just(SCRIPT_APPLIED), Flux.error(new RedisConnectionFailureException(REDIS_DOWN)))
+                .when(redis).execute(anyScript(), eq(GENERATIONAL_KEYS), eq(args));
+
+        assertThat(redisCachingTemplateService.invalidate(GENERATIONAL_KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.invalidate(GENERATIONAL_KEY, TTL, TIMEOUT)).isFalse();
+        assertLoggedOnOneLine(RedisConnectionFailureException.class);
+    }
+
+    /**
+     * Stubs the {@code MGET} of the generational key and its counter to answer {@code value} and {@code counter}.
+     *
+     * @param value   the stored JSON, or {@code null} when missing
+     * @param counter the stored counter, or {@code null} when missing
+     */
+    private void stubMultiGet(String value, String counter) {
+        when(values.multiGet(GENERATIONAL_KEYS)).thenReturn(Mono.just(Arrays.asList(value, counter)));
+    }
+
+    /**
+     * Matches any script, picking the {@code RedisScript} overload of {@code execute}.
+     *
+     * @return the matcher's placeholder
+     */
+    private static RedisScript<Long> anyScript() {
+        return any();
     }
 
     /**

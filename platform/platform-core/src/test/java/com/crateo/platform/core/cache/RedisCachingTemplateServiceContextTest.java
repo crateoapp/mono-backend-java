@@ -5,11 +5,14 @@ import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MI
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import jakarta.validation.ConstraintViolationException;
 import java.time.Duration;
+import java.util.List;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
@@ -17,6 +20,8 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
+import reactor.core.publisher.Flux;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -24,16 +29,30 @@ import tools.jackson.databind.json.JsonMapper;
  * Tests the {@code RedisCachingTemplateService} component in a minimal Spring context: it is the {@code @Primary}
  * {@code CachingTemplateService}, proxied so the interface's constraints (blank keys or keys outside
  * {@code CACHE_KEY_PREFIX}, {@code null}s, a TTL or timeout under its floor) are checked before Redis is called, the
- * {@code async} overloads included; and {@code getKey} adds the prefix. Redis is a mock that is never reached.
+ * {@code async} overloads included; and {@code getKey} adds the prefix. The same bean is the
+ * {@code GenerationalCachingTemplateService}: plain keys and patterns are kept out of the generational space, and the
+ * generational methods' constraints are checked too. Redis is a mock that is never reached, except where noted.
  */
 class RedisCachingTemplateServiceContextTest {
 
-    private static final String KEY = "crateo:test:cache:value";
+    private static final String KEY = "crateo:test:value";
     /** A key without {@code CACHE_KEY_PREFIX}, as a caller passes it to {@code getKey}. */
-    private static final String UNPREFIXED_KEY = "test:cache:value";
+    private static final String UNPREFIXED_KEY = "test:value";
     /** What {@code getKey} returns for a key that already has the prefix: it is added again, never skipped. */
-    private static final String DOUBLE_PREFIXED_KEY = "crateo:crateo:test:cache:value";
+    private static final String DOUBLE_PREFIXED_KEY = "crateo:crateo:test:value";
     private static final String FOREIGN_PATTERN = "other:*";
+    /** Plain keys that only a generational method may use, or that hold a glob character. */
+    private static final List<String> NOT_PLAIN_KEYS = List.of(
+            "crateo:test:cache:value", "crateo:cache:value", "crateo:test:cache", "crateo:test:*", "crateo:test:?",
+            "crateo:test:[ab]");
+    /** Patterns that reach into the generational key space. */
+    private static final List<String> GENERATIONAL_PATTERNS = List.of("crateo:test:cache:*", "crateo:*:cache:*");
+    private static final String MODULE_PATTERN = "crateo:test:*";
+    private static final String MODULE = "test";
+    private static final String GENERATIONAL_SUFFIX = "access:1";
+    private static final GenerationalKey GENERATIONAL_KEY = new GenerationalKey("crateo:test:cache:access:1");
+    private static final long GENERATION = 1L;
+    private static final long NEGATIVE_GENERATION = -1L;
     private static final String BLANK = "   ";
     private static final String VALUE = "value";
     private static final String OTHER_BEAN = "otherCachingTemplateService";
@@ -184,6 +203,104 @@ class RedisCachingTemplateServiceContextTest {
             assertConstraintViolation(() -> cachingTemplateService.removeByPattern(KEY, SHORT_TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.removeByPattern(true, BLANK, TIMEOUT));
             assertConstraintViolation(() -> cachingTemplateService.removeByPattern(true, KEY, null));
+        });
+    }
+
+    /**
+     * Verifies the plain methods reject a key in the generational space or with a glob character, before Redis is
+     * asked.
+     */
+    @Test
+    void plainMethodsRejectNonPlainKeys() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            for (String key : NOT_PLAIN_KEYS) {
+                assertConstraintViolation(() -> cachingTemplateService.set(VALUE, key, TTL, TIMEOUT));
+                assertConstraintViolation(() -> cachingTemplateService.get(key, String.class, TIMEOUT));
+                assertConstraintViolation(() -> cachingTemplateService.remove(key, TIMEOUT));
+            }
+            verifyNoInteractions(context.getBean(ReactiveStringRedisTemplate.class));
+        });
+    }
+
+    /**
+     * Verifies {@code removeByPattern} rejects a pattern reaching into the generational space, while a glob over
+     * plain keys passes validation.
+     */
+    @Test
+    void removeByPatternRejectsGenerationalPatterns() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            for (String pattern : GENERATIONAL_PATTERNS) {
+                assertConstraintViolation(() -> cachingTemplateService.removeByPattern(pattern, TIMEOUT));
+            }
+            when(context.getBean(ReactiveStringRedisTemplate.class).scan(any(ScanOptions.class)))
+                    .thenReturn(Flux.empty());
+            assertThat(cachingTemplateService.removeByPattern(MODULE_PATTERN, TIMEOUT)).isTrue();
+        });
+    }
+
+    /**
+     * Verifies the context's one {@code GenerationalCachingTemplateService} is the same proxied bean, and
+     * {@code getGenerationalKey} builds {@code crateo:<module>:cache:<key>}.
+     */
+    @Test
+    void providesGenerationalService() {
+        runner.run(context -> {
+            GenerationalCachingTemplateService generationalCachingTemplateService =
+                    context.getBean(GenerationalCachingTemplateService.class);
+            assertThat(generationalCachingTemplateService).isSameAs(context.getBean(CachingTemplateService.class));
+            assertThat(AopUtils.isCglibProxy(generationalCachingTemplateService)).isTrue();
+            assertThat(generationalCachingTemplateService.getGenerationalKey(MODULE, GENERATIONAL_SUFFIX))
+                    .isEqualTo(GENERATIONAL_KEY);
+        });
+    }
+
+    /**
+     * Verifies {@code getGenerationalKey} rejects a blank module or key through method validation.
+     */
+    @Test
+    void getGenerationalKeyArgumentsAreValidated() {
+        runner.run(context -> {
+            GenerationalCachingTemplateService generationalCachingTemplateService =
+                    context.getBean(GenerationalCachingTemplateService.class);
+            assertConstraintViolation(() -> generationalCachingTemplateService.getGenerationalKey(BLANK, VALUE));
+            assertConstraintViolation(() -> generationalCachingTemplateService.getGenerationalKey(MODULE, BLANK));
+        });
+    }
+
+    /**
+     * Verifies the generational methods reject a {@code null} key, value or type, a negative generation, and a
+     * {@code null} or too short TTL or timeout, before Redis is asked.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void generationalArgumentsAreValidated() {
+        runner.run(context -> {
+            GenerationalCachingTemplateService generationalCachingTemplateService =
+                    context.getBean(GenerationalCachingTemplateService.class);
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .getWithGeneration(null, String.class, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .getWithGeneration(GENERATIONAL_KEY, (Class<String>) null, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .getWithGeneration(GENERATIONAL_KEY, STRING_TYPE, SHORT_TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .setIfGeneration(null, GENERATIONAL_KEY, GENERATION, TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .setIfGeneration(VALUE, null, GENERATION, TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .setIfGeneration(VALUE, GENERATIONAL_KEY, NEGATIVE_GENERATION, TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .setIfGeneration(true, VALUE, GENERATIONAL_KEY, GENERATION, SHORT_TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .setIfGeneration(VALUE, GENERATIONAL_KEY, GENERATION, TTL, SHORT_TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService.invalidate(null, TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .invalidate(GENERATIONAL_KEY, SHORT_TTL, TIMEOUT));
+            assertConstraintViolation(() -> generationalCachingTemplateService
+                    .invalidate(GENERATIONAL_KEY, TTL, null));
+            verifyNoInteractions(context.getBean(ReactiveStringRedisTemplate.class));
         });
     }
 

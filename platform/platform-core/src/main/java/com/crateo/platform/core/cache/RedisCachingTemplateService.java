@@ -1,7 +1,6 @@
 package com.crateo.platform.core.cache;
 
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_GENERATION_KEY_FORMAT;
-import static com.crateo.platform.core.cache.CacheConstants.REMOVABLE_KEY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
 import static com.crateo.platform.core.cache.CacheConstants.GENERATION_INDEX;
 import static com.crateo.platform.core.cache.CacheConstants.INVALIDATE_SCRIPT;
@@ -15,6 +14,7 @@ import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE;
 import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE_BY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.OP_SET;
 import static com.crateo.platform.core.cache.CacheConstants.OP_SET_IF_GENERATION;
+import static com.crateo.platform.core.cache.CacheConstants.REMOVABLE_KEY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.SCRIPT_APPLIED;
 import static com.crateo.platform.core.cache.CacheConstants.SET_IF_GENERATION_SCRIPT;
 import static com.crateo.platform.core.cache.CacheConstants.VALUE_INDEX;
@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Primary;
@@ -120,12 +121,12 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
 
     @Override
     public <T> GenerationalRead<T> getWithGeneration(GenerationalKey key, Class<T> type, Duration timeout) {
-        return readWithGeneration(key.value(), json -> jsonMapper.readValue(json, type), timeout);
+        return readWithGeneration(key.value(), timeout, json -> jsonMapper.readValue(json, type));
     }
 
     @Override
     public <T> GenerationalRead<T> getWithGeneration(GenerationalKey key, TypeReference<T> type, Duration timeout) {
-        return readWithGeneration(key.value(), json -> jsonMapper.readValue(json, type), timeout);
+        return readWithGeneration(key.value(), timeout, json -> jsonMapper.readValue(json, type));
     }
 
     @Override
@@ -187,12 +188,12 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
      * JSON {@code null}, or any failure is empty, the failure logged.
      *
      * @param key     the key
-     * @param parser  converts the stored JSON to the value
+     * @param parser  converts the stored JSON to the value; null for a JSON {@code null}
      * @param timeout how long to wait for the store
      * @param <T>     the value type
      * @return the value, or empty
      */
-    private <T> Optional<T> read(String key, Function<String, T> parser, Duration timeout) {
+    private <T> Optional<T> read(String key, Function<String, @Nullable T> parser, Duration timeout) {
         try {
             return bounded(redis.opsForValue().get(key), timeout).blockOptional().map(parser);
         } catch (RuntimeException e) {
@@ -208,24 +209,29 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
      * logged.
      *
      * @param key     the key
-     * @param parser  converts the stored JSON to the value
+     * @param parser  converts the stored JSON to the value; null for a JSON {@code null}
      * @param timeout how long to wait for the store
      * @param <T>     the value type
      * @return the read
      */
-    private <T> GenerationalRead<T> readWithGeneration(String key, Function<String, T> parser, Duration timeout) {
+    private <T> GenerationalRead<T> readWithGeneration(
+            String key,
+            Duration timeout,
+            Function<String, @Nullable T> parser
+    ) {
         try {
-            List<String> reply = bounded(redis.opsForValue().multiGet(List.of(key, generationKey(key))), timeout)
+            List<String> keys = List.of(key, generationKey(key));
+            List<@Nullable String> reply = bounded(redis.opsForValue().multiGet(keys), timeout)
                     .blockOptional()
                     .orElseThrow();
             long generation = entry(reply, GENERATION_INDEX).map(Long::parseLong).orElse(NO_GENERATION);
             return entry(reply, VALUE_INDEX)
                     .flatMap(json -> parse(key, json, parser))
-                    .<GenerationalRead>map(Hit::new)
-                    .orElseGet(() -> new Miss(generation));
+                    .<GenerationalRead<T>>map(Hit::new)
+                    .orElseGet(() -> new Miss<>(generation));
         } catch (RuntimeException e) {
             logFailure(OP_GET_WITH_GENERATION, key, e);
-            return new Unavailable();
+            return new Unavailable<>();
         }
     }
 
@@ -235,11 +241,11 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
      *
      * @param key    the key it was read from, for the log
      * @param json   the stored JSON
-     * @param parser converts the JSON to the value
+     * @param parser converts the JSON to the value; null for a JSON {@code null}
      * @param <T>    the value type
      * @return the value, or empty
      */
-    private static <T> Optional<T> parse(String key, String json, Function<String, T> parser) {
+    private static <T> Optional<T> parse(String key, String json, Function<String, @Nullable T> parser) {
         try {
             return Optional.ofNullable(parser.apply(json));
         } catch (RuntimeException e) {
@@ -251,11 +257,11 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
     /**
      * Returns the {@code MGET} reply's element at {@code index}, which Redis leaves null for a missing key.
      *
-     * @param reply the reply
+     * @param reply the reply, with a null element per missing key
      * @param index the element's position
      * @return the element, or empty when its key was missing
      */
-    private static Optional<String> entry(List<String> reply, int index) {
+    private static Optional<String> entry(List<@Nullable String> reply, int index) {
         return Optional.ofNullable(reply.get(index));
     }
 

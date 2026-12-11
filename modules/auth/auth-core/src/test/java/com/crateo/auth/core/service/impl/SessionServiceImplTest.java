@@ -12,6 +12,7 @@ import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -30,23 +31,29 @@ import com.crateo.auth.core.model.Rotation.Rotated;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.auth.core.service.AccessTokenService;
+import com.crateo.auth.core.service.MembershipService;
 import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.tenant.TenantContext;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.stubbing.Answer;
 
 /**
- * Unit tests for {@code SessionServiceImpl} with its collaborators mocked: starting a session, refreshing it (and
- * auditing each refusal with the token's owner), and signing out.
+ * Unit tests for {@code SessionServiceImpl} with its collaborators mocked: starting a session (in the caller's scope,
+ * or the system scope when there is none), refreshing it (owner from the token, access read in the system scope,
+ * rotation in the token's tenant scope, each refusal audited with the token's owner), and signing out (revocation in
+ * the token's tenant scope, a token that isn't genuine ignored). Each stub checks the scope it runs in.
  */
 class SessionServiceImplTest {
 
@@ -58,10 +65,11 @@ class SessionServiceImplTest {
 
     private final AccessTokenService accessTokenService = mock(AccessTokenService.class);
     private final RefreshTokenService refreshTokenService = mock(RefreshTokenService.class);
+    private final MembershipService membershipService = mock(MembershipService.class);
     private final RateLimitService rateLimitService = mock(RateLimitService.class);
     private final SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
-    private final SessionServiceImpl sessionService = new SessionServiceImpl(accessTokenService, refreshTokenService,
-            rateLimitService, securityAuditService);
+    private final SessionServiceImpl sessionService = new SessionServiceImpl(rateLimitService, membershipService,
+            accessTokenService, refreshTokenService, securityAuditService);
 
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
@@ -73,22 +81,62 @@ class SessionServiceImplTest {
     private final IssuedToken refreshToken = new IssuedToken(NEXT_TOKEN, NOW.plus(REFRESH_TTL));
 
     /**
-     * Verifies {@code start} issues both tokens for the session's tenant.
+     * Verifies no test leaves a tenant scope behind on the thread.
+     */
+    @AfterEach
+    void scopeIsCleared() {
+        assertThat(TenantContext.isSystem()).isFalse();
+        assertThat(TenantContext.currentIfPresent()).isEmpty();
+    }
+
+    /**
+     * Verifies {@code start} with no scope issues the refresh token in the system scope, and both tokens for the
+     * session's tenant.
      */
     @Test
-    void startIssuesBothTokens() {
-        when(refreshTokenService.issue(userId, tenantId)).thenReturn(refreshToken);
+    void startWithoutScopeIssuesInSystemScope() {
+        when(refreshTokenService.issue(userId, tenantId)).thenAnswer(inSystemScope(refreshToken));
         when(accessTokenService.issue(access)).thenReturn(accessToken);
 
         assertThat(sessionService.start(access)).isEqualTo(new IssuedTokens(tenantId, accessToken, refreshToken));
     }
 
     /**
-     * Verifies {@code refresh} exchanges a valid token for a new access token and the next refresh token.
+     * Verifies {@code start} called in the system scope issues the refresh token in that same scope.
+     */
+    @Test
+    void startJoinsSystemScope() {
+        when(refreshTokenService.issue(userId, tenantId)).thenAnswer(inSystemScope(refreshToken));
+        when(accessTokenService.issue(access)).thenReturn(accessToken);
+
+        IssuedTokens tokens = TenantContext.callAsSystem(() -> sessionService.start(access));
+
+        assertThat(tokens).isEqualTo(new IssuedTokens(tenantId, accessToken, refreshToken));
+    }
+
+    /**
+     * Verifies {@code start} called in the session's tenant scope issues the refresh token in that scope, instead of
+     * failing on a switch to the system scope.
+     */
+    @Test
+    void startRunsInCallersTenantScope() {
+        when(refreshTokenService.issue(userId, tenantId)).thenAnswer(inTenantScope(refreshToken));
+        when(accessTokenService.issue(access)).thenReturn(accessToken);
+
+        IssuedTokens tokens = TenantContext.callAs(tenantId, () -> sessionService.start(access));
+
+        assertThat(tokens).isEqualTo(new IssuedTokens(tenantId, accessToken, refreshToken));
+    }
+
+    /**
+     * Verifies {@code refresh} reads the owner from the token, the access in the system scope, rotates in the
+     * token's tenant scope, and returns a new access token with the next refresh token, auditing nothing.
      */
     @Test
     void refreshIssuesTokensForRotation() {
-        when(refreshTokenService.rotate(TOKEN)).thenReturn(new Rotated(refreshToken, access));
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.of(owner));
+        when(membershipService.sessionAccess(userId, tenantId)).thenAnswer(inSystemScope(Optional.of(access)));
+        when(refreshTokenService.rotate(TOKEN, access)).thenAnswer(inTenantScope(new Rotated(refreshToken, access)));
         when(accessTokenService.issue(access)).thenReturn(accessToken);
 
         IssuedTokens tokens = sessionService.refresh(TOKEN, CLIENT_IP);
@@ -99,7 +147,7 @@ class SessionServiceImplTest {
     }
 
     /**
-     * Verifies a missing, empty or blank token is refused without being looked up.
+     * Verifies a missing, empty or blank token is refused without being read or looked up.
      *
      * @param token the malformed token
      */
@@ -108,24 +156,59 @@ class SessionServiceImplTest {
     @ValueSource(strings = {"  "})
     void refreshRefusesMalformedToken(String token) {
         assertInvalidRefresh(token);
-        verifyNoInteractions(refreshTokenService, securityAuditService);
+        verifyNoInteractions(refreshTokenService, membershipService, securityAuditService);
     }
 
     /**
-     * Verifies a token longer than any refresh token is refused without being looked up.
+     * Verifies a token longer than any refresh token is refused without being read or looked up.
      */
     @Test
     void refreshRefusesTooLongToken() {
         assertInvalidRefresh(TOO_LONG_TOKEN);
-        verifyNoInteractions(refreshTokenService);
+        verifyNoInteractions(refreshTokenService, membershipService);
     }
 
     /**
-     * Verifies a refused rotation of a known token is audited with its owner and business.
+     * Verifies a token that isn't a genuine refresh token is refused as {@code TOKEN_UNKNOWN} and audited without a
+     * user or business, with no access lookup and no rotation.
+     */
+    @Test
+    void refreshRefusesTokenWithoutOwner() {
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.empty());
+        doAnswer(inSystemScope(null)).when(securityAuditService).audit(any());
+
+        assertInvalidRefresh(TOKEN);
+        verify(securityAuditService)
+                .audit(new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_UNKNOWN, null, null, CLIENT_IP));
+        verifyNoInteractions(membershipService);
+        verify(refreshTokenService, never()).rotate(anyString(), any());
+    }
+
+    /**
+     * Verifies an owner with no access left is rotated with a {@code null} access, and the refusal audited with the
+     * owner.
+     */
+    @Test
+    void refreshPassesNoAccessToRotation() {
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.of(owner));
+        when(membershipService.sessionAccess(userId, tenantId)).thenReturn(Optional.empty());
+        when(refreshTokenService.rotate(TOKEN, null))
+                .thenAnswer(inTenantScope(new Rejected(AuditOutcome.NO_ACTIVE_MEMBERSHIP, owner)));
+
+        assertInvalidRefresh(TOKEN);
+        verify(securityAuditService).audit(
+                new AuditEntry(AuditAction.REFRESH, AuditOutcome.NO_ACTIVE_MEMBERSHIP, userId, businessId, CLIENT_IP));
+    }
+
+    /**
+     * Verifies a refused rotation of a known token is audited, in the system scope, with its owner and business.
      */
     @Test
     void refreshAuditsRefusalWithOwner() {
-        when(refreshTokenService.rotate(TOKEN)).thenReturn(new Rejected(AuditOutcome.TOKEN_REUSED, owner));
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.of(owner));
+        when(membershipService.sessionAccess(userId, tenantId)).thenReturn(Optional.of(access));
+        when(refreshTokenService.rotate(TOKEN, access)).thenReturn(new Rejected(AuditOutcome.TOKEN_REUSED, owner));
+        doAnswer(inSystemScope(null)).when(securityAuditService).audit(any());
 
         assertInvalidRefresh(TOKEN);
         verify(securityAuditService).audit(
@@ -133,23 +216,14 @@ class SessionServiceImplTest {
     }
 
     /**
-     * Verifies a refused rotation of an unknown token is audited without a user or business.
-     */
-    @Test
-    void refreshAuditsRefusalWithoutOwner() {
-        when(refreshTokenService.rotate(TOKEN)).thenReturn(new Rejected(AuditOutcome.TOKEN_UNKNOWN, null));
-
-        assertInvalidRefresh(TOKEN);
-        verify(securityAuditService)
-                .audit(new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_UNKNOWN, null, null, CLIENT_IP));
-    }
-
-    /**
-     * Verifies signing out revokes the token's family and audits it with the owner.
+     * Verifies signing out revokes the token's family in the token's tenant scope, then audits it with the owner in
+     * the system scope.
      */
     @Test
     void signOutRevokesAndAudits() {
-        when(refreshTokenService.revoke(TOKEN)).thenReturn(Optional.of(owner));
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.of(owner));
+        when(refreshTokenService.revoke(TOKEN)).thenAnswer(inTenantScope(Optional.of(owner)));
+        doAnswer(inSystemScope(null)).when(securityAuditService).audit(any());
 
         sessionService.signOut(TOKEN, CLIENT_IP);
 
@@ -158,14 +232,29 @@ class SessionServiceImplTest {
     }
 
     /**
-     * Verifies signing out with an unknown token succeeds quietly, with nothing audited.
+     * Verifies signing out with a genuine token whose row isn't found (unknown, or in another business) succeeds
+     * quietly, with nothing audited.
      */
     @Test
     void signOutWithUnknownTokenAuditsNothing() {
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.of(owner));
         when(refreshTokenService.revoke(TOKEN)).thenReturn(Optional.empty());
 
         sessionService.signOut(TOKEN, CLIENT_IP);
 
+        verifyNoInteractions(securityAuditService);
+    }
+
+    /**
+     * Verifies signing out with a token that isn't a genuine refresh token succeeds without a lookup or an audit.
+     */
+    @Test
+    void signOutIgnoresTokenWithoutOwner() {
+        when(refreshTokenService.owner(TOKEN)).thenReturn(Optional.empty());
+
+        sessionService.signOut(TOKEN, CLIENT_IP);
+
+        verify(refreshTokenService, never()).revoke(anyString());
         verifyNoInteractions(securityAuditService);
     }
 
@@ -177,8 +266,7 @@ class SessionServiceImplTest {
         sessionService.signOut(null, CLIENT_IP);
 
         verify(rateLimitService).requireIpAllowed(RateLimitScope.REFRESH, CLIENT_IP);
-        verify(refreshTokenService, never()).revoke(anyString());
-        verify(securityAuditService, never()).audit(any());
+        verifyNoInteractions(refreshTokenService, securityAuditService);
     }
 
     /**
@@ -190,5 +278,33 @@ class SessionServiceImplTest {
         assertCrateoFailure(() -> sessionService.refresh(token, CLIENT_IP), AuthErrorCode.INVALID_REFRESH_TOKEN,
                 DETAIL_INVALID_REFRESH_TOKEN);
         verifyNoInteractions(accessTokenService);
+    }
+
+    /**
+     * Returns an answer that checks it runs in the system scope, then returns {@code result}.
+     *
+     * @param result the stub's result
+     * @param <T>    the result type
+     * @return the answer
+     */
+    private static <T> Answer<T> inSystemScope(T result) {
+        return invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return result;
+        };
+    }
+
+    /**
+     * Returns an answer that checks it runs in the test tenant's scope, then returns {@code result}.
+     *
+     * @param result the stub's result
+     * @param <T>    the result type
+     * @return the answer
+     */
+    private <T> Answer<T> inTenantScope(T result) {
+        return invocation -> {
+            assertThat(TenantContext.currentIfPresent()).contains(tenantId);
+            return result;
+        };
     }
 }

@@ -25,6 +25,7 @@ import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Supplier;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
@@ -33,8 +34,8 @@ import org.springframework.stereotype.Service;
  * The {@code SessionService} implementation; its behaviour, constraints and method documentation live on the
  * interface.
  *
- * <p>A refresh reads the token's owner and access before the rotation's transaction, so the access lookup (cache or
- * MySQL) never runs while the token's row is locked.
+ * <p>A refresh reads the owner from the token's signed claims and the owner's access before the rotation's
+ * transaction, so the access lookup (cache or MySQL) never runs while the token's row is locked.
  */
 @Service
 public class SessionServiceImpl implements SessionService {
@@ -70,8 +71,10 @@ public class SessionServiceImpl implements SessionService {
 
     @Override
     public IssuedTokens start(SessionAccess access) {
-        IssuedToken refresh = TenantContext.callAsSystem(
-                () -> refreshTokenService.issue(access.userId(), access.tenantId()));
+        Supplier<IssuedToken> issue = () -> refreshTokenService.issue(access.userId(), access.tenantId());
+        IssuedToken refresh = TenantContext.isSystem() || TenantContext.currentIfPresent().isPresent()
+                ? issue.get()
+                : TenantContext.callAsSystem(issue);
         return new IssuedTokens(access.tenantId(), accessTokenService.issue(access), refresh);
     }
 
@@ -79,7 +82,7 @@ public class SessionServiceImpl implements SessionService {
     public IssuedTokens refresh(@Nullable String token, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
         String wellFormed = wellFormed(token).orElseThrow(SessionServiceImpl::invalidRefreshToken);
-        Rotation rotation = TenantContext.callAsSystem(() -> rotate(wellFormed));
+        Rotation rotation = rotate(wellFormed);
         return switch (rotation) {
             case Rotated(IssuedToken refresh, SessionAccess access) ->
                     new IssuedTokens(access.tenantId(), accessTokenService.issue(access), refresh);
@@ -91,26 +94,35 @@ public class SessionServiceImpl implements SessionService {
     public void signOut(@Nullable String token, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.REFRESH, clientIp);
         Optional<String> wellFormed = wellFormed(token);
-        if (wellFormed.isEmpty()) {
+        Optional<TokenOwner> claimed = wellFormed.flatMap(refreshTokenService::owner);
+        if (claimed.isEmpty()) {
             return;
         }
-        TenantContext.runAsSystem(() -> refreshTokenService.revoke(wellFormed.get())
-                .ifPresent(owner -> audit(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, owner, clientIp)));
+        Optional<TokenOwner> revoked = TenantContext.callAs(
+                claimed.get().tenantId(), () -> refreshTokenService.revoke(wellFormed.get()));
+        revoked.ifPresent(owner -> TenantContext.runAsSystem(
+                () -> audit(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, owner, clientIp)));
     }
 
     /**
      * Rotates {@code token} in two steps, so the access lookup (cache or MySQL) stays out of the rotation's
-     * transaction: reads the token's owner without a lock and the owner's current access, then rotates under the
-     * row lock, which repeats every check. Runs in the caller's system scope.
+     * transaction: reads the owner from the token's signed claims, refusing a token that isn't genuine as
+     * {@code TOKEN_UNKNOWN} without touching the database, then reads the owner's current access in the system scope
+     * (the access lookup loads every business of the user) and rotates under the row lock in the scope of the token's
+     * {@code bid}, so Hibernate only finds the row when it belongs to that business.
      *
      * @param token the well-formed refresh token
      * @return the rotation's result
      */
     private Rotation rotate(String token) {
-        SessionAccess access = refreshTokenService.owner(token)
-                .flatMap(owner -> membershipService.sessionAccess(owner.userId(), owner.tenantId()))
-                .orElse(null);
-        return refreshTokenService.rotate(token, access);
+        Optional<TokenOwner> found = refreshTokenService.owner(token);
+        if (found.isEmpty()) {
+            return new Rejected(AuditOutcome.TOKEN_UNKNOWN, null);
+        }
+        TokenOwner owner = found.get();
+        SessionAccess access = TenantContext.callAsSystem(
+                () -> membershipService.sessionAccess(owner.userId(), owner.tenantId())).orElse(null);
+        return TenantContext.callAs(owner.tenantId(), () -> refreshTokenService.rotate(token, access));
     }
 
     /**

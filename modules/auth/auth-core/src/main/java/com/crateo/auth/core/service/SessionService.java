@@ -11,8 +11,10 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Starts, refreshes and ends signed-in sessions: an access token plus a refresh token per session. Runs the database
- * work in {@code TenantContext.callAsSystem}, since these requests carry no access token and so no tenant. Every
+ * Starts, refreshes and ends signed-in sessions: an access token plus a refresh token per session. These requests
+ * carry no access token and so no tenant: the database work runs in {@code TenantContext.callAsSystem}, except a
+ * refresh's rotation and a sign-out's revocation, which run in the scope of the business named in the refresh token.
+ * Every
  * refusal and every sign-out is written to the security audit log; successful refreshes are not, to keep the log to
  * what an investigation needs.
  *
@@ -22,7 +24,9 @@ import org.springframework.validation.annotation.Validated;
 public interface SessionService {
 
     /**
-     * Starts a session with {@code access}: a new refresh-token family and an access token carrying its claims.
+     * Starts a session with {@code access}: a new refresh-token family and an access token carrying its claims. Runs
+     * in the caller's tenant scope when it has one (system, or a tenant, which must then be {@code access.tenantId()};
+     * otherwise the refresh token's insert is refused), else in {@code TenantContext.callAsSystem}.
      *
      * @param access what the access token carries
      * @return the session's tokens
@@ -47,8 +51,9 @@ public interface SessionService {
 
     /**
      * Ends the session of {@code token} by revoking its family, and audits the sign-out of its owner. Always
-     * succeeds for a missing, malformed or unknown token, so a client can always clear its own state. Guard: the
-     * client IP must have requests left.
+     * succeeds for a missing, malformed or unknown token, so a client can always clear its own state; a token that
+     * is not a genuine refresh token (bad signature, issuer or audience) is ignored without touching the database or
+     * the audit log. Guard: the client IP must have requests left.
      *
      * @param token    the refresh token from the cookie or the request body, if any
      * @param clientIp the caller's IP address

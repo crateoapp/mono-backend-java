@@ -14,6 +14,7 @@ import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 import java.util.Map;
@@ -23,15 +24,14 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code MembershipRepo}'s grant queries against the real auth schema: only {@code ACTIVE} memberships of the
- * given user, with at least one role, and for {@code findSessionGrants} only the chosen business, carrying the user's
- * auth version.
+ * Runs {@code MembershipRepo}'s grant query against the real auth schema: only {@code ACTIVE} memberships of the
+ * given user, with at least one role, across every business in the system scope and only one business in that
+ * business's tenant scope.
  */
 @Tag(INTEGRATION)
 class MembershipRepoIntegrationTest {
 
     private static final String OTHER_EMAIL = "someone.else@example.com";
-    private static final long NEW_USER_AUTH_VERSION = 0L;
     private static final String DEACTIVATE_JPQL = "UPDATE Membership m SET m.status = :status WHERE m.id = :id";
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ID = "id";
@@ -94,35 +94,20 @@ class MembershipRepoIntegrationTest {
     }
 
     /**
-     * {@code findSessionGrants} returns only the chosen business' roles, each with the user's auth version.
+     * In a business's tenant scope, {@code findGrants} returns only that business's roles: Hibernate filters both
+     * joined tables by {@code business_id}.
      */
     @Test
-    void findSessionGrantsReturnsChosenBusinessWithAuthVersion() {
+    void findGrantsInTenantScopeSeesOnlyThatBusiness() {
         UUID membershipId = saveMembership(userId, businessId);
         UUID otherMembershipId = saveMembership(userId, otherBusinessId);
         saveRole(membershipId, businessId, locationId, Role.ACCOUNTANT);
         saveRole(otherMembershipId, otherBusinessId, ALL_LOCATIONS_ID, Role.OWNER);
 
-        List<MembershipGrant> grants = moduleDatabase.inTransaction(
-                () -> membershipRepo.findSessionGrants(userId, ACTIVE, businessId));
+        List<MembershipGrant> grants = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> membershipRepo.findGrants(userId, ACTIVE));
 
-        assertThat(grants).containsExactly(
-                new MembershipGrant(businessId, locationId, Role.ACCOUNTANT.name(), NEW_USER_AUTH_VERSION));
-    }
-
-    /**
-     * {@code findSessionGrants} returns nothing once the membership in the chosen business is deactivated.
-     */
-    @Test
-    void findSessionGrantsSkipsDeactivatedMembership() {
-        UUID membershipId = saveMembership(userId, businessId);
-        saveRole(membershipId, businessId, ALL_LOCATIONS_ID, Role.OWNER);
-        deactivate(membershipId);
-
-        List<MembershipGrant> grants = moduleDatabase.inTransaction(
-                () -> membershipRepo.findSessionGrants(userId, ACTIVE, businessId));
-
-        assertThat(grants).isEmpty();
+        assertThat(grants).containsExactly(new MembershipGrant(businessId, locationId, Role.ACCOUNTANT.name()));
     }
 
     /**

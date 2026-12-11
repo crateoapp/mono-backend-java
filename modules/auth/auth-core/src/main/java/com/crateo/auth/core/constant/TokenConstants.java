@@ -20,6 +20,8 @@ public final class TokenConstants {
     public static final String DEFAULT_REFRESH_REUSE_GRACE = "10s";
     /** Audience of selection tokens; differs from the API's, so one can never pass as an access token. */
     public static final String DEFAULT_SELECTION_AUDIENCE = "crateo-business-selection";
+    /** Audience of refresh tokens; differs from the other two, so a refresh token passes as neither. */
+    public static final String DEFAULT_REFRESH_AUDIENCE = "crateo-refresh";
     public static final String DEFAULT_EPHEMERAL_KEY = "false";
     public static final long MIN_TOKEN_TTL_SECONDS = 1L;
 
@@ -40,16 +42,11 @@ public final class TokenConstants {
     public static final String ISSUED_TOKEN_TO_STRING_FORMAT = "IssuedToken[value=****, expiresAt=%s]";
 
     /* ---------- Refresh tokens ---------- */
-    /** 256 random bits: guessing is hopeless, so a plain SHA-256 of the token is enough to store. */
-    public static final int REFRESH_TOKEN_BYTES = 32;
-    /** Bits one base64url character carries. */
-    public static final int BASE64_BITS_PER_CHAR = 6;
     /**
-     * Length of every issued refresh token: {@code REFRESH_TOKEN_BYTES} in unpadded base64url, rounded up to whole
-     * characters (43 for 32 bytes). Derived, so changing the token size can never leave real tokens over the limit.
+     * Longest refresh token accepted. An RS256 refresh JWT is about 700 characters with a 2048-bit key and about 1,050
+     * with a 4096-bit one; anything longer is refused before it is decoded or hashed.
      */
-    public static final int MAX_REFRESH_TOKEN_LENGTH =
-            (REFRESH_TOKEN_BYTES * Byte.SIZE + BASE64_BITS_PER_CHAR - 1) / BASE64_BITS_PER_CHAR;
+    public static final int MAX_REFRESH_TOKEN_LENGTH = 2048;
     public static final int TOKEN_HASH_BYTES = 32;
     public static final String TABLE_REFRESH_TOKEN = "refresh_token";
     public static final String COLUMN_FAMILY_ID = "family_id";
@@ -65,7 +62,7 @@ public final class TokenConstants {
     public static final String MSG_WEAK_SIGNING_KEY = "Signing key %s has %d bits; at least %d are required";
     public static final String MSG_DUPLICATE_SIGNING_KEY = "More than one signing key is named %s";
     public static final String MSG_SAME_AUDIENCE =
-            "The business-selection audience must differ from the access-token audience %s";
+            "The access-token, business-selection and refresh audiences must all differ; got %s, %s and %s";
     public static final String MSG_ACCESS_OWNER_MISMATCH =
             "Session access of user %s in business %s does not belong to the refresh token's owner";
     /** Client-visible detail of {@code AUTH_INVALID_REFRESH_TOKEN}. */

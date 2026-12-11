@@ -21,8 +21,10 @@ import org.springframework.validation.annotation.Validated;
  * use exchanges the token for the next one in the family. A token used again after its grace period means it was
  * copied, so the whole family is revoked and every holder must sign in again.
  *
- * <p>Callers run these methods in {@code TenantContext.callAsSystem}: a refresh request carries no access token, so no
- * tenant is known until the token is found.
+ * <p>Refresh and sign-out requests carry no access token, so callers set the tenant scope themselves: {@code rotate}
+ * and {@code revoke} run in {@code TenantContext.callAs} with the tenant {@code owner} read from the token, so the row
+ * is only found in its own business; {@code issue} runs in the system scope or the session's own tenant scope.
+ * {@code owner} needs no scope.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -30,8 +32,8 @@ import org.springframework.validation.annotation.Validated;
 public interface RefreshTokenService {
 
     /**
-     * Starts a new family for a session of {@code userId} in {@code tenantId} and returns its first token. Only the
-     * token's SHA-256 is stored.
+     * Starts a new family for a session of {@code userId} in {@code tenantId} and returns its first token: a signed
+     * JWT with the refresh audience, {@code sub} and {@code bid}. Only the token's SHA-256 is stored.
      *
      * @param userId   the user
      * @param tenantId the business the session is for
@@ -41,11 +43,12 @@ public interface RefreshTokenService {
     IssuedToken issue(@NotNull UUID userId, @NotNull TenantId tenantId);
 
     /**
-     * Returns who {@code token} belongs to, without locking its row, so the caller can read the session's access
-     * before {@code rotate} opens its transaction.
+     * Returns who {@code token} belongs to, from its signed {@code sub} and {@code bid}, so the caller can read the
+     * session's access before {@code rotate} opens its transaction. Checks the signature, issuer and refresh audience
+     * in memory, with no database or Redis call; not the expiry, which {@code rotate} checks against the token's row.
      *
      * @param token the refresh token the client sent
-     * @return the owner, or empty when the token is unknown
+     * @return the owner, or empty when the token is not a genuine refresh token
      * @throws ConstraintViolationException when {@code token} is blank or too long
      */
     Optional<TokenOwner> owner(@NotBlank @Size(max = MAX_REFRESH_TOKEN_LENGTH) String token);

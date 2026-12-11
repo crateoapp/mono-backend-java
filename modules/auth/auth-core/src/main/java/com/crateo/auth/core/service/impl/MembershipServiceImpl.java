@@ -118,13 +118,21 @@ public class MembershipServiceImpl implements MembershipService {
     }
 
     /**
-     * Loads the access of every active membership of {@code userId} from MySQL in one query.
+     * Loads the access of every active membership of {@code userId} from MySQL in one query, grouped by business, then
+     * by location key: {@code "*"} for every location, otherwise the location ID as text.
      *
      * @param userId the user
      * @return unmodifiable maps of role per location, keyed by business
      */
     private Map<UUID, Map<String, Role>> loadAccess(UUID userId) {
-        return byBusiness(membershipRepo.findGrants(userId, MembershipStatus.ACTIVE.name()));
+        List<MembershipGrant> grants = membershipRepo.findGrants(userId, MembershipStatus.ACTIVE.name());
+        Map<UUID, Map<String, Role>> access = HashMap.newHashMap(grants.size());
+        grants.forEach(grant -> {
+            UUID locationId = grant.locationId();
+            String location = ALL_LOCATIONS_ID.equals(locationId) ? ALL_LOCATIONS : locationId.toString();
+            access.computeIfAbsent(grant.businessId(), business -> new HashMap<>()).put(location, grant.role());
+        });
+        return immutable(access);
     }
 
     /**
@@ -139,19 +147,6 @@ public class MembershipServiceImpl implements MembershipService {
     }
 
     /**
-     * Groups {@code grants} by business, then by location key.
-     *
-     * @param grants the rows
-     * @return unmodifiable maps of role per location, keyed by business
-     */
-    private static Map<UUID, Map<String, Role>> byBusiness(List<MembershipGrant> grants) {
-        Map<UUID, Map<String, Role>> access = HashMap.newHashMap(grants.size());
-        grants.forEach(grant -> access.computeIfAbsent(grant.businessId(), business -> new HashMap<>())
-                .put(locationKey(grant.locationId()), grant.role()));
-        return immutable(access);
-    }
-
-    /**
      * Returns an unmodifiable copy of {@code access}, inner maps included.
      *
      * @param access the role per location, keyed by business
@@ -161,15 +156,5 @@ public class MembershipServiceImpl implements MembershipService {
         Map<UUID, Map<String, Role>> copy = HashMap.newHashMap(access.size());
         access.forEach((business, roles) -> copy.put(business, Map.copyOf(roles)));
         return Map.copyOf(copy);
-    }
-
-    /**
-     * Returns the {@code acl} key of {@code locationId}: {@code "*"} for every location, otherwise the ID as text.
-     *
-     * @param locationId the stored location
-     * @return the key
-     */
-    private static String locationKey(UUID locationId) {
-        return ALL_LOCATIONS_ID.equals(locationId) ? ALL_LOCATIONS : locationId.toString();
     }
 }

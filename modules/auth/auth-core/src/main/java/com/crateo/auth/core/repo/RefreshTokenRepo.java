@@ -2,7 +2,6 @@ package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.RefreshToken;
-import com.crateo.auth.core.model.TokenOwner;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.Optional;
@@ -20,17 +19,6 @@ public interface RefreshTokenRepo extends JpaRepository<RefreshToken, UUID> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<RefreshToken> findByTokenHash(byte[] tokenHash);
-
-    @AuthTransactional(readOnly = true)
-    @Query("""
-            SELECT NEW com.crateo.auth.core.model.TokenOwner
-                (t.userId, t.businessId)
-            FROM
-                RefreshToken t
-            WHERE
-                t.tokenHash = :tokenHash
-        """)
-    Optional<TokenOwner> findOwnerByTokenHash(@Param("tokenHash") byte[] tokenHash);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

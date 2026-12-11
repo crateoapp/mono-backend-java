@@ -28,6 +28,7 @@ import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_PE
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_ACCESS_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_EPHEMERAL_KEY;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_AUDIENCE;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_REUSE_GRACE;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_AUDIENCE;
@@ -110,6 +111,8 @@ public record AuthProperties(
      * @param refreshReuseGrace a token reused this soon after rotation is treated as a client retry: refused, but its
      *                          family is kept
      * @param selectionAudience the selection token's {@code aud}; must differ from {@code audience}
+     * @param refreshAudience   the refresh token's {@code aud}; must differ from {@code audience} and
+     *                          {@code selectionAudience}
      */
     public record Tokens(
             @NotBlank String issuer,
@@ -121,7 +124,8 @@ public record AuthProperties(
             @DefaultValue(DEFAULT_SELECTION_TOKEN_TTL) @NotNull @DurationMin(seconds = MIN_TOKEN_TTL_SECONDS)
             Duration selectionTtl,
             @DefaultValue(DEFAULT_REFRESH_REUSE_GRACE) @NotNull @DurationMin Duration refreshReuseGrace,
-            @DefaultValue(DEFAULT_SELECTION_AUDIENCE) @NotBlank String selectionAudience
+            @DefaultValue(DEFAULT_SELECTION_AUDIENCE) @NotBlank String selectionAudience,
+            @DefaultValue(DEFAULT_REFRESH_AUDIENCE) @NotBlank String refreshAudience
     ) {
     }
 
@@ -129,8 +133,9 @@ public record AuthProperties(
      * The RSA keys that sign tokens.
      *
      * @param signing   PKCS#8 PEM private keys; the first signs, all are published in the JWKS so tokens signed by a
-     *                  key being retired stay valid. From the environment, e.g. {@code CRATEO_AUTH_KEYS_SIGNING_0_ID}
-     *                  and {@code CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY}; never from the repository
+     *                  key being retired stay valid; keep a retired key for the refresh-token lifetime. From the
+     *                  environment, e.g. {@code CRATEO_AUTH_KEYS_SIGNING_0_ID} and
+     *                  {@code CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY}; never from the repository
      * @param ephemeral when no key is configured, generate one in memory at startup; for local runs and tests only,
      *                  because every instance would sign with a different key
      */

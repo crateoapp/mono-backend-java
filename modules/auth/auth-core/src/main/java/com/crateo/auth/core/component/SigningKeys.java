@@ -40,8 +40,9 @@ import org.springframework.stereotype.Component;
  * The RSA keys that sign tokens (design doc §8: RS256, rotated, {@code kid} in the header). The first configured key
  * signs; every configured key's public half is published in the JWKS, so tokens signed by a key being retired stay
  * valid until they expire. To rotate: add the new key first, deploy, and remove the old one once the longest-lived
- * token it signed has expired (the access-token lifetime, 15 minutes by default). Refresh tokens are opaque, not
- * signed, so they survive a rotation.
+ * token it signed has expired. That is the refresh-token lifetime ({@code crateo.auth.tokens.refresh-ttl}, 30 days by
+ * default), not the access-token one: refresh tokens are signed JWTs too, and removing their key early signs every
+ * such session out.
  *
  * <p>With no key configured, startup fails, unless {@code crateo.auth.keys.ephemeral} is on: then one key is generated
  * in memory, for local runs and tests only, because every instance would sign with a different key.
