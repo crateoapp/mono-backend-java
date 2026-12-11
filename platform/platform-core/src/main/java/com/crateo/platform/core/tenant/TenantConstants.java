@@ -1,17 +1,11 @@
 package com.crateo.platform.core.tenant;
 
-import java.util.UUID;
-
 /**
- * Constants for {@code TenantContext}: the system tenant, the scope names used in messages, and the tenancy messages.
+ * Constants for {@code TenantContext}: the scope names used in messages, and the tenancy messages. The system tenant's
+ * ID is {@code Constants.SYSTEM_TENANT_ID} in {@code platform-contracts}, so {@code TenantId} can use it too.
  */
 public final class TenantConstants {
 
-    /**
-     * The tenant identifier Hibernate sees inside a system scope. It is the root tenant, so no tenant filter applies.
-     * Never a real business ID (UUIDv7 IDs are never all zeros).
-     */
-    public static final UUID SYSTEM_TENANT_ID = new UUID(0L, 0L);
     public static final String MSG_NO_TENANT =
             "No tenant is set: run this code inside TenantContext.runAs or TenantContext.runAsSystem";
     public static final String MSG_SYSTEM_SCOPE_HAS_NO_TENANT =

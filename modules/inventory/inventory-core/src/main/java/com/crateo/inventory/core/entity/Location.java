@@ -33,6 +33,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
+import org.jspecify.annotations.NonNull;
 
 /**
  * A business's warehouse or branch, mapped to {@code location}. The type is stored as the {@code LocationType} name.
@@ -116,7 +117,7 @@ public class Location extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

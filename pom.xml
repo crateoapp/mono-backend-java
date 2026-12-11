@@ -67,6 +67,13 @@
         <!-- Overrides Boot's managed 7.4.15.Final: CVE-2026-133442 (SQL injection), fixed in 7.4.17.Final -->
         <hibernate.version>7.4.17.Final</hibernate.version>
         <!--
+            Overrides Boot's managed 4.2.20.Final (via lettuce-core and netty-socketio), moving every io.netty artifact
+            through the Netty BOM: CVE-2026-147420 (codec-http request smuggling via Expect), CVE-2026-147426 and
+            CVE-2026-147427 (codec-http form decoder DoS), CVE-2026-147407, CVE-2026-147405 and CVE-2026-147404
+            (handler TLS trust and key-update handling), fixed in 4.2.22.Final.
+        -->
+        <netty.version>4.2.22.Final</netty.version>
+        <!--
             Overrides Boot's managed 1.22.1. Test scope only today (testcontainers → commons-compress); we don't call
             commons-codec ourselves. CVE-2026-119078 (Blake3 doFinalize docs: repeated calls return the same bytes, so
             never derive two keys with two calls) and CVE-2026-124077 (GitIdentifiers NUL bytes), fixed in 1.23.0.

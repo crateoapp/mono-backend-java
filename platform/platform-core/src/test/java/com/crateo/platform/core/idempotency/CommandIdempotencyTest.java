@@ -1,5 +1,6 @@
 package com.crateo.platform.core.idempotency;
 
+import static com.crateo.platform.contracts.Constants.SYSTEM_TENANT_ID;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.INSERT_IDEMPOTENCY_RECORD_SQL;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.UPDATE_IDEMPOTENCY_RESPONSE_SQL;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.CLOCK;
@@ -18,6 +19,7 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.idempotency.IdempotencyTestFixtures.IssueStock;
 import com.crateo.platform.core.idempotency.IdempotencyTestFixtures.Issued;
+import com.crateo.platform.core.persistence.UuidBytes;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.testsupport.RecordingJdbcTemplate;
 import com.crateo.platform.core.testsupport.RecordingJdbcTemplate.Update;
@@ -29,8 +31,9 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Tests {@code CommandIdempotency} without a database: the first call's claim and stored response, and the
- * transaction and tenant checks. Argument constraints run only through the Spring proxy, so
+ * Tests {@code CommandIdempotency} without a database: the first call's claim and stored response, the tenant its
+ * record is keyed under (the business, or {@code TenantId.system()} in the system scope), and the transaction and
+ * scope checks. Argument constraints run only through the Spring proxy, so
  * {@code IdempotencyFactoryContextTest} covers them. Repeats, reused keys and concurrency need a real table and are
  * covered by {@code IdempotencyIntegrationTest}.
  */
@@ -38,6 +41,7 @@ class CommandIdempotencyTest {
 
     private static final String JSON_NULL = "null";
     private static final int RESPONSE_ARG = 0;
+    private static final int BUSINESS_ID_ARG = 0;
     private static final int CLAIM = 0;
     private static final int STORE = 1;
 
@@ -96,7 +100,8 @@ class CommandIdempotencyTest {
     }
 
     /**
-     * Verifies a call with no tenant is refused before anything is written or run.
+     * Verifies a call with no scope at all, neither a tenant nor the system scope, is refused before anything is
+     * written or run.
      */
     @Test
     void refusesCallWithoutTenant() {
@@ -109,16 +114,30 @@ class CommandIdempotencyTest {
     }
 
     /**
-     * Verifies a call in a system scope is refused: every record belongs to one business.
+     * Verifies a call in the system scope, for a command that belongs to no business, runs the work once and keys its
+     * record under {@code TenantId.system()}, so it can never collide with a business's record.
      */
     @Test
-    void refusesCallAsSystem() {
-        IssueStock command = request();
+    void callAsSystemKeysRecordUnderSystemTenant() {
+        Issued returned = inTransactionOf(dataSource, () -> TenantContext.callAsSystem(() ->
+                commandIdempotency.call(OPERATION, KEY, request(), Issued.class, this::countedResult)));
 
-        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> TenantContext.callAsSystem(() ->
-                commandIdempotency.call(OPERATION, KEY, command, Issued.class, this::countedResult))))
-                .isInstanceOf(IllegalStateException.class);
-        assertNothingHappened();
+        assertThat(returned).isEqualTo(result());
+        assertThat(runs).hasValue(1);
+        assertThat((byte[]) jdbc.updates().get(CLAIM).args().get(BUSINESS_ID_ARG))
+                .isEqualTo(UuidBytes.toBytes(SYSTEM_TENANT_ID));
+    }
+
+    /**
+     * Verifies a call as a business keys its record under that business.
+     */
+    @Test
+    void callAsTenantKeysRecordUnderTenant() {
+        inModuleTransaction(() -> commandIdempotency.call(OPERATION, KEY, request(), Issued.class,
+                this::countedResult));
+
+        assertThat((byte[]) jdbc.updates().get(CLAIM).args().get(BUSINESS_ID_ARG))
+                .isEqualTo(UuidBytes.toBytes(tenant.value()));
     }
 
     /**

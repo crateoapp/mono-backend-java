@@ -30,6 +30,18 @@ spring:
   mail:
     host: ${CRATEO_MAIL_HOST:localhost}
     port: ${CRATEO_MAIL_PORT:1025}
+    # Bounded SMTP waits, in milliseconds. A hung server must fail a send well within crateo.notification.email.lease,
+    # or the retry job could claim the email again while it is still being sent, and send it twice.
+    properties:
+      "[mail.smtp.connectiontimeout]": 10000
+      "[mail.smtp.timeout]": 10000
+      "[mail.smtp.writetimeout]": 10000
+
+  task:
+    execution:
+      # NotificationModule adds its own email executor. "force" keeps Boot's applicationTaskExecutor (the default for
+      # @Async and Spring MVC async requests), which Boot would otherwise drop once any other executor bean exists.
+      mode: force
 
 server:
   port: ${CRATEO_SERVER_PORT:8090}
@@ -181,3 +193,15 @@ crateo:
     refresh-cookie:
       # Browsers drop a Secure cookie on plain http, except on localhost.
       secure: ${CRATEO_AUTH_REFRESH_COOKIE_SECURE:true}
+
+  # NotificationModule: emails are stored in email_delivery, sent after commit on a bounded pool, and retried with
+  # backoff by the EMAIL_RETRY job (every minute; Redis lock crateo:platform:job:EMAIL_RETRY).
+  notification:
+    email:
+      # In production, an address on a domain verified in SES.
+      from-address: ${CRATEO_MAIL_FROM_ADDRESS:no-reply@crateo.app}
+      from-name: ${CRATEO_MAIL_FROM_NAME:Crateo}
+      retry:
+        # Short, since the job runs every minute: an instance that dies holding the lock blocks the job until then.
+        lock:
+          ttl: 5m

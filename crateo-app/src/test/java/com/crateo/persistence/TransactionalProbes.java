@@ -4,7 +4,7 @@ import com.crateo.ai.core.persistence.AiTransactional;
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.customer.core.config.CustomerTransactional;
 import com.crateo.inventory.core.config.InventoryTransactional;
-import com.crateo.notification.core.persistence.NotificationTransactional;
+import com.crateo.notification.core.config.NotificationTransactional;
 import com.crateo.order.core.persistence.OrderTransactional;
 import com.crateo.report.core.persistence.ReportTransactional;
 import com.crateo.transaction.core.persistence.TransactionTransactional;

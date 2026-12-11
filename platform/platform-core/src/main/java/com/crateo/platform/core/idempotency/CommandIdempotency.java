@@ -7,6 +7,7 @@ import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_IDEM
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.persistence.ModuleTransactions;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.retention.AbstractRetainedRecords;
@@ -32,6 +33,9 @@ import tools.jackson.databind.json.JsonMapper;
  * runs the work and stores its result in the module's {@code idempotency_record} table; every later call with the
  * same request returns that stored result without running the work again. One instance per module that takes
  * commands, built by {@code IdempotencyFactory}; the SQL lives in {@code IdempotencyRecordRepository}.
+ *
+ * <p>The tenant is the current {@code TenantContext} scope's. A command that belongs to no business, e.g. sending a
+ * user's verification email, runs in the system scope, and its record is kept under {@code TenantId.system()}.
  *
  * <p>Call it inside the module's transaction, around the whole command. The record is claimed first, so a concurrent
  * duplicate waits for the first call's transaction and then replays its result; if the transaction rolls back
@@ -70,7 +74,8 @@ public class CommandIdempotency extends AbstractRetainedRecords {
 
     /**
      * Runs {@code work} once per tenant, {@code operation} and {@code key}: checks that a transaction of this module is
-     * active and that a tenant is set, then claims the record. On the first call it runs {@code work},
+     * active and that a scope is set, then claims the record under the scope's tenant, {@code TenantId.system()} in
+     * the system scope. On the first call it runs {@code work},
      * stores its result as JSON and returns it. On a repeat with the same {@code request} it returns the stored result,
      * read back as {@code resultType}, without running {@code work}.
      *
@@ -85,7 +90,7 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      *                                      argument is null
      * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already
      *                                      used for {@code operation} with a different request
-     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
+     * @throws IllegalStateException        when no transaction of this module is active, or no scope is set
      */
     public <R extends @Nullable Object> R call(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation,
                                                @NotNull IdempotencyKey key, @NotNull Object request,
@@ -106,7 +111,7 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      *                                      argument is null
      * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already
      *                                      used for {@code operation} with a different request
-     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
+     * @throws IllegalStateException        when no transaction of this module is active, or no scope is set
      */
     public void run(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation, @NotNull IdempotencyKey key,
                     @NotNull Object request, @NotNull Runnable work) {
@@ -117,7 +122,7 @@ public class CommandIdempotency extends AbstractRetainedRecords {
     }
 
     /**
-     * The flow {@code call} and {@code run} share: checks the transaction and tenant,
+     * The flow {@code call} and {@code run} share: checks the transaction and scope, picks the tenant,
      * hashes {@code request} and claims the record. On the first call it runs {@code work}, stores its result and
      * returns it; on a repeat it checks the stored request matches and returns what {@code onRepeat} makes of the
      * stored record, without running {@code work}.
@@ -130,12 +135,13 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      * @param <R>       the result type
      * @return the result
      * @throws CrateoException       with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the stored request differs
-     * @throws IllegalStateException when no transaction of this module is active, or no tenant is set
+     * @throws IllegalStateException when no transaction of this module is active, or no scope is set
      */
     private <R extends @Nullable Object> R execute(String operation, IdempotencyKey key, Object request,
                                                    Supplier<R> work, BiFunction<RecordId, StoredRecord, R> onRepeat) {
         ModuleTransactions.requireActive(module(), dataSource());
-        RecordId id = new RecordId(TenantContext.current(), operation, key);
+        TenantId tenant = TenantContext.isSystem() ? TenantId.system() : TenantContext.current();
+        RecordId id = new RecordId(tenant, operation, key);
         byte[] requestHash = requestHasher.hash(request);
         if (claim(id, requestHash)) {
             R result = work.get();

@@ -11,8 +11,8 @@ import static com.crateo.auth.core.constant.UserConstants.FIELD_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_ID;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_NOW;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
-import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_APP_USER;
+import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
@@ -25,6 +25,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * A person's sign-in identity, mapped to {@code app_user}. Global rather than per business: a user reaches each
@@ -86,7 +87,7 @@ public class AppUser extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

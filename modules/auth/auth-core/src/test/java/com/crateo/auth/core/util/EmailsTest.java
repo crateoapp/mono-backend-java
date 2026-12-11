@@ -5,7 +5,7 @@ import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.FULLY_MASKED_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.MASKED_EMAIL_FORMAT;
-import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;

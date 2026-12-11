@@ -57,6 +57,7 @@ public final class ModuleDatabase {
     private static final String URL_PARAMETERS = "connectionTimeZone=UTC&allowPublicKeyRetrieval=true";
     private static final String MSG_NOT_FOUND_FORMAT = "No %s with id %s";
     private static final String MSG_NO_ENTITIES_FORMAT = "No entities to empty for module %s";
+    private static final String MSG_NULL_RESULT = "inTransaction work returned null";
     private static final String FIELD_MODULE = "module";
     private static final String FIELD_ENTITY_PACKAGE = "entityPackage";
 
@@ -164,9 +165,11 @@ public final class ModuleDatabase {
      * @param work the work
      * @param <T>  the result type
      * @return what {@code work} returned
+     * @throws NullPointerException when {@code work} returns null
      */
     public <T> T inTransaction(@NotNull Supplier<T> work) {
-        return TenantContext.callAsSystem(() -> transaction.execute(status -> work.get()));
+        return TenantContext.callAsSystem(() -> Objects.requireNonNull(transaction.execute(status -> work.get()),
+                MSG_NULL_RESULT));
     }
 
     /**
@@ -177,9 +180,11 @@ public final class ModuleDatabase {
      * @param work   the work
      * @param <T>    the result type
      * @return what {@code work} returned
+     * @throws NullPointerException when {@code work} returns null
      */
     public <T> T inTransaction(@NotNull TenantId tenant, @NotNull Supplier<T> work) {
-        return TenantContext.callAs(tenant, () -> transaction.execute(status -> work.get()));
+        return TenantContext.callAs(tenant, () -> Objects.requireNonNull(transaction.execute(status -> work.get()),
+                MSG_NULL_RESULT));
     }
 
     /**
@@ -220,10 +225,9 @@ public final class ModuleDatabase {
      *
      * @param statement  the JPQL {@code UPDATE} or {@code DELETE}
      * @param parameters the named parameters
-     * @return the number of rows changed
      */
-    public int execute(@NotBlank String statement, @NotNull Map<String, Object> parameters) {
-        return inTransaction(() -> {
+    public void execute(@NotBlank String statement, @NotNull Map<String, Object> parameters) {
+        inTransaction(() -> {
             Query query = entityManager.createQuery(statement);
             parameters.forEach(query::setParameter);
             return query.executeUpdate();

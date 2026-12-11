@@ -40,6 +40,13 @@ public final class PersistenceConstants {
     /** Length of a UUID stored as {@code BINARY(16)}. */
     public static final int UUID_BYTES = 16;
 
+    /* ---------- Columns shared by every module's tables ---------- */
+    public static final String COLUMN_ID = "id";
+    public static final String COLUMN_CREATED_AT = "created_at";
+    public static final String COLUMN_UPDATED_AT = "updated_at";
+    /** Length of a {@code VARCHAR(64)} column holding an enum's name, e.g. a status or a type. */
+    public static final int ENUM_COLUMN_LENGTH = 64;
+
     /* ---------- Messages (String.format) ---------- */
     public static final String MSG_MISSING_MODULE_DB = "No database settings for module %s: add %s.modules.%s";
     public static final String MSG_NO_MODULE_TRANSACTION =
@@ -48,6 +55,7 @@ public final class PersistenceConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_ID = "id";
+    public static final String FIELD_NOW = "now";
 
     /**
      * Not instantiable.

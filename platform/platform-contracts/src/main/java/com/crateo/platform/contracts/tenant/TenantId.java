@@ -2,6 +2,7 @@ package com.crateo.platform.contracts.tenant;
 
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_UUID;
+import static com.crateo.platform.contracts.Constants.SYSTEM_TENANT_ID;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
@@ -35,6 +36,16 @@ public record TenantId(@NotNull UUID value) {
      */
     public static TenantId of(@NotNull UUID value) {
         return new TenantId(value);
+    }
+
+    /**
+     * Returns the system (root) tenant, {@code SYSTEM_TENANT_ID}, which a system scope stands for wherever a tenant is
+     * needed. Never a real business.
+     *
+     * @return the system {@code TenantId}
+     */
+    public static TenantId system() {
+        return TenantId.of(SYSTEM_TENANT_ID);
     }
 
     /**

@@ -35,6 +35,7 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
 import org.hibernate.type.SqlTypes;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -82,7 +83,7 @@ public class RefreshToken extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

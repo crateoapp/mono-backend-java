@@ -38,7 +38,6 @@ public final class RetentionConstants {
     public static final String TABLE_OUTBOX_EVENT = "outbox_event";
     public static final String TABLE_PROCESSED_EVENT = "processed_event";
     public static final String TABLE_IDEMPOTENCY_RECORD = "idempotency_record";
-    public static final String COLUMN_CREATED_AT = "created_at";
     public static final String COLUMN_PROCESSED_AT = "processed_at";
     /** Oldest rows first, along the time column's index; table and column come from {@code RetainedTable} only. */
     public static final String DELETE_EXPIRED_SQL_FORMAT = "DELETE FROM %s WHERE %s < ? ORDER BY %s LIMIT ?";

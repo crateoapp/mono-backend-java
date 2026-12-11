@@ -26,6 +26,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
+import org.jspecify.annotations.NonNull;
 
 /**
  * A user's access to one business, mapped to {@code membership}. Its roles are {@code MembershipRole} rows. The
@@ -89,7 +90,7 @@ public class Membership extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

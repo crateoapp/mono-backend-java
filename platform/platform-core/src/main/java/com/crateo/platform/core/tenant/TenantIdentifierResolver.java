@@ -1,6 +1,6 @@
 package com.crateo.platform.core.tenant;
 
-import static com.crateo.platform.core.tenant.TenantConstants.SYSTEM_TENANT_ID;
+import static com.crateo.platform.contracts.Constants.SYSTEM_TENANT_ID;
 
 import com.crateo.platform.contracts.tenant.TenantId;
 import java.util.UUID;

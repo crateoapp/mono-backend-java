@@ -1,6 +1,6 @@
 package com.crateo.platform.core.retention;
 
-import static com.crateo.platform.core.retention.RetentionConstants.COLUMN_CREATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.retention.RetentionConstants.COLUMN_PROCESSED_AT;
 import static com.crateo.platform.core.retention.RetentionConstants.DELETE_EXPIRED_SQL_FORMAT;
 import static com.crateo.platform.core.retention.RetentionConstants.TABLE_IDEMPOTENCY_RECORD;

@@ -71,7 +71,7 @@ public final class TenantContext {
      * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code tenant} or {@code work} is null
      * @throws IllegalStateException when already running as a different tenant or as system
      */
-    public static <T extends @Nullable Object> T callAs(@NotNull TenantId tenant, @NotNull Supplier<T> work) {
+    public static <T> T callAs(@NotNull TenantId tenant, @NotNull Supplier<T> work) {
         Guards.requireNonNull(tenant, FIELD_TENANT);
         Guards.requireNonNull(work, FIELD_WORK);
         return callIn(new TenantScope(tenant), work);
@@ -100,7 +100,7 @@ public final class TenantContext {
      * @throws CrateoException       with {@code COMMON_VALIDATION_FAILED} when {@code work} is null
      * @throws IllegalStateException when already running as a tenant
      */
-    public static <T extends @Nullable Object> T callAsSystem(@NotNull Supplier<T> work) {
+    public static <T> T callAsSystem(@NotNull Supplier<T> work) {
         Guards.requireNonNull(work, FIELD_WORK);
         return callIn(SystemScope.INSTANCE, work);
     }
@@ -164,7 +164,7 @@ public final class TenantContext {
      * @return what {@code work} returned
      * @throws IllegalStateException when a different scope is already active
      */
-    private static <T extends @Nullable Object> T callIn(Scope scope, Supplier<T> work) {
+    private static <T> T callIn(Scope scope, Supplier<T> work) {
         Scope active = CURRENT.get();
         if (Objects.nonNull(active) && !active.equals(scope)) {
             throw new IllegalStateException(String.format(MSG_TENANT_SWITCH, active.describe(), scope.describe()));

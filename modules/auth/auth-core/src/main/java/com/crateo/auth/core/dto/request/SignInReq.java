@@ -2,7 +2,7 @@ package com.crateo.auth.core.dto.request;
 
 import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGTH;
-import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 
 import com.crateo.auth.core.util.Emails;
 import jakarta.validation.constraints.NotBlank;
