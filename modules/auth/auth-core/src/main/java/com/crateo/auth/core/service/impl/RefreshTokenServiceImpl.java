@@ -1,5 +1,9 @@
 package com.crateo.auth.core.service.impl;
 
+import static com.crateo.auth.core.constant.TokenConstants.MSG_ACCESS_OWNER_MISMATCH;
+import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
+
+import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.RefreshToken;
@@ -11,60 +15,80 @@ import com.crateo.auth.core.model.Rotation;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
-import com.crateo.auth.core.service.MembershipService;
 import com.crateo.auth.core.service.RefreshTokenService;
-import com.crateo.auth.core.util.RefreshTokenCodec;
+import com.crateo.auth.core.util.Sha256;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Service;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.jwt.JwtException;
 
 /**
- * Issues, rotates and revokes refresh tokens (design doc §8, PRD protection 4). Each sign-in starts a family; each
- * use exchanges the token for the next one in the family. A token used again after its grace period means it was
- * copied, so the whole family is revoked and every holder must sign in again.
+ * The {@code RefreshTokenService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  *
  * <p>{@code RefreshTokenRepo.findByTokenHash} locks the token's row ({@code SELECT ... FOR UPDATE}) until the
  * transaction ends, so two requests with the same token are handled one after the other: the second sees the token
- * already rotated.
+ * already rotated. Only tokens issued here have a row, so a hash match proves a token genuine; {@code rotate} and
+ * {@code revoke} never decode it.
  *
- * <p>Callers run these methods in {@code TenantContext.callAsSystem}: a refresh request carries no access token, so no
- * tenant is known until the token is found.
+ * <p>Only a token's SHA-256 is stored, never the token. A token is a signed JWT with a fresh {@code jti}, so it can't
+ * be guessed and a plain SHA-256 is enough: no salt or slow hash is needed.
  *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code RefreshTokenService}.
+ * <p>Built by {@code AuthConfiguration}, which keeps its decoder out of the context so it never competes with
+ * {@code platform-security}'s {@code JwtDecoder}.
  */
-@Service
 public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     private static final Logger log = LoggerFactory.getLogger(RefreshTokenServiceImpl.class);
 
-    private final RefreshTokenRepo refreshTokenRepo;
-    private final MembershipService membershipService;
     private final Clock clock;
+    private final JwtDecoder decoder;
+    private final JwtSigner jwtSigner;
+    private final RefreshTokenRepo refreshTokenRepo;
+    private final String issuer;
+    private final String audience;
     private final Duration ttl;
     private final Duration reuseGrace;
 
     /**
      * Creates the service.
      *
-     * @param refreshTokenRepo  the refresh-token rows
-     * @param membershipService reads the access a rotated session still has
-     * @param clock             the clock for issue, expiry and rotation times
-     * @param properties        the auth settings, for the token lifetime and reuse grace period
+     * @param clock            the clock for issue, expiry and rotation times
+     * @param decoder          a decoder that checks the signature, the issuer and the refresh audience, not the
+     *                         lifetime
+     * @param jwtSigner        the JWT signer
+     * @param properties       the auth settings, for the issuer, audience, lifetime and reuse grace period
+     * @param refreshTokenRepo the refresh-token rows
      */
-    public RefreshTokenServiceImpl(RefreshTokenRepo refreshTokenRepo, MembershipService membershipService,
-                                   Clock clock, AuthProperties properties) {
-        this.refreshTokenRepo = refreshTokenRepo;
-        this.membershipService = membershipService;
+    public RefreshTokenServiceImpl(
+            Clock clock,
+            JwtDecoder decoder,
+            JwtSigner jwtSigner,
+            AuthProperties properties,
+            RefreshTokenRepo refreshTokenRepo
+    ) {
+        AuthProperties.Tokens tokens = properties.tokens();
         this.clock = clock;
-        this.ttl = properties.tokens().refreshTtl();
-        this.reuseGrace = properties.tokens().refreshReuseGrace();
+        this.decoder = decoder;
+        this.jwtSigner = jwtSigner;
+        this.refreshTokenRepo = refreshTokenRepo;
+        this.issuer = tokens.issuer();
+        this.audience = tokens.refreshAudience();
+        this.ttl = tokens.refreshTtl();
+        this.reuseGrace = tokens.refreshReuseGrace();
     }
 
     @Override
@@ -74,9 +98,26 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
 
     @Override
+    public Optional<TokenOwner> owner(String token) {
+        try {
+            Jwt jwt = decoder.decode(token);
+            String userId = jwt.getSubject();
+            String businessId = jwt.getClaimAsString(CLAIM_BUSINESS_ID);
+            if (StringUtils.isAnyBlank(userId, businessId)) {
+                return Optional.empty();
+            }
+            //noinspection DataFlowIssue
+            return Optional.of(new TokenOwner(UUID.fromString(userId), UUID.fromString(businessId)));
+        } catch (JwtException | IllegalArgumentException e) {
+            log.debug("Refused a refresh token: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    @Override
     @AuthTransactional
-    public Rotation rotate(String token) {
-        Optional<RefreshToken> found = refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(token));
+    public Rotation rotate(String token, @Nullable SessionAccess access) {
+        Optional<RefreshToken> found = refreshTokenRepo.findByTokenHash(Sha256.digest(token));
         if (found.isEmpty()) {
             return new Rejected(AuditOutcome.TOKEN_UNKNOWN, null);
         }
@@ -87,20 +128,23 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             return refused.get();
         }
         TokenOwner owner = current.owner();
-        Optional<SessionAccess> access = membershipService.sessionAccess(owner.userId(), owner.tenantId());
-        if (access.isEmpty()) {
+        if (Objects.isNull(access)) {
             revokeFamily(current, now);
             return new Rejected(AuditOutcome.NO_ACTIVE_MEMBERSHIP, owner);
         }
+        if (!owner.equals(new TokenOwner(access.userId(), access.tenantId()))) {
+            throw new IllegalArgumentException(
+                    String.format(MSG_ACCESS_OWNER_MISMATCH, access.userId(), access.tenantId().value()));
+        }
         current.markRotated(now);
         IssuedToken next = store(current.getFamilyId(), owner.userId(), owner.tenantId().value(), now);
-        return new Rotated(next, access.get());
+        return new Rotated(next, access);
     }
 
     @Override
     @AuthTransactional
     public Optional<TokenOwner> revoke(String token) {
-        Optional<RefreshToken> found = refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(token));
+        Optional<RefreshToken> found = refreshTokenRepo.findByTokenHash(Sha256.digest(token));
         found.ifPresent(current -> revokeFamily(current, clock.instant()));
         return found.map(RefreshToken::owner);
     }
@@ -155,7 +199,9 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
 
     /**
-     * Creates a token in {@code familyId}, stores its hash and returns it.
+     * Signs a refresh JWT for {@code userId} in {@code businessId} and stores its hash in {@code familyId}. The token
+     * carries {@code iss}, the refresh {@code aud}, {@code sub}, {@code bid}, {@code iat}, {@code exp} (the same as the
+     * row's) and a fresh {@code jti}, so no two tokens (and no two hashes) are equal.
      *
      * @param familyId   the family
      * @param userId     the user
@@ -164,10 +210,19 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
      * @return the token and its expiry
      */
     private IssuedToken store(UUID familyId, UUID userId, UUID businessId, Instant now) {
-        String token = RefreshTokenCodec.newToken();
         Instant expiresAt = now.plus(ttl);
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(issuer)
+                .audience(List.of(audience))
+                .subject(userId.toString())
+                .claim(CLAIM_BUSINESS_ID, businessId.toString())
+                .issuedAt(now)
+                .expiresAt(expiresAt)
+                .id(Ids.newId().toString())
+                .build();
+        String token = jwtSigner.sign(claims);
         refreshTokenRepo.save(new RefreshToken(Ids.newId(), familyId, userId, businessId,
-                RefreshTokenCodec.hash(token), now, expiresAt));
+                Sha256.digest(token), now, expiresAt));
         return new IssuedToken(token, expiresAt);
     }
 }

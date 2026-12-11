@@ -23,7 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
  * Builds the checks every Crateo JWT must pass after its signature: lifetime ({@code exp} required, within a clock
  * skew), issuer, and audience. A missing {@code aud} fails too: {@code JwtClaimValidator} rejects an absent claim
  * before its test runs. Used for access tokens ({@code SecurityConfiguration}) and AuthModule's business-selection
- * tokens, which differ only in audience, skew and clock.
+ * tokens, which differ only in audience, skew and clock, and, without the lifetime check, AuthModule's refresh tokens.
  *
  * <p>Static methods, so the constraints are documentation only; the {@code Guards} checks enforce them.
  */
@@ -54,7 +54,24 @@ public final class JwtValidators {
         Guards.requireNotBlank(audience, FIELD_AUDIENCE);
         Guards.requireNonNull(clockSkew, FIELD_CLOCK_SKEW);
         Guards.requireNonNull(clock, FIELD_CLOCK);
-        return combine(issuer, audience, lifetime(clockSkew, clock));
+        return new DelegatingOAuth2TokenValidator<>(lifetime(clockSkew, clock), identity(issuer, audience));
+    }
+
+    /**
+     * Returns the issuer and audience checks only, with no lifetime check: for a token whose expiry the caller checks
+     * against its own record (AuthModule's refresh tokens), so an expired token is still recognised as genuine and its
+     * owner known. Guards every argument, then builds the checks.
+     *
+     * @param issuer   the required {@code iss}
+     * @param audience a value {@code aud} must contain
+     * @return the combined checks
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when an
+     *                                                             argument is null or blank
+     */
+    public static OAuth2TokenValidator<Jwt> issuerAndAudience(@NotBlank String issuer, @NotBlank String audience) {
+        Guards.requireNotBlank(issuer, FIELD_ISSUER);
+        Guards.requireNotBlank(audience, FIELD_AUDIENCE);
+        return identity(issuer, audience);
     }
 
     /**
@@ -73,16 +90,14 @@ public final class JwtValidators {
     }
 
     /**
-     * Combines {@code lifetime} with the issuer and audience checks.
+     * Builds the issuer and audience checks.
      *
      * @param issuer   the required {@code iss}
      * @param audience a value {@code aud} must contain
-     * @param lifetime the lifetime check
      * @return the combined checks
      */
-    private static OAuth2TokenValidator<Jwt> combine(String issuer, String audience, JwtTimestampValidator lifetime) {
+    private static OAuth2TokenValidator<Jwt> identity(String issuer, String audience) {
         return new DelegatingOAuth2TokenValidator<>(
-                lifetime,
                 new JwtIssuerValidator(issuer),
                 new JwtClaimValidator<Collection<String>>(JwtClaimNames.AUD,
                         claim -> claim.contains(audience)));

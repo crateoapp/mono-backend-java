@@ -31,6 +31,7 @@ public final class AuthTestFixtures {
     public static final String ISSUER = "https://auth.crateo.test";
     public static final String AUDIENCE = "crateo-api";
     public static final String SELECTION_AUDIENCE = "crateo-selection";
+    public static final String REFRESH_AUDIENCE = "crateo-refresh";
     public static final Duration ACCESS_TTL = Duration.ofMinutes(15);
     public static final Duration REFRESH_TTL = Duration.ofDays(30);
     public static final Duration SELECTION_TTL = Duration.ofMinutes(5);
@@ -69,7 +70,7 @@ public final class AuthTestFixtures {
      */
     public static AuthProperties.Tokens tokens() {
         return new AuthProperties.Tokens(ISSUER, AUDIENCE, ACCESS_TTL, REFRESH_TTL, SELECTION_TTL, REUSE_GRACE,
-                SELECTION_AUDIENCE);
+                SELECTION_AUDIENCE, REFRESH_AUDIENCE);
     }
 
     /**

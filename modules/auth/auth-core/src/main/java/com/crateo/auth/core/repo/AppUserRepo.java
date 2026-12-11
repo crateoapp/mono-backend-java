@@ -1,5 +1,6 @@
 package com.crateo.auth.core.repo;
 
+import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
 import java.util.Optional;
@@ -22,4 +23,15 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
                 u.email = :email
         """)
     Optional<AppUserModel> findByEmail(@Param("email") String email);
+
+    @AuthTransactional(readOnly = true)
+    @Query("""
+            SELECT
+                u.authVersion
+            FROM
+                AppUser u
+            WHERE
+                u.id = :userId
+        """)
+    Optional<Long> findAuthVersionById(@Param("userId") UUID userId);
 }

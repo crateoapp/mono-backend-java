@@ -35,19 +35,7 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
- * Signs users in by email and password (design doc §8, PRD protections 1 and 2). A user with one active business is
- * signed in to it; a user with several gets a five-minute selection token and picks one with
- * {@code selectBusiness}. Every outcome is written to the security audit log.
- *
- * <p>No response tells whether an account exists: an unknown email, a wrong password and a user with no active
- * business all get {@code AUTH_INVALID_CREDENTIALS}, and an unknown email still runs one Argon2id check so it takes as
- * long as a wrong password. Sign-ins are limited per client IP, and an email is locked for a while after repeated
- * failures, whether or not it has an account.
- *
- * <p>The work runs in {@code TenantContext.callAsSystem}: these requests carry no access token, and every query filters
- * by user explicitly. No transaction is open while a password is hashed.
- *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code SignInService}.
+ * The {@code SignInService} implementation; its behaviour, constraints and method documentation live on the interface.
  */
 @Service
 public class SignInServiceImpl implements SignInService {

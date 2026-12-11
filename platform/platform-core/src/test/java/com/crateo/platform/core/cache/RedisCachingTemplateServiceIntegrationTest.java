@@ -1,7 +1,9 @@
 package com.crateo.platform.core.cache;
 
+import static com.crateo.platform.core.cache.CacheConstants.CACHE_GENERATION_KEY_FORMAT;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_SCAN_BATCH_SIZE;
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
+import static com.crateo.platform.core.cache.CacheConstants.NO_GENERATION;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,16 +34,22 @@ import tools.jackson.databind.json.JsonMapper;
 /**
  * Proves {@code RedisCachingTemplateService} on a real Redis: values round-trip as JSON with their TTL, generic types
  * read back typed, an unreadable value is a miss, removal is idempotent, pattern removal clears every match across
- * several {@code SCAN} batches and nothing else, and an {@code async} write lands.
+ * several {@code SCAN} batches and nothing else (never a generational key or counter), an {@code async} write lands,
+ * and the generation scripts store, refuse and invalidate as documented.
  */
 @Tag(INTEGRATION)
 @Testcontainers
 class RedisCachingTemplateServiceIntegrationTest {
 
-    private static final String KEY = "crateo:test:cache:value";
-    private static final String PATTERN = "crateo:test:cache:bulk:*";
-    private static final String BULK_KEY_FORMAT = "crateo:test:cache:bulk:%d";
+    private static final String KEY = "crateo:test:value";
+    private static final String PATTERN = "crateo:test:bulk:*";
+    private static final String BULK_KEY_FORMAT = "crateo:test:bulk:%d";
     private static final String OTHER_KEY = "crateo:test:other:value";
+    /** Matches every plain test key and the generational ones too, which {@code removeByPattern} must skip. */
+    private static final String MODULE_PATTERN = "crateo:test:*";
+    private static final GenerationalKey GENERATIONAL_KEY = new GenerationalKey("crateo:test:cache:value");
+    private static final String COUNTER_KEY = String.format(CACHE_GENERATION_KEY_FORMAT, GENERATIONAL_KEY.value());
+    private static final long FIRST_GENERATION = 1L;
     private static final String OTHER_VALUE = "kept";
     /** More than two {@code SCAN} batches, so the walk and the batched {@code UNLINK} both repeat. */
     private static final int BULK_KEYS = 2 * CACHE_SCAN_BATCH_SIZE + 1;
@@ -161,6 +169,61 @@ class RedisCachingTemplateServiceIntegrationTest {
         assertThat(redisCachingTemplateService.set(true, VALUE, KEY, TTL, TIMEOUT)).isTrue();
 
         assertThat(redisCachingTemplateService.get(KEY, CachedValue.class, TIMEOUT)).contains(VALUE);
+    }
+
+    /**
+     * Verifies a fresh generational key reads as a miss at generation {@code 0} (no counter yet), a write-back at that
+     * generation stores the value with its TTL, and the value then reads back as a hit.
+     */
+    @Test
+    void generationalValueRoundTrips() {
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(NO_GENERATION));
+
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, NO_GENERATION, TTL, TIMEOUT))
+                .isTrue();
+
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Hit<>(VALUE));
+        assertThat(redis.getExpire(GENERATIONAL_KEY.value()).block()).isPositive().isLessThanOrEqualTo(TTL);
+        assertThat(redis.hasKey(COUNTER_KEY).block()).isFalse();
+    }
+
+    /**
+     * Verifies {@code invalidate} removes the value and bumps the counter, with the counter's TTL, so a write-back
+     * read before it is refused and one read after it is stored.
+     */
+    @Test
+    void invalidateRefusesStaleWriteBack() {
+        redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, NO_GENERATION, TTL, TIMEOUT);
+
+        assertThat(redisCachingTemplateService.invalidate(GENERATIONAL_KEY, TTL, TIMEOUT)).isTrue();
+
+        assertThat(redisCachingTemplateService.getWithGeneration(GENERATIONAL_KEY, CachedValue.class, TIMEOUT))
+                .isEqualTo(new GenerationalRead.Miss<CachedValue>(FIRST_GENERATION));
+        assertThat(redis.getExpire(COUNTER_KEY).block()).isPositive().isLessThanOrEqualTo(TTL);
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, NO_GENERATION, TTL, TIMEOUT))
+                .isFalse();
+        assertThat(redis.hasKey(GENERATIONAL_KEY.value()).block()).isFalse();
+        assertThat(redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, FIRST_GENERATION, TTL,
+                TIMEOUT)).isTrue();
+    }
+
+    /**
+     * Verifies {@code removeByPattern} skips a generational value and its counter even when the pattern matches
+     * them, since a deleted counter would let a stale write-back through.
+     */
+    @Test
+    void removeByPatternSkipsGenerationalKeys() {
+        redisCachingTemplateService.set(VALUE, KEY, TTL, TIMEOUT);
+        redisCachingTemplateService.invalidate(GENERATIONAL_KEY, TTL, TIMEOUT);
+        redisCachingTemplateService.setIfGeneration(VALUE, GENERATIONAL_KEY, FIRST_GENERATION, TTL, TIMEOUT);
+
+        assertThat(redisCachingTemplateService.removeByPattern(MODULE_PATTERN, TIMEOUT)).isTrue();
+
+        assertThat(redis.hasKey(KEY).block()).isFalse();
+        assertThat(redis.hasKey(GENERATIONAL_KEY.value()).block()).isTrue();
+        assertThat(redis.hasKey(COUNTER_KEY).block()).isTrue();
     }
 
     /**

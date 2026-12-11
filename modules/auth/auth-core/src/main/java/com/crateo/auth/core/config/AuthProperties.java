@@ -28,12 +28,18 @@ import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_PE
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_ACCESS_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_EPHEMERAL_KEY;
+import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_AUDIENCE;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_REUSE_GRACE;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_AUDIENCE;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_SELECTION_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_TOKEN_TTL_SECONDS;
 import static com.crateo.auth.core.constant.TokenConstants.SIGNING_KEY_TO_STRING_FORMAT;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_ENABLED;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_TIMEOUT;
+import static com.crateo.auth.core.constant.UserConstants.DEFAULT_ACCESS_CACHE_TTL;
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MILLIS;
+import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
 import static com.crateo.platform.core.retention.RetentionConstants.MAX_RETENTION_BATCH_SIZE;
@@ -64,6 +70,7 @@ import org.springframework.validation.annotation.Validated;
  * @param rateLimit     sign-in and refresh limits per IP, and the lockout per email
  * @param refreshCookie the cookie that carries the web app's refresh token
  * @param cleanup       the nightly job that deletes expired refresh tokens and clears old client IPs
+ * @param accessCache   the Redis cache of each user's access
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -73,8 +80,25 @@ public record AuthProperties(
         @DefaultValue @Valid @NotNull Password password,
         @DefaultValue @Valid @NotNull RateLimit rateLimit,
         @DefaultValue @Valid @NotNull RefreshCookie refreshCookie,
-        @DefaultValue @Valid @NotNull Cleanup cleanup
+        @DefaultValue @Valid @NotNull Cleanup cleanup,
+        @DefaultValue @Valid @NotNull AccessCache accessCache
 ) {
+
+    /**
+     * The Redis cache of each user's access ({@code MembershipService.activeAccess}).
+     *
+     * @param enabled {@code false} reads MySQL on every call; invalidation still runs, so other instances stay right
+     * @param ttl     how long an entry lives; every access change invalidates it, so this only bounds a lost
+     *                invalidation
+     * @param timeout how long one cache call waits for Redis before the read goes to MySQL instead
+     */
+    public record AccessCache(
+            @DefaultValue(DEFAULT_ACCESS_CACHE_ENABLED) boolean enabled,
+            @DefaultValue(DEFAULT_ACCESS_CACHE_TTL) @NotNull @DurationMin(seconds = MIN_CACHE_TTL_SECONDS) Duration ttl,
+            @DefaultValue(DEFAULT_ACCESS_CACHE_TIMEOUT) @NotNull @DurationMin(millis = MIN_CACHE_TIMEOUT_MILLIS)
+            Duration timeout
+    ) {
+    }
 
     /**
      * Token lifetimes, issuer and audiences.
@@ -87,6 +111,8 @@ public record AuthProperties(
      * @param refreshReuseGrace a token reused this soon after rotation is treated as a client retry: refused, but its
      *                          family is kept
      * @param selectionAudience the selection token's {@code aud}; must differ from {@code audience}
+     * @param refreshAudience   the refresh token's {@code aud}; must differ from {@code audience} and
+     *                          {@code selectionAudience}
      */
     public record Tokens(
             @NotBlank String issuer,
@@ -98,7 +124,8 @@ public record AuthProperties(
             @DefaultValue(DEFAULT_SELECTION_TOKEN_TTL) @NotNull @DurationMin(seconds = MIN_TOKEN_TTL_SECONDS)
             Duration selectionTtl,
             @DefaultValue(DEFAULT_REFRESH_REUSE_GRACE) @NotNull @DurationMin Duration refreshReuseGrace,
-            @DefaultValue(DEFAULT_SELECTION_AUDIENCE) @NotBlank String selectionAudience
+            @DefaultValue(DEFAULT_SELECTION_AUDIENCE) @NotBlank String selectionAudience,
+            @DefaultValue(DEFAULT_REFRESH_AUDIENCE) @NotBlank String refreshAudience
     ) {
     }
 
@@ -106,8 +133,9 @@ public record AuthProperties(
      * The RSA keys that sign tokens.
      *
      * @param signing   PKCS#8 PEM private keys; the first signs, all are published in the JWKS so tokens signed by a
-     *                  key being retired stay valid. From the environment, e.g. {@code CRATEO_AUTH_KEYS_SIGNING_0_ID}
-     *                  and {@code CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY}; never from the repository
+     *                  key being retired stay valid; keep a retired key for the refresh-token lifetime. From the
+     *                  environment, e.g. {@code CRATEO_AUTH_KEYS_SIGNING_0_ID} and
+     *                  {@code CRATEO_AUTH_KEYS_SIGNING_0_PRIVATEKEY}; never from the repository
      * @param ephemeral when no key is configured, generate one in memory at startup; for local runs and tests only,
      *                  because every instance would sign with a different key
      */

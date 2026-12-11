@@ -5,7 +5,7 @@ import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.REUSE_GRACE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.auth.core.util.RefreshTokenCodec;
+import com.crateo.auth.core.util.Sha256;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
@@ -20,7 +20,7 @@ class RefreshTokenTest {
     private static final Duration JUST_AFTER = Duration.ofMillis(1);
 
     private final RefreshToken refreshToken = new RefreshToken(Ids.newId(), Ids.newId(), Ids.newId(), Ids.newId(),
-            RefreshTokenCodec.hash(TOKEN), NOW, NOW.plus(REFRESH_TTL));
+            Sha256.digest(TOKEN), NOW, NOW.plus(REFRESH_TTL));
 
     /**
      * Verifies a new token is neither rotated, revoked, nor inside a grace window.

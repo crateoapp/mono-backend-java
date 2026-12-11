@@ -6,23 +6,27 @@ import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.RefreshToken;
 import com.crateo.auth.core.model.TokenOwner;
-import com.crateo.auth.core.util.RefreshTokenCodec;
+import com.crateo.auth.core.util.Sha256;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
+import org.hibernate.PropertyValueException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code RefreshTokenRepo} against the real auth schema: lookup by hash, family revocation and the bounded,
- * oldest-first cleanup of expired rows.
+ * Runs {@code RefreshTokenRepo} against the real auth schema: lookup by hash, family revocation, the bounded,
+ * oldest-first cleanup of expired rows, and Hibernate's tenant filter in a tenant scope (and its absence in the
+ * system scope).
  */
 @Tag(INTEGRATION)
 class RefreshTokenRepoIntegrationTest {
@@ -40,6 +44,7 @@ class RefreshTokenRepoIntegrationTest {
     private final UUID familyId = Ids.newId();
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
+    private final UUID otherBusinessId = Ids.newId();
 
     /**
      * Empties the auth tables and saves the user the tokens belong to ({@code refresh_token.user_id} is a foreign
@@ -60,14 +65,14 @@ class RefreshTokenRepoIntegrationTest {
         moduleDatabase.persist(saved, token(familyId, OTHER_TOKEN, NOW.plus(REFRESH_TTL)));
 
         RefreshToken found = moduleDatabase.inTransaction(
-                () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow());
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).orElseThrow());
 
         assertThat(found.getId()).isEqualTo(saved.getId());
         assertThat(found.getFamilyId()).isEqualTo(familyId);
         assertThat(found.getUserId()).isEqualTo(userId);
         assertThat(found.getBusinessId()).isEqualTo(businessId);
         assertThat(found.owner()).isEqualTo(new TokenOwner(userId, businessId));
-        assertThat(found.getTokenHash()).isEqualTo(RefreshTokenCodec.hash(TOKEN));
+        assertThat(found.getTokenHash()).isEqualTo(Sha256.digest(TOKEN));
         assertThat(found.getCreatedAt()).isEqualTo(NOW);
         assertThat(found.getExpiresAt()).isEqualTo(NOW.plus(REFRESH_TTL));
         assertThat(found.getRotatedAt()).isNull();
@@ -93,13 +98,13 @@ class RefreshTokenRepoIntegrationTest {
         Instant rotatedAt = NOW.plus(STEP);
 
         moduleDatabase.inTransaction(() -> {
-            RefreshToken loaded = refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow();
+            RefreshToken loaded = refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).orElseThrow();
             loaded.markRotated(rotatedAt);
             return loaded;
         });
 
         RefreshToken found = moduleDatabase.inTransaction(
-                () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(TOKEN)).orElseThrow());
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).orElseThrow());
         assertThat(found.getRotatedAt()).isEqualTo(rotatedAt);
         assertThat(found.isRotated()).isTrue();
     }
@@ -124,6 +129,67 @@ class RefreshTokenRepoIntegrationTest {
         assertThat(revokedAt(OTHER_TOKEN)).isEqualTo(NOW);
         assertThat(revokedAt(FOURTH_TOKEN)).isEqualTo(later);
         assertThat(revokedAt(THIRD_TOKEN)).isNull();
+    }
+
+    /**
+     * A row saved through the repository in the system scope keeps its own {@code business_id}, not the system
+     * tenant's, as {@code SessionService.start} relies on.
+     */
+    @Test
+    void saveInSystemScopeKeepsRowsBusiness() {
+        moduleDatabase.inTransaction(() -> refreshTokenRepo.save(token(familyId, TOKEN, NOW.plus(REFRESH_TTL))));
+
+        RefreshToken found = moduleDatabase.inTransaction(
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).orElseThrow());
+        assertThat(found.getBusinessId()).isEqualTo(businessId);
+    }
+
+    /**
+     * In a tenant scope, {@code findByTokenHash} finds a row of that business and nothing of another, as a refresh or
+     * sign-out does with the business its token names.
+     */
+    @Test
+    void findByTokenHashInTenantScopeSeesOnlyThatBusiness() {
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)));
+
+        boolean ownBusiness = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).isPresent());
+        boolean otherBusiness = moduleDatabase.inTransaction(TenantId.of(otherBusinessId),
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(TOKEN)).isPresent());
+
+        assertThat(ownBusiness).isTrue();
+        assertThat(otherBusiness).isFalse();
+    }
+
+    /**
+     * In a tenant scope, {@code revokeFamily} leaves another business's rows alone, even with the same family ID.
+     */
+    @Test
+    void revokeFamilyInTenantScopeTouchesOnlyThatBusiness() {
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)),
+                new RefreshToken(Ids.newId(), familyId, userId, otherBusinessId, Sha256.digest(OTHER_TOKEN), NOW,
+                        NOW.plus(REFRESH_TTL)));
+
+        int revoked = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> refreshTokenRepo.revokeFamily(familyId, NOW));
+
+        assertThat(revoked).isOne();
+        assertThat(revokedAt(TOKEN)).isEqualTo(NOW);
+        assertThat(revokedAt(OTHER_TOKEN)).isNull();
+    }
+
+    /**
+     * In a tenant scope, saving a row for another business is refused by Hibernate instead of being stored.
+     */
+    @Test
+    void saveInTenantScopeRefusesAnotherBusiness() {
+        Throwable thrown = catchThrowable(() -> moduleDatabase.inTransaction(TenantId.of(otherBusinessId),
+                () -> refreshTokenRepo.save(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)))));
+
+        assertThat(thrown).satisfiesAnyOf(
+                e -> assertThat(e).isInstanceOf(PropertyValueException.class),
+                e -> assertThat(e).hasRootCauseInstanceOf(PropertyValueException.class));
+        assertThat(exists(TOKEN)).isFalse();
     }
 
     /**
@@ -155,7 +221,7 @@ class RefreshTokenRepoIntegrationTest {
      * @return the token
      */
     private RefreshToken token(UUID family, String raw, Instant expiresAt) {
-        return new RefreshToken(Ids.newId(), family, userId, businessId, RefreshTokenCodec.hash(raw), NOW, expiresAt);
+        return new RefreshToken(Ids.newId(), family, userId, businessId, Sha256.digest(raw), NOW, expiresAt);
     }
 
     /**
@@ -166,7 +232,7 @@ class RefreshTokenRepoIntegrationTest {
      */
     private Instant revokedAt(String raw) {
         return moduleDatabase.inTransaction(
-                () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(raw)).orElseThrow().getRevokedAt());
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(raw)).orElseThrow().getRevokedAt());
     }
 
     /**
@@ -177,6 +243,6 @@ class RefreshTokenRepoIntegrationTest {
      */
     private boolean exists(String raw) {
         return moduleDatabase.inTransaction(
-                () -> refreshTokenRepo.findByTokenHash(RefreshTokenCodec.hash(raw)).isPresent());
+                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(raw)).isPresent());
     }
 }

@@ -5,6 +5,8 @@ import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
 import static com.crateo.auth.core.AuthTestFixtures.ISSUER;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD;
+import static com.crateo.auth.core.AuthTestFixtures.REFRESH_AUDIENCE;
+import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.SELECTION_AUDIENCE;
 import static com.crateo.auth.core.AuthTestFixtures.SELECTION_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.properties;
@@ -12,6 +14,7 @@ import static com.crateo.auth.core.AuthTestFixtures.tokens;
 import static com.crateo.auth.core.constant.PasswordConstants.ARGON2_ENCODER_ID;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
 import static com.crateo.auth.core.constant.TokenConstants.MSG_SAME_AUDIENCE;
+import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
@@ -20,8 +23,12 @@ import static org.mockito.Mockito.when;
 import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.component.SigningKeys;
 import com.crateo.auth.core.model.IssuedToken;
+import com.crateo.auth.core.model.TokenOwner;
+import com.crateo.auth.core.repo.RefreshTokenRepo;
+import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -32,15 +39,21 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 
 /**
  * Unit tests for {@code AuthConfiguration}'s beans: the Argon2 password encoder, the JWT encoder over the active key,
- * and the selection-token service, whose decoder accepts only its own audience, issuer and lifetime.
+ * the selection-token service, whose decoder accepts only its own audience, issuer and lifetime, and the
+ * refresh-token service, whose decoder accepts only its own audience and issuer and leaves expiry to the token's row.
+ * Building either token service fails when two of the three audiences are equal.
  */
 class AuthConfigurationTest {
 
@@ -55,6 +68,8 @@ class AuthConfigurationTest {
     private static final String NOT_A_TOKEN = "not.a.token";
     private static final String NOT_A_UUID = "not-a-uuid";
     private static final Duration AFTER_EXPIRY = SELECTION_TTL.plusSeconds(1);
+    private static final String OTHER_ISSUER = "https://evil.example";
+    private static final TenantId TENANT = TenantId.of(Ids.newId());
 
     private static RSAKey key;
 
@@ -132,19 +147,108 @@ class AuthConfigurationTest {
     }
 
     /**
-     * Verifies startup fails when the selection audience equals the access audience.
+     * Verifies a refresh token is refused as a selection token, so the two can't stand in for each other.
      */
     @Test
-    void refusesSameAudience() {
-        AuthProperties.Tokens tokens = tokens();
+    void refreshAudienceIsRefusedAsSelection() {
+        assertThat(selectionTokenService(CLOCK).verify(sign(claims(userId.toString(), REFRESH_AUDIENCE)))).isEmpty();
+    }
+
+    /**
+     * Verifies a refresh token issued by the service is read back to its owner by the bean's decoder.
+     */
+    @Test
+    void refreshTokenRoundTrips() {
+        RefreshTokenService refreshTokenService = refreshTokenService(CLOCK);
+
+        IssuedToken token = refreshTokenService.issue(userId, TENANT);
+
+        assertThat(refreshTokenService.owner(token.value())).contains(new TokenOwner(userId, TENANT));
+    }
+
+    /**
+     * Verifies the refresh decoder does not check the lifetime: an expired refresh token still names its owner, so
+     * the rotation can refuse it as {@code TOKEN_EXPIRED} against its row.
+     */
+    @Test
+    void expiredRefreshTokenKeepsItsOwner() {
+        IssuedToken token = refreshTokenService(CLOCK).issue(userId, TENANT);
+        Clock later = Clock.fixed(NOW.plus(REFRESH_TTL).plus(AFTER_EXPIRY), ZoneOffset.UTC);
+
+        assertThat(refreshTokenService(later).owner(token.value())).contains(new TokenOwner(userId, TENANT));
+    }
+
+    /**
+     * Verifies tokens for the access or selection audience are refused as refresh tokens.
+     *
+     * @param audience the token's audience
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {AUDIENCE, SELECTION_AUDIENCE})
+    void otherAudiencesAreRefusedAsRefresh(String audience) {
+        assertThat(refreshTokenService(CLOCK).owner(sign(claims(userId.toString(), audience)))).isEmpty();
+    }
+
+    /**
+     * Verifies a refresh token from another issuer is refused.
+     */
+    @Test
+    void otherIssuerIsRefusedAsRefresh() {
+        JwtClaimsSet claims = JwtClaimsSet.from(claims(userId.toString(), REFRESH_AUDIENCE))
+                .issuer(OTHER_ISSUER)
+                .build();
+
+        assertThat(refreshTokenService(CLOCK).owner(sign(claims))).isEmpty();
+    }
+
+    /**
+     * Returns token settings where two of the three audiences are equal.
+     *
+     * @return the arguments
+     */
+    static Stream<AuthProperties.Tokens> sharedAudiences() {
+        return Stream.of(
+                withAudiences(AUDIENCE, AUDIENCE, REFRESH_AUDIENCE),
+                withAudiences(AUDIENCE, SELECTION_AUDIENCE, AUDIENCE),
+                withAudiences(AUDIENCE, SELECTION_AUDIENCE, SELECTION_AUDIENCE));
+    }
+
+    /**
+     * Verifies startup fails, building either token service, when two of the three audiences are equal.
+     *
+     * @param tokens the settings
+     */
+    @ParameterizedTest
+    @MethodSource("sharedAudiences")
+    void refusesSharedAudience(AuthProperties.Tokens tokens) {
         AuthProperties properties = mock(AuthProperties.class);
-        when(properties.tokens()).thenReturn(new AuthProperties.Tokens(tokens.issuer(), tokens.audience(),
-                tokens.accessTtl(), tokens.refreshTtl(), tokens.selectionTtl(), tokens.refreshReuseGrace(), AUDIENCE));
+        when(properties.tokens()).thenReturn(tokens);
+        String message = String.format(MSG_SAME_AUDIENCE,
+                tokens.audience(), tokens.selectionAudience(), tokens.refreshAudience());
 
         assertThatIllegalStateException()
                 .isThrownBy(() -> authConfiguration.selectionTokenService(jwtSigner(), signingKeys(), CLOCK,
                         properties))
-                .withMessage(String.format(MSG_SAME_AUDIENCE, AUDIENCE));
+                .withMessage(message);
+        assertThatIllegalStateException()
+                .isThrownBy(() -> authConfiguration.refreshTokenService(CLOCK, jwtSigner(), signingKeys(), properties,
+                        mock(RefreshTokenRepo.class)))
+                .withMessage(message);
+    }
+
+    /**
+     * Returns the test token settings with the given audiences.
+     *
+     * @param audience          the access-token audience
+     * @param selectionAudience the business-selection audience
+     * @param refreshAudience   the refresh audience
+     * @return the settings
+     */
+    private static AuthProperties.Tokens withAudiences(String audience, String selectionAudience,
+                                                       String refreshAudience) {
+        AuthProperties.Tokens tokens = tokens();
+        return new AuthProperties.Tokens(tokens.issuer(), audience, tokens.accessTtl(), tokens.refreshTtl(),
+                tokens.selectionTtl(), tokens.refreshReuseGrace(), selectionAudience, refreshAudience);
     }
 
     /**
@@ -155,6 +259,17 @@ class AuthConfigurationTest {
      */
     private SelectionTokenService selectionTokenService(Clock clock) {
         return authConfiguration.selectionTokenService(jwtSigner(), signingKeys(), clock, properties());
+    }
+
+    /**
+     * Builds the refresh-token service the way the context does, over a repository whose {@code save} does nothing.
+     *
+     * @param clock the clock for issue times
+     * @return the service
+     */
+    private RefreshTokenService refreshTokenService(Clock clock) {
+        return authConfiguration.refreshTokenService(clock, jwtSigner(), signingKeys(), properties(),
+                mock(RefreshTokenRepo.class));
     }
 
     /**
@@ -191,7 +306,8 @@ class AuthConfigurationTest {
     }
 
     /**
-     * Returns otherwise valid claims for {@code subject} and {@code audience}.
+     * Returns otherwise valid claims for {@code subject} and {@code audience}, with a {@code bid}, so a refresh
+     * decoder refuses them only for the reason a test sets up.
      *
      * @param subject  the {@code sub} claim
      * @param audience the {@code aud} claim
@@ -203,6 +319,7 @@ class AuthConfigurationTest {
                 .issuer(ISSUER)
                 .audience(List.of(audience))
                 .subject(subject)
+                .claim(CLAIM_BUSINESS_ID, TENANT.value().toString())
                 .issuedAt(NOW)
                 .expiresAt(expiresAt)
                 .build();

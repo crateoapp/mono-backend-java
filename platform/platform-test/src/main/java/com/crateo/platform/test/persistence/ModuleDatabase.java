@@ -9,6 +9,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.DEFAULT_
 import static com.crateo.platform.test.containers.ContainerConstants.MYSQL_PORT;
 
 import com.crateo.platform.contracts.Guards;
+import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.persistence.CrateoDatabaseProperties;
 import com.crateo.platform.core.persistence.ModuleDatabaseProperties;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
@@ -166,6 +167,19 @@ public final class ModuleDatabase {
      */
     public <T> T inTransaction(@NotNull Supplier<T> work) {
         return TenantContext.callAsSystem(() -> transaction.execute(status -> work.get()));
+    }
+
+    /**
+     * Same as {@code inTransaction(Supplier)}, but in {@code tenant}'s scope instead of the system scope, so Hibernate
+     * filters every query on a tenant-scoped entity to that business and refuses to insert one for another.
+     *
+     * @param tenant the business to scope to
+     * @param work   the work
+     * @param <T>    the result type
+     * @return what {@code work} returned
+     */
+    public <T> T inTransaction(@NotNull TenantId tenant, @NotNull Supplier<T> work) {
+        return TenantContext.callAs(tenant, () -> transaction.execute(status -> work.get()));
     }
 
     /**

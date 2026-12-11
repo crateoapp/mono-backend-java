@@ -4,8 +4,8 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Constants for users and memberships: the "every location" marker, the email shape, the tables and columns, and the
- * user field names. The membership queries are written in full on {@code MembershipRepo}.
+ * Constants for users and memberships: the "every location" marker, the email shape, the tables and columns, the
+ * user field names, and the access cache. The membership queries are written in full on {@code MembershipRepo}.
  */
 public final class UserConstants {
 
@@ -53,6 +53,18 @@ public final class UserConstants {
     public static final String FIELD_ID = "id";
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
+
+    /* ---------- Access cache ---------- */
+    /**
+     * A user's cached access within the module's cache; {@code GenerationalCachingTemplateService.getGenerationalKey}
+     * turns it into {@code crateo:auth:cache:access:<userId>}, the design doc's read-through cache prefix.
+     */
+    public static final String ACCESS_CACHE_KEY_FORMAT = "access:%s";
+    public static final String DEFAULT_ACCESS_CACHE_ENABLED = "true";
+    /** Long, because every change to a user's access invalidates the entry; the TTL only bounds a lost invalidation. */
+    public static final String DEFAULT_ACCESS_CACHE_TTL = "24h";
+    /** How long one cache call waits for Redis before the read goes to MySQL instead. */
+    public static final String DEFAULT_ACCESS_CACHE_TIMEOUT = "50ms";
 
     /* ---------- Log-safe text ---------- */
     /** {@code AppUserModel.toString}: the password hash is never printed. */

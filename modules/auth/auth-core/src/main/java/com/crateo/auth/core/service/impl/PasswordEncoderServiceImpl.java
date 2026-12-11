@@ -20,16 +20,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 /**
- * Hashes and checks passwords with Argon2id ({@code AuthConfiguration.passwordEncoder}). Each hash takes
- * {@code crateo.auth.password.memory-kib} of memory, so only {@code max-concurrent} run at once (one per CPU core by
- * default); a caller that can't get a slot within {@code max-wait} gets {@code AUTH_SIGN_IN_BUSY}
- * instead of piling up memory.
- *
- * <p>{@code matchDummy} lets a sign-in for an unknown email spend the same time as one with a wrong password, so the
- * response time never reveals whether an account exists.
- *
- * <p>The constraints, {@code @Validated} and the method documentation live on {@code PasswordEncoderService}; its
- * {@code @Size} on {@code password} keeps one call from making the server hash megabytes.
+ * The {@code PasswordEncoderService} implementation; its behaviour, constraints and method documentation live on the
+ * interface.
  */
 @Service
 public class PasswordEncoderServiceImpl implements PasswordEncoderService {
