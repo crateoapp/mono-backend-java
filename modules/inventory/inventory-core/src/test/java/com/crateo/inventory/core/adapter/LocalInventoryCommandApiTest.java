@@ -75,8 +75,9 @@ class LocalInventoryCommandApiTest {
     @Test
     void refusesAnotherTenantScope() {
         CreateDefaultLocationCommand command = createDefaultLocationCommand();
+        TenantId otherBusiness = TenantId.of(Ids.newId());
 
-        assertThatThrownBy(() -> TenantContext.runAs(TenantId.of(Ids.newId()),
+        assertThatThrownBy(() -> TenantContext.runAs(otherBusiness,
                 () -> localInventoryCommandApi.createDefaultLocation(command)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(locationService);

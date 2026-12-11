@@ -76,9 +76,10 @@ class LocalCustomerApiTest {
     @Test
     void refusesAnotherTenantScope() {
         CreateBusinessCommand command = createBusinessCommand(BUSINESS_NAME);
+        TenantId otherBusiness = TenantId.of(Ids.newId());
 
-        assertThatThrownBy(() -> TenantContext.runAs(TenantId.of(Ids.newId()),
-                () -> localCustomerApi.createBusiness(command))).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> TenantContext.runAs(otherBusiness, () -> localCustomerApi.createBusiness(command)))
+                .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(businessService);
     }
 

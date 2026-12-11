@@ -66,9 +66,11 @@ class LocalInventoryCommandApiContextTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void createDefaultLocationRejectsNullCommand() {
-        runner.run(context -> assertThatThrownBy(
-                () -> context.getBean(InventoryCommandApi.class).createDefaultLocation(null))
-                .isInstanceOf(ConstraintViolationException.class));
+        runner.run(context -> {
+            InventoryCommandApi inventoryCommandApi = context.getBean(InventoryCommandApi.class);
+            assertThatThrownBy(() -> inventoryCommandApi.createDefaultLocation(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
     }
 
     /**
@@ -81,7 +83,10 @@ class LocalInventoryCommandApiContextTest {
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(LocationServiceImpl.class,
                         () -> new LocationServiceImpl(CLOCK, mock(LocationRepo.class), mock(CommandIdempotency.class)))
-                .run(context -> assertThatThrownBy(() -> context.getBean(LocationService.class).createDefault(null))
-                        .isInstanceOf(ConstraintViolationException.class));
+                .run(context -> {
+                    LocationService locationService = context.getBean(LocationService.class);
+                    assertThatThrownBy(() -> locationService.createDefault(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                });
     }
 }
