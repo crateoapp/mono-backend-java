@@ -1,0 +1,65 @@
+# Creates business: the tenant itself. Its id is the business_id every tenant table carries, so this table has no
+# separate business_id column. Settings (legal name, TIN, VAT flag, invoice prefix, address, logo) come in a later
+# changeSet with the business-settings feature.
+databaseChangeLog:
+  - changeSet:
+      id: customer-001-create-business
+      author: crateo
+      comment: >-
+        Rollback drops the table and every business profile in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: business
+      changes:
+        - createTable:
+            tableName: business
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7, chosen by the caller of CustomerApi.createBusiness; the tenant's business_id
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(200)
+                  remarks: the business name given at sign-up, trimmed
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: CHAR(3)
+                  defaultValue: NGN
+                  remarks: ISO 4217 code
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: BINARY(16)
+                  remarks: the user who created the business (AuthModule app_user id; no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+      rollback:
+        - dropTable:
+            tableName: business

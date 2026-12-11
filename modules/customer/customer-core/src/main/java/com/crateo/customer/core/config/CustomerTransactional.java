@@ -1,6 +1,6 @@
-package com.crateo.customer.core.persistence;
+package com.crateo.customer.core.config;
 
-import static com.crateo.customer.core.CustomerConstants.CUSTOMER_TRANSACTION_MANAGER;
+import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;
