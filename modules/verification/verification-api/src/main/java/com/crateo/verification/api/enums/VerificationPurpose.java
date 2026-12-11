@@ -1,0 +1,10 @@
+package com.crateo.verification.api.enums;
+
+/**
+ * What a verification token proves. A token is issued for one purpose and is accepted only for that purpose.
+ */
+public enum VerificationPurpose {
+
+    /** The user owns the email address: sent at sign-up, required before the first sign-in. */
+    EMAIL_VERIFICATION
+}

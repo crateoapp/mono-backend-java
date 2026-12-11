@@ -1,0 +1,52 @@
+package com.crateo.verification.core.constant;
+
+/**
+ * Constants for verification challenges: the {@code verification_challenge} table and its columns, token generation,
+ * the email-verification link, the idempotent operations, the cleanup job, the settings' defaults and limits, and the
+ * messages. Columns shared with other modules' tables ({@code user_id}, {@code token_hash}, {@code expires_at},
+ * {@code revoked_at}) are in {@code PersistenceConstants}.
+ */
+public final class ChallengeConstants {
+
+    /* ---------- Table and columns ---------- */
+    public static final String TABLE_VERIFICATION_CHALLENGE = "verification_challenge";
+    public static final String COLUMN_PURPOSE = "purpose";
+    public static final String COLUMN_CONSUMED_AT = "consumed_at";
+
+    /* ---------- Tokens ---------- */
+    /** Random bytes per token: 256 bits, so guessing one is not feasible. Base64url makes them 43 characters. */
+    public static final int TOKEN_BYTES = 32;
+    public static final String VERIFICATION_SECURE_RANDOM = "verificationSecureRandom";
+
+    /* ---------- Email verification ---------- */
+    /** The link: the page's URL, then the token in the fragment, which browsers never send to a server. */
+    public static final String VERIFICATION_URL_FORMAT = "%s#token=%s";
+    /** An absolute http(s) URL with no fragment of its own, since the token is appended as one. */
+    public static final String LINK_BASE_URL_REGEX = "https?://[^\\s#]+";
+    public static final String DEFAULT_EMAIL_VERIFICATION_TTL = "24h";
+    public static final long MIN_TOKEN_TTL_MINUTES = 5L;
+
+    /* ---------- Idempotent operations ---------- */
+    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issueEmailVerification}. */
+    public static final String OPERATION_START_EMAIL_VERIFICATION = "verification.start-email-verification";
+    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.verifyEmail}. */
+    public static final String OPERATION_VERIFY_EMAIL = "verification.verify-email";
+
+    /* ---------- Cleanup job ---------- */
+    /** The job's name, and so its Redis lock key {@code crateo:platform:job:VERIFICATION_CLEANUP}. */
+    public static final String VERIFICATION_CLEANUP_JOB_NAME = "VERIFICATION_CLEANUP";
+    /** {@code @DefaultValue} takes text. A quarter of an hour after the auth cleanup, so the two don't overlap. */
+    public static final String DEFAULT_VERIFICATION_CLEANUP_CRON = "0 45 3 * * *";
+    /** How long a challenge is kept after it expires, for support questions about a link. */
+    public static final String DEFAULT_CHALLENGE_RETENTION = "7d";
+
+    /* ---------- Messages ---------- */
+    /** Client-visible detail of {@code VERIFICATION_TOKEN_INVALID}. */
+    public static final String DETAIL_TOKEN_INVALID = "This link is invalid or has expired";
+
+    /**
+     * Not instantiable.
+     */
+    private ChallengeConstants() {
+    }
+}

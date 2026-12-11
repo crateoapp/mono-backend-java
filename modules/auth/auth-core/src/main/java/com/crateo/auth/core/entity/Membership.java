@@ -1,6 +1,5 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_USER_ID;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_STATUS;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
@@ -9,6 +8,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_B
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_USER_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;

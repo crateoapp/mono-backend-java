@@ -6,9 +6,9 @@ import static com.crateo.notification.core.constant.EmailConstants.LAST_ERROR_FO
 import static com.crateo.notification.core.constant.EmailConstants.MAX_LAST_ERROR_LENGTH;
 import static com.crateo.notification.core.constant.EmailConstants.MSG_PARAMS_MISSING;
 import static com.crateo.notification.core.constant.EmailConstants.NOTIFICATION_EMAIL_FROM;
-import static com.crateo.notification.core.constant.EmailConstants.NO_ROWS_CHANGED;
 import static com.crateo.notification.core.constant.EmailConstants.OPERATION_SEND_EMAIL;
 import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_COMMAND_IDEMPOTENCY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 
 import com.crateo.notification.api.dto.command.SendEmailCommand;
 import com.crateo.notification.api.dto.result.SendEmailResult;

@@ -20,7 +20,6 @@ public final class IdempotencyConstants {
     public static final String MSG_IDEMPOTENCY_KEY_REUSED =
             "Idempotency key %s was already used for %s with a different request";
     public static final String MSG_IDEMPOTENCY_RESPONSE_MISSING = "Idempotency record for %s %s has no response";
-    public static final String MSG_NO_DIGEST = "Message digest %s is not available";
     /** {@code StoredRecord.toString} format: the hash as hex, then the response. */
     public static final String STORED_RECORD_FORMAT = "StoredRecord[requestHash=%s, response=%s]";
 

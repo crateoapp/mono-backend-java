@@ -21,7 +21,6 @@ final class IdempotencyTestFixtures {
     static final String PRODUCT = "rice-50kg";
     static final long QUANTITY = 12L;
     static final UUID MOVEMENT_ID = UUID.fromString("0193f1c2-0000-7000-8000-000000000001");
-    static final int SHA_256_BYTES = 32;
     static final String BLANK = "   ";
 
     /**

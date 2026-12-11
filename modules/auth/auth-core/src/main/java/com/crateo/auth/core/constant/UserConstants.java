@@ -32,7 +32,6 @@ public final class UserConstants {
     public static final String COLUMN_ROLE = "role";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_EMAIL = "email";
     public static final String FIELD_PASSWORD_HASH = "passwordHash";
     public static final String FIELD_MEMBERSHIP_ID = "membershipId";
 

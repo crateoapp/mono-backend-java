@@ -45,8 +45,6 @@ public final class EmailConstants {
             List.of(EmailDeliveryStatus.PENDING.name(), EmailDeliveryStatus.SENDING.name());
     /** The number of an email's first attempt; attempt {@code n} failing waits {@code retryDelays[n - 1]}. */
     public static final int FIRST_ATTEMPT = 1;
-    /** What a conditional update returns when its condition no longer held, e.g. another sender claimed the email. */
-    public static final int NO_ROWS_CHANGED = 0;
     public static final String NOTIFICATION_EMAIL_FROM = "notificationEmailFrom";
     public static final String DEFAULT_EMAIL_FROM_ADDRESS = "no-reply@crateo.app";
     public static final String DEFAULT_EMAIL_FROM_NAME = "Crateo";

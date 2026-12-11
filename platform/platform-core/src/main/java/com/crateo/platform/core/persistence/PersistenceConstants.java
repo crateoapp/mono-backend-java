@@ -53,6 +53,15 @@ public final class PersistenceConstants {
     public static final String COLUMN_VERSION = "version";
     /** Length of a {@code VARCHAR(64)} column holding an enum's name, e.g. a status or a type. */
     public static final int ENUM_COLUMN_LENGTH = 64;
+    public static final String COLUMN_USER_ID = "user_id";
+    /** SHA-256 of a one-time token; the token itself is never stored. */
+    public static final String COLUMN_TOKEN_HASH = "token_hash";
+    public static final String COLUMN_EXPIRES_AT = "expires_at";
+    public static final String COLUMN_REVOKED_AT = "revoked_at";
+
+    /* ---------- Conditional updates ---------- */
+    /** What a conditional update returns when its condition no longer held, e.g. another caller changed the row. */
+    public static final int NO_ROWS_CHANGED = 0;
 
     /* ---------- Messages (String.format) ---------- */
     public static final String MSG_MISSING_MODULE_DB = "No database settings for module %s: add %s.modules.%s";

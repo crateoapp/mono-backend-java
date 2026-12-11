@@ -8,7 +8,7 @@ import static com.crateo.notification.core.NotificationTestFixtures.TEMPLATE;
 import static com.crateo.notification.core.constant.EmailConstants.DUE_STATUSES;
 import static com.crateo.notification.core.constant.EmailConstants.FIRST_ATTEMPT;
 import static com.crateo.notification.core.constant.EmailConstants.MAX_LAST_ERROR_LENGTH;
-import static com.crateo.notification.core.constant.EmailConstants.NO_ROWS_CHANGED;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 

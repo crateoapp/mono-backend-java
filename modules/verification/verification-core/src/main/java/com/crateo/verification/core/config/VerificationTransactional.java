@@ -1,6 +1,6 @@
-package com.crateo.verification.core.persistence;
+package com.crateo.verification.core.config;
 
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_TRANSACTION_MANAGER;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

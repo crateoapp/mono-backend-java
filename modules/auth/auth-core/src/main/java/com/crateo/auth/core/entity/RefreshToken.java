@@ -1,22 +1,22 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_USER_ID;
-import static com.crateo.auth.core.constant.TokenConstants.COLUMN_EXPIRES_AT;
 import static com.crateo.auth.core.constant.TokenConstants.COLUMN_FAMILY_ID;
-import static com.crateo.auth.core.constant.TokenConstants.COLUMN_REVOKED_AT;
 import static com.crateo.auth.core.constant.TokenConstants.COLUMN_ROTATED_AT;
-import static com.crateo.auth.core.constant.TokenConstants.COLUMN_TOKEN_HASH;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_EXPIRES_AT;
 import static com.crateo.auth.core.constant.TokenConstants.FIELD_FAMILY_ID;
 import static com.crateo.auth.core.constant.TokenConstants.FIELD_GRACE;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_TOKEN_HASH;
 import static com.crateo.auth.core.constant.TokenConstants.TABLE_REFRESH_TOKEN;
-import static com.crateo.auth.core.constant.TokenConstants.TOKEN_HASH_BYTES;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_EXPIRES_AT;
+import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
+import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_EXPIRES_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_REVOKED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_TOKEN_HASH;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_USER_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
@@ -61,7 +61,7 @@ public class RefreshToken extends AssignedIdEntity {
     private UUID businessId;
 
     @JdbcTypeCode(SqlTypes.BINARY)
-    @Column(name = COLUMN_TOKEN_HASH, nullable = false, updatable = false, length = TOKEN_HASH_BYTES)
+    @Column(name = COLUMN_TOKEN_HASH, nullable = false, updatable = false, length = SHA_256_BYTES)
     private byte[] tokenHash;
 
     @Column(name = COLUMN_CREATED_AT, nullable = false, updatable = false)

@@ -47,13 +47,9 @@ public final class TokenConstants {
      * with a 4096-bit one; anything longer is refused before it is decoded or hashed.
      */
     public static final int MAX_REFRESH_TOKEN_LENGTH = 2048;
-    public static final int TOKEN_HASH_BYTES = 32;
     public static final String TABLE_REFRESH_TOKEN = "refresh_token";
     public static final String COLUMN_FAMILY_ID = "family_id";
-    public static final String COLUMN_TOKEN_HASH = "token_hash";
-    public static final String COLUMN_EXPIRES_AT = "expires_at";
     public static final String COLUMN_ROTATED_AT = "rotated_at";
-    public static final String COLUMN_REVOKED_AT = "revoked_at";
 
     /* ---------- Messages ---------- */
     public static final String MSG_NO_SIGNING_KEY = "No signing key is configured: set crateo.auth.keys.signing, or "
@@ -70,8 +66,6 @@ public final class TokenConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_FAMILY_ID = "familyId";
-    public static final String FIELD_TOKEN_HASH = "tokenHash";
-    public static final String FIELD_EXPIRES_AT = "expiresAt";
     public static final String FIELD_GRACE = "grace";
 
     /**

@@ -5,8 +5,8 @@ import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.REUSE_GRACE;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.auth.core.util.Sha256;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.core.util.Sha256;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 

@@ -6,3 +6,10 @@
 # The same content is in two commits: edd7daa on feat/auth-sign-in, and 371ca0a, PR #28 squash-merged into main.
 edd7daabf0b2dee23a33fe1ebe5a536db202059f:modules/auth/auth-core/src/test/java/com/crateo/auth/core/component/SigningKeysTest.java:private-key:42
 371ca0ad89a9450956db562edf112894f5a0379c:modules/auth/auth-core/src/test/java/com/crateo/auth/core/component/SigningKeysTest.java:private-key:42
+
+# Test fixture, not a secret: a made-up 43-character verification token in VerificationModule's tests, random-looking
+# on purpose, matched generic-api-key on entropy. It was never issued; tests only hash it. Replaced by the low-entropy
+# "test-verification-token" in the next commit, so only 17c1f2e on feat/verification-module carries it.
+17c1f2e955a301af3dad88b9fdef4ed37a33a4b1:modules/verification/verification-api/src/test/java/com/crateo/verification/api/dto/command/VerifyEmailCommandTest.java:generic-api-key:30
+17c1f2e955a301af3dad88b9fdef4ed37a33a4b1:modules/verification/verification-core/src/test/java/com/crateo/verification/core/VerificationTestFixtures.java:generic-api-key:37
+17c1f2e955a301af3dad88b9fdef4ed37a33a4b1:modules/verification/verification-api/src/test/java/com/crateo/verification/api/dto/query/TokenCheckQueryTest.java:generic-api-key:29
