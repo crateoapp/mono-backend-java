@@ -1,18 +1,16 @@
 package com.crateo.verification.core.job;
 
+import static com.crateo.verification.core.constant.ChallengeConstants.TASK_EXPIRED_CHALLENGES;
 import static com.crateo.verification.core.constant.ChallengeConstants.VERIFICATION_CLEANUP_JOB_NAME;
 
-import com.crateo.platform.core.job.ScheduledCronJob;
+import com.crateo.platform.core.retention.BatchedCleanupJob;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.core.config.VerificationProperties;
 import com.crateo.verification.core.repo.VerificationChallengeRepo;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.ZoneId;
 import org.jspecify.annotations.NonNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -23,12 +21,10 @@ import org.springframework.stereotype.Component;
  * deleted the next night.
  */
 @Component
-public class ChallengeCleanupJob extends ScheduledCronJob {
-
-    private static final Logger log = LoggerFactory.getLogger(ChallengeCleanupJob.class);
+public class ChallengeCleanupJob extends BatchedCleanupJob {
 
     private final Clock clock;
-    private final VerificationProperties.Cleanup settings;
+    private final Duration retention;
     private final VerificationChallengeRepo verificationChallengeRepo;
 
     /**
@@ -44,11 +40,9 @@ public class ChallengeCleanupJob extends ScheduledCronJob {
             VerificationProperties properties,
             VerificationChallengeRepo verificationChallengeRepo
     ) {
-        super(properties.cleanup().cron(), ZoneId.of(properties.cleanup().zone()),
-                properties.cleanup().lock().ttl(), properties.cleanup().lock().attempts(),
-                properties.cleanup().lock().retryDelay(), properties.cleanup().lock().retryMultiplier());
+        super(properties.cleanup());
         this.clock = clock;
-        this.settings = properties.cleanup();
+        this.retention = properties.cleanup().retention();
         this.verificationChallengeRepo = verificationChallengeRepo;
     }
 
@@ -59,27 +53,13 @@ public class ChallengeCleanupJob extends ScheduledCronJob {
     }
 
     /**
-     * Runs as system, since {@code verification_challenge} is a system table: deletes up to {@code batch-size} rows
-     * that expired before the run's cut-off, until a batch deletes fewer or {@code max-batches-per-run} is reached. A
-     * database failure is logged and ends the run; the next run carries on.
+     * Runs as system, since {@code verification_challenge} is a system table: deletes the challenges that expired
+     * before the run's cut-off, one retention before now.
      */
     @Override
     public void run() {
-        Instant cutoff = clock.instant().minus(settings.retention());
-        TenantContext.runAsSystem(() -> {
-            int total = 0;
-            try {
-                for (int batches = 0; batches < settings.maxBatchesPerRun(); batches++) {
-                    int deleted = verificationChallengeRepo.deleteExpired(cutoff, settings.batchSize());
-                    total += deleted;
-                    if (deleted < settings.batchSize()) {
-                        break;
-                    }
-                }
-                log.info("Verification cleanup deleted {} challenges that expired before {}", total, cutoff);
-            } catch (DataAccessException e) {
-                log.error("Verification cleanup failed after {} challenges; the next run retries it", total, e);
-            }
-        });
+        Instant cutoff = clock.instant().minus(retention);
+        TenantContext.runAsSystem(() -> purge(TASK_EXPIRED_CHALLENGES,
+                limit -> verificationChallengeRepo.deleteExpired(cutoff, limit)));
     }
 }

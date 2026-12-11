@@ -35,6 +35,8 @@ public final class ChallengeConstants {
     /* ---------- Cleanup job ---------- */
     /** The job's name, and so its Redis lock key {@code crateo:platform:job:VERIFICATION_CLEANUP}. */
     public static final String VERIFICATION_CLEANUP_JOB_NAME = "VERIFICATION_CLEANUP";
+    /** The job's one task, as its log lines name it. */
+    public static final String TASK_EXPIRED_CHALLENGES = "expired challenges";
     /** {@code @DefaultValue} takes text. A quarter of an hour after the auth cleanup, so the two don't overlap. */
     public static final String DEFAULT_VERIFICATION_CLEANUP_CRON = "0 45 3 * * *";
     /** How long a challenge is kept after it expires, for support questions about a link. */

@@ -71,8 +71,10 @@ class SendEmailCommandTest {
 
         params.put(EXTRA_PARAM, EXTRA_VALUE);
 
-        assertThat(command.params()).isEqualTo(PARAMS);
-        assertThatThrownBy(() -> command.params().put(EXTRA_PARAM, EXTRA_VALUE))
+        Map<String, String> copied = command.params();
+
+        assertThat(copied).isEqualTo(PARAMS);
+        assertThatThrownBy(() -> copied.put(EXTRA_PARAM, EXTRA_VALUE))
                 .isInstanceOf(UnsupportedOperationException.class);
     }
 

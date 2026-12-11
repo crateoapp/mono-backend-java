@@ -96,10 +96,11 @@ class StartEmailVerificationCommandTest {
     @Test
     void limitsEmailLength() {
         int over = MAX_EMAIL_LENGTH + 1;
+        String longest = emailOfLength(MAX_EMAIL_LENGTH);
+        String tooLong = emailOfLength(over);
 
-        assertThat(new StartEmailVerificationCommand(KEY, USER_ID, emailOfLength(MAX_EMAIL_LENGTH), FIRST_NAME)
-                .email()).hasSize(MAX_EMAIL_LENGTH);
-        assertValidationFailure(() -> new StartEmailVerificationCommand(KEY, USER_ID, emailOfLength(over), FIRST_NAME),
+        assertThat(new StartEmailVerificationCommand(KEY, USER_ID, longest, FIRST_NAME).email()).isEqualTo(longest);
+        assertValidationFailure(() -> new StartEmailVerificationCommand(KEY, USER_ID, tooLong, FIRST_NAME),
                 String.format(MSG_MAX_LENGTH, FIELD_EMAIL, MAX_EMAIL_LENGTH, over));
     }
 
@@ -124,10 +125,10 @@ class StartEmailVerificationCommandTest {
     void limitsFirstNameLength() {
         int over = MAX_FIRST_NAME_LENGTH + 1;
         String longest = NAME_CHARACTER.repeat(MAX_FIRST_NAME_LENGTH);
+        String tooLong = NAME_CHARACTER.repeat(over);
 
         assertThat(new StartEmailVerificationCommand(KEY, USER_ID, EMAIL, longest).firstName()).isEqualTo(longest);
-        assertValidationFailure(
-                () -> new StartEmailVerificationCommand(KEY, USER_ID, EMAIL, NAME_CHARACTER.repeat(over)),
+        assertValidationFailure(() -> new StartEmailVerificationCommand(KEY, USER_ID, EMAIL, tooLong),
                 String.format(MSG_MAX_LENGTH, FIELD_FIRST_NAME, MAX_FIRST_NAME_LENGTH, over));
     }
 

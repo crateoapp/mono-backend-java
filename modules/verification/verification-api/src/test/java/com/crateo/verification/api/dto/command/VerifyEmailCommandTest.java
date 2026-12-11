@@ -71,10 +71,11 @@ class VerifyEmailCommandTest {
     @Test
     void limitsTokenLength() {
         int over = MAX_TOKEN_LENGTH + 1;
+        String longest = TOKEN_CHARACTER.repeat(MAX_TOKEN_LENGTH);
+        String tooLong = TOKEN_CHARACTER.repeat(over);
 
-        assertThat(new VerifyEmailCommand(KEY, TOKEN_CHARACTER.repeat(MAX_TOKEN_LENGTH)).token())
-                .hasSize(MAX_TOKEN_LENGTH);
-        assertValidationFailure(() -> new VerifyEmailCommand(KEY, TOKEN_CHARACTER.repeat(over)),
+        assertThat(new VerifyEmailCommand(KEY, longest).token()).isEqualTo(longest);
+        assertValidationFailure(() -> new VerifyEmailCommand(KEY, tooLong),
                 String.format(MSG_MAX_LENGTH, FIELD_TOKEN, MAX_TOKEN_LENGTH, over));
     }
 

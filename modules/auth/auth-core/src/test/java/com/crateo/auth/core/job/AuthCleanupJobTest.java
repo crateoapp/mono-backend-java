@@ -24,9 +24,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.QueryTimeoutException;
 
 /**
- * Unit tests for {@code AuthCleanupJob}: its schedule and lock settings, and the batch loop of each task, which stops
- * at a partial batch or at {@code max-batches-per-run}, runs as system with one cut-off, and survives the other task's
- * database failure.
+ * Unit tests for {@code AuthCleanupJob}: its schedule and lock settings, and its two tasks, each run on its own with
+ * one cut-off for the run, as system. The batch loop itself is {@code BatchedCleanupJob}'s, tested there.
  */
 class AuthCleanupJobTest {
 
@@ -62,11 +61,10 @@ class AuthCleanupJobTest {
     }
 
     /**
-     * Verifies each task stops after the first batch that changes fewer rows than a full batch, using the clock's
-     * time as the cut-off.
+     * Verifies both tasks run, each batched with {@code batch-size} and the clock's time as the cut-off.
      */
     @Test
-    void stopsAfterPartialBatch() {
+    void runsBothTasksWithTheClocksCutoff() {
         when(refreshTokenRepo.deleteExpired(NOW, BATCH_SIZE)).thenReturn(BATCH_SIZE, PARTIAL_BATCH);
         when(securityAuditEventRepo.clearExpiredClientIps(NOW, BATCH_SIZE)).thenReturn(PARTIAL_BATCH);
 
@@ -74,18 +72,6 @@ class AuthCleanupJobTest {
 
         verify(refreshTokenRepo, times(2)).deleteExpired(NOW, BATCH_SIZE);
         verify(securityAuditEventRepo, times(1)).clearExpiredClientIps(NOW, BATCH_SIZE);
-    }
-
-    /**
-     * Verifies a task that keeps finding full batches stops at {@code max-batches-per-run}.
-     */
-    @Test
-    void stopsAtMaxBatches() {
-        when(refreshTokenRepo.deleteExpired(NOW, BATCH_SIZE)).thenReturn(BATCH_SIZE);
-
-        authCleanupJob.run();
-
-        verify(refreshTokenRepo, times(MAX_BATCHES)).deleteExpired(NOW, BATCH_SIZE);
     }
 
     /**
