@@ -33,8 +33,11 @@ public final class VerificationTestFixtures {
     public static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     public static final String EMAIL = "ada@example.com";
     public static final String FIRST_NAME = "Ada";
-    /** A token as {@code VerificationTokens} makes them: 43 base64url characters. */
-    public static final String TOKEN = "q8Hc0x3e1kVZ0bQm9fJ2nT7wYpL4sR6uA5dG1hK3jM0";
+    /**
+     * A token for tests. Obviously fake and low-entropy, so secret scanners don't take it for a real one; its shape
+     * doesn't matter, since only its hash is ever compared.
+     */
+    public static final String TOKEN = "test-verification-token";
     public static final byte[] TOKEN_HASH = Sha256.digest(TOKEN);
     public static final String LINK_URL = "https://app.crateo.test/verify-email";
     /** The default {@code crateo.verification.email-verification.ttl}. */

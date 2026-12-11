@@ -26,7 +26,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 class TokenCheckQueryTest {
 
     private static final VerificationPurpose PURPOSE = VerificationPurpose.EMAIL_VERIFICATION;
-    private static final String TOKEN = "q8Hc0x3e1kVZ0bQm9fJ2nT7wYpL4sR6uA5dG1hK3jM0";
+    /** Obviously fake and low-entropy, so secret scanners don't take it for a real token. */
+    private static final String TOKEN = "test-verification-token";
     private static final String TOKEN_CHARACTER = "t";
 
     /**
