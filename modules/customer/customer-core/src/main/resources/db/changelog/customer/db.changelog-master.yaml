@@ -9,3 +9,6 @@ databaseChangeLog:
       file: db/changelog/platform/processed-event/db.changelog-processed-event.yaml
   - include:
       file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml
+  - include:
+      file: changes/001-create-business.yaml
+      relativeToChangelogFile: true
