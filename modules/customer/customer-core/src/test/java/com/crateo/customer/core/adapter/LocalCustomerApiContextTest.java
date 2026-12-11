@@ -72,8 +72,10 @@ class LocalCustomerApiContextTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void createBusinessRejectsNullCommand() {
-        runner.run(context -> assertThatThrownBy(() -> context.getBean(CustomerApi.class).createBusiness(null))
-                .isInstanceOf(ConstraintViolationException.class));
+        runner.run(context -> {
+            CustomerApi customerApi = context.getBean(CustomerApi.class);
+            assertThatThrownBy(() -> customerApi.createBusiness(null)).isInstanceOf(ConstraintViolationException.class);
+        });
     }
 
     /**
@@ -86,8 +88,11 @@ class LocalCustomerApiContextTest {
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(BusinessServiceImpl.class,
                         () -> new BusinessServiceImpl(CLOCK, mock(BusinessRepo.class), mock(CommandIdempotency.class)))
-                .run(context -> assertThatThrownBy(() -> context.getBean(BusinessService.class).create(null))
-                        .isInstanceOf(ConstraintViolationException.class));
+                .run(context -> {
+                    BusinessService businessService = context.getBean(BusinessService.class);
+                    assertThatThrownBy(() -> businessService.create(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                });
     }
 
     /**

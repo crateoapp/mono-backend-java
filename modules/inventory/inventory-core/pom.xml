@@ -33,5 +33,11 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-data-elasticsearch</artifactId>
         </dependency>
+        <!-- Repository integration tests: ModuleDatabase, the shared containers and Testcontainers -->
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

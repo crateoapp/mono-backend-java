@@ -1,20 +1,20 @@
-package com.crateo.inventory.core.persistence;
+package com.crateo.inventory.core.config;
 
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_COMMAND_IDEMPOTENCY;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_CORE_PACKAGE;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_DATA_SOURCE;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_ENTITY_MANAGER_FACTORY;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_LIQUIBASE;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_MODULE;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_OUTBOX_WRITER;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_PROCESSED_EVENTS;
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_TRANSACTION_MANAGER;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_COMMAND_IDEMPOTENCY;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_CORE_PACKAGE;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_DATA_SOURCE;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_ENTITY_MANAGER_FACTORY;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_LIQUIBASE;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_MODULE;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_OUTBOX_WRITER;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_PROCESSED_EVENTS;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import com.crateo.platform.core.outbox.ProcessedEvents;
-import com.crateo.platform.core.idempotency.CommandIdempotency;
-import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
 import com.crateo.platform.core.persistence.SystemScopedJpaRepositoryFactoryBean;
 import com.zaxxer.hikari.HikariDataSource;
