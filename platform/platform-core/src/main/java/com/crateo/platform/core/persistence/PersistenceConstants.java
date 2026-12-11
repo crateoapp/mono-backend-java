@@ -2,7 +2,8 @@ package com.crateo.platform.core.persistence;
 
 /**
  * Constants for per-module persistence: the {@code crateo.db} settings and their limits, the JDBC, pool, Liquibase
- * and Hibernate settings each module's wiring uses, and the module transaction messages.
+ * and Hibernate settings each module's wiring uses, the columns and field names every module's tables share, and the
+ * module transaction messages.
  */
 public final class PersistenceConstants {
 
@@ -42,8 +43,14 @@ public final class PersistenceConstants {
 
     /* ---------- Columns shared by every module's tables ---------- */
     public static final String COLUMN_ID = "id";
+    /** The tenant column, first in every tenant table's composite indexes. */
+    public static final String COLUMN_BUSINESS_ID = "business_id";
+    /** The user who created the row, so every create is attributable. */
+    public static final String COLUMN_CREATED_BY = "created_by";
     public static final String COLUMN_CREATED_AT = "created_at";
     public static final String COLUMN_UPDATED_AT = "updated_at";
+    /** The optimistic-lock column, mapped by {@code @Version}. */
+    public static final String COLUMN_VERSION = "version";
     /** Length of a {@code VARCHAR(64)} column holding an enum's name, e.g. a status or a type. */
     public static final int ENUM_COLUMN_LENGTH = 64;
 

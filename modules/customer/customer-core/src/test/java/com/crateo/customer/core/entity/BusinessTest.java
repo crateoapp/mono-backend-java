@@ -1,18 +1,18 @@
 package com.crateo.customer.core.entity;
 
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_NAME;
 import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.customer.core.CustomerTestFixtures.BUSINESS_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.NOW;
 import static com.crateo.customer.core.CustomerTestFixtures.assertValidationFailure;
 import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_CURRENCY;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_CREATED_BY;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_ID;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_NOW;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;

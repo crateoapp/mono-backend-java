@@ -4,8 +4,9 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * Validation messages, field names, the system tenant ID and the email address shape shared across the contract types
- * in {@code platform-contracts} and the modules' {@code -api} records. Feature-specific constants live next to their
+ * Validation messages, field names, the system tenant ID, the hash algorithm and the email address shape shared across
+ * the contract types in {@code platform-contracts}, the platform and the modules. A constant used in more than one
+ * module or platform library lives here or in the lowest platform layer all its users depend on, never as a copy. Feature-specific constants live next to their
  * feature: {@code MoneyConstants}, {@code ErrorConstants}, {@code EventConstants}, {@code PageConstants} and
  * {@code IdempotencyKeyConstants}.
  */
@@ -34,9 +35,19 @@ public final class Constants {
      */
     public static final UUID SYSTEM_TENANT_ID = new UUID(0L, 0L);
 
+    /* ---------- Hashing ---------- */
+
+    /** {@code MessageDigest} algorithm for request hashes, refresh-token hashes and rate-limit keys. */
+    public static final String SHA_256 = "SHA-256";
+
     /* ---------- Field names used in validation messages ---------- */
 
     public static final String FIELD_BUSINESS_ID = "businessId";
+    public static final String FIELD_USER_ID = "userId";
+    public static final String FIELD_LOCATION_ID = "locationId";
+    public static final String FIELD_CREATED_BY = "createdBy";
+    public static final String FIELD_NAME = "name";
+    public static final String FIELD_MODULE = "module";
 
     /* ---------- Message templates (String.format) ---------- */
 

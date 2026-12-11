@@ -1,9 +1,9 @@
 package com.crateo.platform.security.authentication;
 
+import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
+import static com.crateo.platform.core.tenant.TenantConstants.FIELD_TENANT;
 import static com.crateo.platform.security.SecurityConstants.FIELD_ACL;
 import static com.crateo.platform.security.SecurityConstants.FIELD_AUTH_VERSION;
-import static com.crateo.platform.security.SecurityConstants.FIELD_TENANT;
-import static com.crateo.platform.security.SecurityConstants.FIELD_USER_ID;
 import static com.crateo.platform.security.SecurityConstants.MIN_ACL_ENTRIES;
 import static com.crateo.platform.security.SecurityConstants.MIN_AUTH_VERSION;
 

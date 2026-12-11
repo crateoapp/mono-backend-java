@@ -20,11 +20,6 @@ public final class CustomerApiConstants {
     /** Compiled {@code BUSINESS_NAME_REGEX}, for {@code Guards.requireMatches}. */
     public static final Pattern BUSINESS_NAME_PATTERN = Pattern.compile(BUSINESS_NAME_REGEX);
 
-    /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_IDEMPOTENCY_KEY = "idempotencyKey";
-    public static final String FIELD_NAME = "name";
-    public static final String FIELD_CREATED_BY = "createdBy";
-
     /**
      * Not instantiable.
      */

@@ -2,13 +2,13 @@ package com.crateo.auth.core.model;
 
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_ACL;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_AUTH_VERSION;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
+import static com.crateo.platform.security.SecurityConstants.FIELD_ACL;
+import static com.crateo.platform.security.SecurityConstants.FIELD_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.MIN_ACL_ENTRIES;
 import static com.crateo.platform.security.SecurityConstants.MIN_AUTH_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;

@@ -2,7 +2,7 @@ package com.crateo.inventory.core.adapter;
 
 import static com.crateo.inventory.core.InventoryTestFixtures.CLOCK;
 import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_MODE_PROPERTY;
-import static com.crateo.inventory.core.constant.InventoryConstants.MODE_LOCAL;
+import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

@@ -1,9 +1,9 @@
 package com.crateo.customer.core.adapter;
 
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.CLOCK;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_MODE_PROPERTY;
-import static com.crateo.customer.core.constant.CustomerConstants.MODE_LOCAL;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
+import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;

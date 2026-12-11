@@ -1,7 +1,7 @@
 package com.crateo.inventory.core.adapter;
 
 import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_MODE_PROPERTY;
-import static com.crateo.inventory.core.constant.InventoryConstants.MODE_LOCAL;
+import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 
 import com.crateo.inventory.api.InventoryCommandApi;
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;

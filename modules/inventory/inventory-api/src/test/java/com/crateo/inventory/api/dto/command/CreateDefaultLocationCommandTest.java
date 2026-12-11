@@ -1,9 +1,9 @@
 package com.crateo.inventory.api.dto.command;
 
-import static com.crateo.inventory.api.InventoryApiConstants.FIELD_CREATED_BY;
-import static com.crateo.inventory.api.InventoryApiConstants.FIELD_IDEMPOTENCY_KEY;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 

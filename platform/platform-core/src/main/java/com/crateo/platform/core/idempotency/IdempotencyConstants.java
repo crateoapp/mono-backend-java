@@ -1,14 +1,14 @@
 package com.crateo.platform.core.idempotency;
 
 /**
- * Constants for command idempotency: the {@code idempotency_record} statements and columns, the request hash
- * algorithm, the idempotency messages, and the field names used in validation messages.
+ * Constants for command idempotency: the {@code idempotency_record} statements and columns, the idempotency
+ * messages, and the field names used in validation messages. The request hash algorithm is {@code SHA_256} in
+ * {@code platform-contracts} {@code Constants}.
  */
 public final class IdempotencyConstants {
 
     /** Column size of {@code idempotency_record.operation} (see the platform changelog). */
     public static final int MAX_OPERATION_LENGTH = 64;
-    public static final String SHA_256 = "SHA-256";
     public static final String INSERT_IDEMPOTENCY_RECORD_SQL = "INSERT INTO idempotency_record (business_id, "
             + "operation, idempotency_key, request_hash, created_at) VALUES (?, ?, ?, ?, ?)";
     public static final String UPDATE_IDEMPOTENCY_RESPONSE_SQL = "UPDATE idempotency_record SET response = ? "

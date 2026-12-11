@@ -1,7 +1,7 @@
 package com.crateo.platform.core.persistence;
 
+import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.CHANGELOG_PATH_FORMAT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIBERNATE_SCHEMA_ACTION_NONE;

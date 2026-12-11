@@ -1,7 +1,7 @@
 package com.crateo.auth.core.util;
 
 import static com.crateo.auth.core.constant.AuthConstants.MSG_NO_SHA_256;
-import static com.crateo.auth.core.constant.AuthConstants.SHA_256;
+import static com.crateo.platform.contracts.Constants.SHA_256;
 
 import jakarta.validation.constraints.NotNull;
 import java.nio.charset.StandardCharsets;

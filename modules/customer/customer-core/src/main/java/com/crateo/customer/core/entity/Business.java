@@ -1,20 +1,20 @@
 package com.crateo.customer.core.entity;
 
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_NAME;
 import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_CURRENCY;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_NAME;
 import static com.crateo.customer.core.constant.BusinessConstants.CURRENCY_CODE_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.TABLE_BUSINESS;
-import static com.crateo.customer.core.constant.CustomerConstants.COLUMN_CREATED_AT;
-import static com.crateo.customer.core.constant.CustomerConstants.COLUMN_CREATED_BY;
-import static com.crateo.customer.core.constant.CustomerConstants.COLUMN_ID;
-import static com.crateo.customer.core.constant.CustomerConstants.COLUMN_UPDATED_AT;
-import static com.crateo.customer.core.constant.CustomerConstants.COLUMN_VERSION;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_CREATED_BY;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_ID;
-import static com.crateo.customer.core.constant.CustomerConstants.FIELD_NOW;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;

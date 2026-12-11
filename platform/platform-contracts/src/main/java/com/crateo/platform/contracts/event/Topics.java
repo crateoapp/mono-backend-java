@@ -1,8 +1,8 @@
 package com.crateo.platform.contracts.event;
 
+import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_VERSION;
-import static com.crateo.platform.contracts.event.EventConstants.FIELD_MODULE;
 import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE;
 import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE_REGEX;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSION;

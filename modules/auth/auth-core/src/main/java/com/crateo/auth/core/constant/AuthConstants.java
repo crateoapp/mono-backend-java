@@ -3,15 +3,14 @@ package com.crateo.auth.core.constant;
 /**
  * Constants shared across the auth module: its persistence wiring (names prefixed {@code AUTH_} so they never clash
  * with another module's or the platform's when statically imported), its settings prefix, and the columns several auth
- * tables share. Feature constants live next to their feature, e.g. {@code TokenConstants}; queries are written in full
- * on their repository methods.
+ * tables share. Columns every module's tables share are in {@code PersistenceConstants}, {@code SHA_256} in the
+ * contracts' {@code Constants}. Feature constants live next to their feature, e.g. {@code TokenConstants}; queries
+ * are written in full on their repository methods.
  */
 public final class AuthConstants {
 
     /** Prefix of the auth module's settings, bound to {@code AuthProperties}. */
     public static final String AUTH_PROPERTIES_PREFIX = "crateo.auth";
-    /** Digest used for refresh-token and rate-limit key hashes. */
-    public static final String SHA_256 = "SHA-256";
     public static final String MSG_NO_SHA_256 = "Message digest SHA-256 is not available";
 
     /* ---------- Persistence wiring ---------- */
@@ -25,14 +24,7 @@ public final class AuthConstants {
     public static final String AUTH_COMMAND_IDEMPOTENCY = "authCommandIdempotency";
 
     /* ---------- Columns shared by several auth tables ---------- */
-    public static final String COLUMN_ID = "id";
-    public static final String COLUMN_BUSINESS_ID = "business_id";
     public static final String COLUMN_USER_ID = "user_id";
-    public static final String COLUMN_CREATED_AT = "created_at";
-    public static final String COLUMN_UPDATED_AT = "updated_at";
-    public static final String COLUMN_VERSION = "version";
-    /** Length of a {@code VARCHAR(64)} enum-name column such as {@code status} or {@code role}. */
-    public static final int ENUM_COLUMN_LENGTH = 64;
 
     /**
      * Not instantiable.
