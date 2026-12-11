@@ -47,6 +47,7 @@ import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTIO
 import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_MAX_BATCHES;
 
 import com.crateo.platform.core.job.ValidCron;
+import com.crateo.platform.core.retention.CleanupSettings;
 import com.crateo.platform.core.retention.RetentionProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -238,6 +239,6 @@ public record AuthProperties(
             int batchSize,
             @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES) @Min(MIN_RETENTION_MAX_BATCHES) int maxBatchesPerRun,
             @DefaultValue @Valid @NotNull RetentionProperties.Lock lock
-    ) {
+    ) implements CleanupSettings {
     }
 }

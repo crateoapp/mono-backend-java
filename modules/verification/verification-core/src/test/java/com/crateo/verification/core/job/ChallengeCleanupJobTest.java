@@ -9,9 +9,6 @@ import static com.crateo.verification.core.VerificationTestFixtures.properties;
 import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_VERIFICATION_CLEANUP_CRON;
 import static com.crateo.verification.core.constant.ChallengeConstants.VERIFICATION_CLEANUP_JOB_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -25,12 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
-import org.springframework.dao.QueryTimeoutException;
 
 /**
- * Unit tests for {@code ChallengeCleanupJob}: its name and schedule, and the batch loop, which deletes challenges that
- * expired more than the retention ago, stops at a short batch or at {@code max-batches-per-run}, runs as system, and
- * survives a database failure.
+ * Unit tests for {@code ChallengeCleanupJob}: its name and schedule, its cut-off (one retention before now) and its
+ * system scope. The batch loop itself is {@code BatchedCleanupJob}'s, tested there.
  */
 class ChallengeCleanupJobTest {
 
@@ -41,7 +36,6 @@ class ChallengeCleanupJobTest {
             "cleanup.batch-size", String.valueOf(BATCH_SIZE),
             "cleanup.max-batches-per-run", String.valueOf(MAX_BATCHES));
     private static final Instant CUTOFF = NOW.minus(RETENTION);
-    private static final String DATABASE_DOWN = "database down";
 
     private final VerificationChallengeRepo verificationChallengeRepo = mock(VerificationChallengeRepo.class);
     private final ChallengeCleanupJob challengeCleanupJob =
@@ -62,41 +56,15 @@ class ChallengeCleanupJobTest {
     }
 
     /**
-     * Verifies a full batch is followed by another, a short batch ends the run, and every batch uses the cut-off of
-     * the run: now minus the retention.
+     * Verifies every batch deletes with {@code batch-size} and the run's cut-off, one retention before now, until a
+     * batch comes back short.
      */
     @Test
-    void stopsAfterAShortBatch() {
+    void deletesBeforeTheRetentionCutoff() {
         when(verificationChallengeRepo.deleteExpired(CUTOFF, BATCH_SIZE)).thenReturn(BATCH_SIZE, SHORT_BATCH);
 
         challengeCleanupJob.run();
 
-        verify(verificationChallengeRepo, times(2)).deleteExpired(CUTOFF, BATCH_SIZE);
-    }
-
-    /**
-     * Verifies a run deletes at most {@code max-batches-per-run} batches, even when every batch is full; the rest
-     * waits for the next run.
-     */
-    @Test
-    void stopsAtMaxBatches() {
-        when(verificationChallengeRepo.deleteExpired(CUTOFF, BATCH_SIZE)).thenReturn(BATCH_SIZE);
-
-        challengeCleanupJob.run();
-
-        verify(verificationChallengeRepo, times(MAX_BATCHES)).deleteExpired(CUTOFF, BATCH_SIZE);
-    }
-
-    /**
-     * Verifies a database failure is logged and ends the run without reaching the scheduler.
-     */
-    @Test
-    void databaseFailureEndsTheRun() {
-        when(verificationChallengeRepo.deleteExpired(eq(CUTOFF), anyInt()))
-                .thenReturn(BATCH_SIZE)
-                .thenThrow(new QueryTimeoutException(DATABASE_DOWN));
-
-        assertThatCode(challengeCleanupJob::run).doesNotThrowAnyException();
         verify(verificationChallengeRepo, times(2)).deleteExpired(CUTOFF, BATCH_SIZE);
     }
 

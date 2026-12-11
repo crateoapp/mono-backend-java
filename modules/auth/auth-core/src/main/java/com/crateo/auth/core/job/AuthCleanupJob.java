@@ -7,15 +7,10 @@ import static com.crateo.auth.core.constant.CleanupConstants.TASK_EXPIRED_REFRES
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
 import com.crateo.auth.core.repo.SecurityAuditEventRepo;
-import com.crateo.platform.core.job.ScheduledCronJob;
+import com.crateo.platform.core.retention.BatchedCleanupJob;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
-import java.util.function.IntUnaryOperator;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,14 +21,11 @@ import org.springframework.stereotype.Component;
  * does not stop the other.
  */
 @Component
-public class AuthCleanupJob extends ScheduledCronJob {
-
-    private static final Logger log = LoggerFactory.getLogger(AuthCleanupJob.class);
+public class AuthCleanupJob extends BatchedCleanupJob {
 
     private final RefreshTokenRepo refreshTokenRepo;
     private final SecurityAuditEventRepo securityAuditEventRepo;
     private final Clock clock;
-    private final AuthProperties.Cleanup settings;
 
     /**
      * Creates the job.
@@ -46,13 +38,10 @@ public class AuthCleanupJob extends ScheduledCronJob {
      */
     public AuthCleanupJob(RefreshTokenRepo refreshTokenRepo, SecurityAuditEventRepo securityAuditEventRepo,
                           Clock clock, AuthProperties properties) {
-        super(properties.cleanup().cron(), ZoneId.of(properties.cleanup().zone()),
-                properties.cleanup().lock().ttl(), properties.cleanup().lock().attempts(),
-                properties.cleanup().lock().retryDelay(), properties.cleanup().lock().retryMultiplier());
+        super(properties.cleanup());
         this.refreshTokenRepo = refreshTokenRepo;
         this.securityAuditEventRepo = securityAuditEventRepo;
         this.clock = clock;
-        this.settings = properties.cleanup();
     }
 
     @Override
@@ -70,28 +59,5 @@ public class AuthCleanupJob extends ScheduledCronJob {
             purge(TASK_EXPIRED_REFRESH_TOKENS, limit -> refreshTokenRepo.deleteExpired(now, limit));
             purge(TASK_AUDIT_CLIENT_IPS, limit -> securityAuditEventRepo.clearExpiredClientIps(now, limit));
         });
-    }
-
-    /**
-     * Runs {@code batch} until it changes fewer rows than a full batch, or {@code max-batches-per-run} is reached.
-     * Each batch is its own short transaction. A database failure is logged and ends this task only.
-     *
-     * @param task  the task's name, for the log
-     * @param batch changes up to the given number of rows and returns how many it changed
-     */
-    private void purge(String task, IntUnaryOperator batch) {
-        int total = 0;
-        try {
-            for (int batches = 0; batches < settings.maxBatchesPerRun(); batches++) {
-                int changed = batch.applyAsInt(settings.batchSize());
-                total += changed;
-                if (changed < settings.batchSize()) {
-                    break;
-                }
-            }
-            log.info("Auth cleanup of {} changed {} rows", task, total);
-        } catch (DataAccessException e) {
-            log.error("Auth cleanup of {} failed after {} rows; the next run retries it", task, total, e);
-        }
     }
 }

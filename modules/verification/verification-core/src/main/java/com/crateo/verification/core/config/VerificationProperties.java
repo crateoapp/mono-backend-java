@@ -15,6 +15,7 @@ import static com.crateo.verification.core.constant.ChallengeConstants.MIN_TOKEN
 import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_PROPERTIES_PREFIX;
 
 import com.crateo.platform.core.job.ValidCron;
+import com.crateo.platform.core.retention.CleanupSettings;
 import com.crateo.platform.core.retention.RetentionProperties;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
@@ -76,6 +77,6 @@ public record VerificationProperties(
             int batchSize,
             @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES) @Min(MIN_RETENTION_MAX_BATCHES) int maxBatchesPerRun,
             @DefaultValue @Valid @NotNull RetentionProperties.Lock lock
-    ) {
+    ) implements CleanupSettings {
     }
 }
