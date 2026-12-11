@@ -36,5 +36,8 @@ public enum AuditOutcome {
     TOKEN_RETRIED,
 
     /** An already-rotated refresh token came back after the grace period: likely theft, family revoked. */
-    TOKEN_REUSED
+    TOKEN_REUSED,
+
+    /** A sign-up named an email that already has an account; nothing was created, and the caller wasn't told. */
+    EMAIL_TAKEN
 }

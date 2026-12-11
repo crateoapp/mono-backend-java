@@ -24,6 +24,16 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
         """)
     Optional<AppUserModel> findByEmail(@Param("email") String email);
 
+    @Query("""
+            SELECT
+                CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END
+            FROM
+                AppUser u
+            WHERE
+                u.email = :email
+        """)
+    boolean existsByEmail(@Param("email") String email);
+
     @AuthTransactional(readOnly = true)
     @Query("""
             SELECT

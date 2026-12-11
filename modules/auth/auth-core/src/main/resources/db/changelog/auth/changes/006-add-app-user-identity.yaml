@@ -1,0 +1,57 @@
+# Adds who a user is to app_user: names and when the email was verified. Identity lives in Auth, not in
+# Customer's profiles. The NOT NULL columns have no default: app_user has no rows in any environment yet (confirmed
+# 2026-12-11), so nothing needs a backfill.
+databaseChangeLog:
+  - changeSet:
+      id: auth-006-add-app-user-identity
+      author: crateo
+      comment: >-
+        Rollback drops the four columns and every user's names and verification time in them; they cannot be
+        restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - columnExists:
+                tableName: app_user
+                columnName: first_name
+      changes:
+        - addColumn:
+            tableName: app_user
+            columns:
+              - column:
+                  name: first_name
+                  type: VARCHAR(100)
+                  afterColumn: password_hash
+                  remarks: trimmed
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: VARCHAR(100)
+                  afterColumn: first_name
+                  remarks: trimmed
+                  constraints:
+                    nullable: false
+              - column:
+                  name: other_names
+                  type: VARCHAR(100)
+                  afterColumn: last_name
+                  remarks: middle names, trimmed; NULL when none were given
+              - column:
+                  name: email_verified_at
+                  type: DATETIME(6)
+                  afterColumn: other_names
+                  remarks: when the user proved they own the email; NULL until then, and sign-in is refused
+      rollback:
+        - dropColumn:
+            tableName: app_user
+            columns:
+              - column:
+                  name: email_verified_at
+              - column:
+                  name: other_names
+              - column:
+                  name: last_name
+              - column:
+                  name: first_name

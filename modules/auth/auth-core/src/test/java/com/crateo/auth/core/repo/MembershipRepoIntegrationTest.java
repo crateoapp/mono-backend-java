@@ -3,6 +3,7 @@ package com.crateo.auth.core.repo;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,8 +53,8 @@ class MembershipRepoIntegrationTest {
     @BeforeEach
     void seedUsers() {
         moduleDatabase.deleteAll();
-        moduleDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW),
-                new AppUser(otherUserId, OTHER_EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(userId, NOW, identity(EMAIL), PASSWORD_HASH),
+                new AppUser(otherUserId, NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
     }
 
     /**

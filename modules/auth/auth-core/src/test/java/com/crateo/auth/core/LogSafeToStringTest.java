@@ -1,10 +1,15 @@
 package com.crateo.auth.core;
 
+import static com.crateo.auth.core.AuthTestFixtures.BUSINESS_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.pem;
+import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.AuthWebConstants.REFRESH_REQUEST_TO_STRING;
 import static com.crateo.auth.core.constant.AuthWebConstants.SELECTION_RESPONSE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.AuthWebConstants.SELECT_BUSINESS_REQUEST_TO_STRING_FORMAT;
@@ -19,6 +24,7 @@ import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.dto.request.RefreshReq;
 import com.crateo.auth.core.dto.request.SelectBusinessReq;
 import com.crateo.auth.core.dto.request.SignInReq;
+import com.crateo.auth.core.dto.request.SignUpReq;
 import com.crateo.auth.core.dto.response.SelectionRes;
 import com.crateo.auth.core.dto.response.TokenRes;
 import com.crateo.auth.core.model.IssuedToken;
@@ -52,6 +58,17 @@ class LogSafeToStringTest {
 
         assertThat(text).isEqualTo(String.format(SIGN_IN_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
                 .doesNotContain(PASSWORD, EMAIL);
+    }
+
+    /**
+     * Verifies {@code SignUpReq} masks the email and hides the names, business name and password.
+     */
+    @Test
+    void signUpRequestHidesPassword() {
+        String text = new SignUpReq(BUSINESS_NAME, FIRST_NAME, LAST_NAME, null, EMAIL, NEW_PASSWORD).toString();
+
+        assertThat(text).isEqualTo(String.format(SIGN_UP_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
+                .doesNotContain(NEW_PASSWORD, EMAIL, FIRST_NAME, LAST_NAME, BUSINESS_NAME);
     }
 
     /**

@@ -8,6 +8,7 @@ import com.crateo.auth.core.entity.Membership;
 import com.crateo.auth.core.entity.MembershipRole;
 import com.crateo.auth.core.entity.RefreshToken;
 import com.crateo.auth.core.entity.SecurityAuditEvent;
+import com.crateo.auth.core.entity.SignUp;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 
@@ -17,7 +18,7 @@ import java.util.List;
 final class AuthDatabase {
 
     private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(RefreshToken.class,
-            SecurityAuditEvent.class, MembershipRole.class, Membership.class, AppUser.class);
+            SecurityAuditEvent.class, SignUp.class, MembershipRole.class, Membership.class, AppUser.class);
 
     private static final ModuleDatabase INSTANCE =
             ModuleDatabase.start(AUTH_MODULE, AUTH_CORE_PACKAGE, ENTITIES_CHILDREN_FIRST);

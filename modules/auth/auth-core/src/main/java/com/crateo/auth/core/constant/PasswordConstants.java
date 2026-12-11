@@ -31,6 +31,22 @@ public final class PasswordConstants {
     public static final String ARGON2_ENCODER_ID = "argon2";
     /** Longest password accepted, so one request can't make the server hash megabytes. */
     public static final int MAX_PASSWORD_LENGTH = 128;
+    /** Shortest password a new account may choose. */
+    public static final int MIN_PASSWORD_LENGTH = 8;
+    /**
+     * A new password's character rule: at least one uppercase letter ({@code A-Z}) and at least one digit; the length
+     * is checked separately. {@code (?s)} lets any character, line breaks included, fill the rest, and the possessive
+     * quantifiers ({@code *+}) stop backtracking, so a long input can't stall the match. Not a credential: Sonar's
+     * {@code S2068} flags it for the word in its name only.
+     */
+    @SuppressWarnings("java:S2068")
+    public static final String NEW_PASSWORD_REGEX = "(?s)(?=[^A-Z]*+[A-Z])(?=\\D*+\\d).*+";
+    /**
+     * Client-visible message when a new password breaks {@code NEW_PASSWORD_REGEX}; never echoes the pattern. Not a
+     * credential: Sonar's {@code S2068} flags it for the word in its name only.
+     */
+    @SuppressWarnings("java:S2068")
+    public static final String MSG_NEW_PASSWORD_RULE = "must contain at least one uppercase letter and one digit";
 
     /* ---------- Messages ---------- */
     /** Client-visible detail of {@code AUTH_SIGN_IN_BUSY}. */
