@@ -1,0 +1,80 @@
+# Creates location: a business's warehouses and branches (PRD M3). Every stock movement, receipt and invoice will
+# reference one by id. Sign-up creates the first, "Main warehouse".
+databaseChangeLog:
+  - changeSet:
+      id: inventory-001-create-location
+      author: crateo
+      comment: >-
+        Rollback drops the table and every location in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: location
+      changes:
+        - createTable:
+            tableName: location
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(100)
+                  remarks: unique per business, ignoring case and accents (schema collation utf8mb4_0900_ai_ci)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: type
+                  type: VARCHAR(64)
+                  remarks: WAREHOUSE or BRANCH
+                  constraints:
+                    nullable: false
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  remarks: false once deactivated; a location with stock on hand cannot be deactivated
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: BINARY(16)
+                  remarks: the user who created the location (AuthModule app_user id; no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        # Also the index for listing a business's locations, since business_id leads it.
+        - addUniqueConstraint:
+            tableName: location
+            constraintName: ux_location_business_name
+            columnNames: business_id, name
+      rollback:
+        - dropTable:
+            tableName: location

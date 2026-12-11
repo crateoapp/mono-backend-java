@@ -1,6 +1,6 @@
-package com.crateo.inventory.core.persistence;
+package com.crateo.inventory.core.config;
 
-import static com.crateo.inventory.core.InventoryConstants.INVENTORY_TRANSACTION_MANAGER;
+import static com.crateo.inventory.core.constant.InventoryConstants.INVENTORY_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

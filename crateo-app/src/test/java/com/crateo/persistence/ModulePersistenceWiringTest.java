@@ -321,7 +321,9 @@ class ModulePersistenceWiringTest {
 
     /**
      * Verifies a consuming module's record of processed events joins a transaction of the module's own transaction
-     * manager: the first marker inside it is new (rolled back afterwards).
+     * manager: the first marker inside it is new (rolled back afterwards). The probe runs in the system scope, as a
+     * consumer would hold a scope: a module with a tenant-scoped entity has a multi-tenant persistence unit, which
+     * opens no session without one.
      *
      * @param wiring the module under test
      */
@@ -334,7 +336,8 @@ class ModulePersistenceWiringTest {
         }
         ProcessedEvents processedEvents = context.getBean(processedName, ProcessedEvents.class);
 
-        Boolean first = inRolledBackTransaction(wiring, () -> processedEvents.markProcessed(CONSUMER, Ids.newId()));
+        Boolean first = TenantContext.callAsSystem(() -> inRolledBackTransaction(wiring,
+                () -> processedEvents.markProcessed(CONSUMER, Ids.newId())));
 
         assertThat(first).isTrue();
     }
