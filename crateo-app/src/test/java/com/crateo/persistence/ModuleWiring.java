@@ -8,8 +8,8 @@ import com.crateo.customer.core.config.CustomerTransactional;
 import com.crateo.customer.core.constant.CustomerConstants;
 import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.inventory.core.constant.InventoryConstants;
-import com.crateo.notification.core.NotificationConstants;
-import com.crateo.notification.core.persistence.NotificationTransactional;
+import com.crateo.notification.core.config.NotificationTransactional;
+import com.crateo.notification.core.constant.NotificationConstants;
 import com.crateo.order.core.OrderConstants;
 import com.crateo.order.core.persistence.OrderTransactional;
 import com.crateo.report.core.ReportConstants;
@@ -92,7 +92,8 @@ public record ModuleWiring(
                     NotificationConstants.NOTIFICATION_LIQUIBASE,
                     NotificationConstants.NOTIFICATION_ENTITY_MANAGER_FACTORY,
                     NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER, NotificationTransactional.class,
-                    null, NotificationConstants.NOTIFICATION_PROCESSED_EVENTS, null),
+                    null, NotificationConstants.NOTIFICATION_PROCESSED_EVENTS,
+                    NotificationConstants.NOTIFICATION_COMMAND_IDEMPOTENCY),
             new ModuleWiring(VerificationConstants.VERIFICATION_MODULE, VerificationConstants.VERIFICATION_DATA_SOURCE,
                     VerificationConstants.VERIFICATION_LIQUIBASE,
                     VerificationConstants.VERIFICATION_ENTITY_MANAGER_FACTORY,

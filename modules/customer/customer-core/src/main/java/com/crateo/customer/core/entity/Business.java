@@ -29,6 +29,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Currency;
 import java.util.UUID;
+import org.jspecify.annotations.NonNull;
 
 /**
  * A business, the tenant, mapped to {@code business}. Its {@code id} is the {@code business_id} of every tenant row,
@@ -101,7 +102,7 @@ public class Business extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

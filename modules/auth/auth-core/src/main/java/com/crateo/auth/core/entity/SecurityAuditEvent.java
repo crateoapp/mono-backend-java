@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.apache.commons.lang3.StringUtils;
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -74,7 +75,7 @@ public class SecurityAuditEvent extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

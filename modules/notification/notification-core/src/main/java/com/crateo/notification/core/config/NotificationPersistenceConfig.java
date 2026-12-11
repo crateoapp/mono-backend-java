@@ -1,13 +1,16 @@
-package com.crateo.notification.core.persistence;
+package com.crateo.notification.core.config;
 
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_CORE_PACKAGE;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_DATA_SOURCE;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_ENTITY_MANAGER_FACTORY;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_LIQUIBASE;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_MODULE;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_PROCESSED_EVENTS;
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_COMMAND_IDEMPOTENCY;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_CORE_PACKAGE;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_DATA_SOURCE;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_ENTITY_MANAGER_FACTORY;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_LIQUIBASE;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_MODULE;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_PROCESSED_EVENTS;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER;
 
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.idempotency.IdempotencyFactory;
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.ProcessedEvents;
 import com.crateo.platform.core.persistence.ModulePersistenceFactory;
@@ -40,18 +43,24 @@ public class NotificationPersistenceConfig {
 
     private final ModulePersistenceFactory modulePersistenceFactory;
     private final OutboxFactory outboxFactory;
+    private final IdempotencyFactory idempotencyFactory;
 
     /**
      * Creates the configuration.
      *
-     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
      * @param outboxFactory            the shared factory that builds each module's outbox writer and record of
      *                                 processed events
+     * @param idempotencyFactory       the shared factory that builds each module's command idempotency
+     * @param modulePersistenceFactory the shared factory that builds each module's persistence beans
      */
-    public NotificationPersistenceConfig(ModulePersistenceFactory modulePersistenceFactory,
-                                         OutboxFactory outboxFactory) {
+    public NotificationPersistenceConfig(
+            OutboxFactory outboxFactory,
+            IdempotencyFactory idempotencyFactory,
+            ModulePersistenceFactory modulePersistenceFactory
+    ) {
         this.modulePersistenceFactory = modulePersistenceFactory;
         this.outboxFactory = outboxFactory;
+        this.idempotencyFactory = idempotencyFactory;
     }
 
     /**
@@ -111,5 +120,17 @@ public class NotificationPersistenceConfig {
     @Bean(name = NOTIFICATION_PROCESSED_EVENTS)
     ProcessedEvents notificationProcessedEvents(@Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
         return outboxFactory.processedEvents(NOTIFICATION_MODULE, dataSource);
+    }
+
+    /**
+     * Creates the notification module's command idempotency, which records each command's first result in
+     * {@code idempotency_record} inside the caller's {@code @NotificationTransactional} transaction.
+     *
+     * @param dataSource the notification pool
+     * @return the command idempotency
+     */
+    @Bean(name = NOTIFICATION_COMMAND_IDEMPOTENCY)
+    CommandIdempotency notificationCommandIdempotency(@Qualifier(NOTIFICATION_DATA_SOURCE) DataSource dataSource) {
+        return idempotencyFactory.commandIdempotency(NOTIFICATION_MODULE, dataSource);
     }
 }

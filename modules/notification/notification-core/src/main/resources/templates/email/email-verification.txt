@@ -1,0 +1,7 @@
+Hi [(${firstName})],
+
+Welcome to Crateo. Please confirm this is your email address so you can sign in:
+
+[(${verificationUrl})]
+
+If you didn't create a Crateo account, you can ignore this email.

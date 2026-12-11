@@ -4,6 +4,7 @@ import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_UUID;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
+import static com.crateo.platform.contracts.Constants.SYSTEM_TENANT_ID;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -16,7 +17,8 @@ import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Unit tests for {@code TenantId}: construction, parsing from text and rejection of missing or malformed IDs.
+ * Unit tests for {@code TenantId}: construction, the system tenant, parsing from text and rejection of missing or
+ * malformed IDs.
  */
 class TenantIdTest {
 
@@ -32,6 +34,15 @@ class TenantIdTest {
 
         assertThat(tenant.value()).isEqualTo(BUSINESS_ID);
         assertThat(tenant).hasToString(BUSINESS_ID.toString()).isEqualTo(TenantId.of(BUSINESS_ID));
+    }
+
+    /**
+     * Verifies {@code system} is the tenant of {@code SYSTEM_TENANT_ID}, the all-zero UUID no business can have.
+     */
+    @Test
+    void systemWrapsSystemTenantId() {
+        assertThat(TenantId.system().value()).isEqualTo(SYSTEM_TENANT_ID);
+        assertThat(TenantId.system()).isEqualTo(TenantId.of(SYSTEM_TENANT_ID));
     }
 
     /**

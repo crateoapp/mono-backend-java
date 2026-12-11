@@ -23,6 +23,7 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
+import org.jspecify.annotations.NonNull;
 
 /**
  * The role a membership holds at one location, or at every location ({@code UserConstants.ALL_LOCATIONS_ID}), mapped
@@ -56,7 +57,7 @@ public class MembershipRole extends AssignedIdEntity {
     }
 
     @Override
-    public UUID getId() {
+    public @NonNull UUID getId() {
         return id;
     }
 

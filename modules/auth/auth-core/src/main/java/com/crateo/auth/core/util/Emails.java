@@ -1,11 +1,11 @@
 package com.crateo.auth.core.util;
 
 import static com.crateo.auth.core.constant.UserConstants.EMAIL_AT;
-import static com.crateo.auth.core.constant.UserConstants.EMAIL_PATTERN;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.FULLY_MASKED_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.MASKED_EMAIL_FORMAT;
-import static com.crateo.auth.core.constant.UserConstants.MAX_EMAIL_LENGTH;
+import static com.crateo.platform.contracts.Constants.EMAIL_PATTERN;
+import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import jakarta.validation.constraints.NotBlank;

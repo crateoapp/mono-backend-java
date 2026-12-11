@@ -54,10 +54,22 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
+        <!-- Email templates. The core engine only (version managed by Spring Boot), not spring-boot-starter-thymeleaf,
+             which would also set up MVC view resolution the backend doesn't use. -->
+        <dependency>
+            <groupId>org.thymeleaf</groupId>
+            <artifactId>thymeleaf</artifactId>
+        </dependency>
         <!-- Socket.IO gateway, behind the RealtimePublisher port -->
         <dependency>
             <groupId>com.corundumstudio.socketio</groupId>
             <artifactId>netty-socketio</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
 </project>

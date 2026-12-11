@@ -1,29 +1,18 @@
 package com.crateo.auth.core.constant;
 
 import java.util.UUID;
-import java.util.regex.Pattern;
 
 /**
- * Constants for users and memberships: the "every location" marker, the email shape, the tables and columns, the
- * user field names, and the access cache. The membership queries are written in full on {@code MembershipRepo}.
+ * Constants for users and memberships: the "every location" marker, email masking for logs, the tables and columns,
+ * the user field names, and the access cache. The email shape and length are shared by every module and live in
+ * {@code platform-contracts} {@code Constants}. The membership queries are written in full on {@code MembershipRepo}.
  */
 public final class UserConstants {
 
     /** The {@code location_id} of a role that applies at every location; never a real location (UUIDv7). */
     public static final UUID ALL_LOCATIONS_ID = new UUID(0L, 0L);
 
-    /* ---------- Email addresses ---------- */
-    /** Longest email address allowed (RFC 5321 path limit), the size of {@code app_user.email}. */
-    public static final int MAX_EMAIL_LENGTH = 254;
-    /**
-     * A pragmatic email shape: one {@code @}, no spaces, and a domain with at least one dot. Full RFC 5322 is not
-     * attempted; the address is proven by the verification email. Possessive quantifiers ({@code ++}) stop
-     * backtracking, so long inputs cannot overflow the stack; they match the same strings because no part can match
-     * the character that ends it. A string so {@code @Pattern} can use it.
-     */
-    public static final String EMAIL_REGEX = "[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++";
-    /** Compiled {@code EMAIL_REGEX}, for {@code Guards.requireMatches}. */
-    public static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);
+    /* ---------- Email masking ---------- */
     public static final char EMAIL_AT = '@';
     /** Masked address for logs: the first character of the local part, then {@code ***}, then {@code @domain}. */
     public static final String MASKED_EMAIL_FORMAT = "%s***%s";

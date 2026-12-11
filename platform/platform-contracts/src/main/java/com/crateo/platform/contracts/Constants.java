@@ -1,11 +1,38 @@
 package com.crateo.platform.contracts;
 
+import java.util.UUID;
+import java.util.regex.Pattern;
+
 /**
- * Validation messages and field names shared across the contract types in {@code platform-contracts}.
- * Feature-specific constants live next to their feature: {@code MoneyConstants}, {@code ErrorConstants},
- * {@code EventConstants}, {@code PageConstants} and {@code IdempotencyKeyConstants}.
+ * Validation messages, field names, the system tenant ID and the email address shape shared across the contract types
+ * in {@code platform-contracts} and the modules' {@code -api} records. Feature-specific constants live next to their
+ * feature: {@code MoneyConstants}, {@code ErrorConstants}, {@code EventConstants}, {@code PageConstants} and
+ * {@code IdempotencyKeyConstants}.
  */
 public final class Constants {
+
+    /* ---------- Email addresses ---------- */
+
+    /** Longest email address allowed (RFC 5321 path limit). */
+    public static final int MAX_EMAIL_LENGTH = 254;
+    /**
+     * A pragmatic email shape: one {@code @}, no spaces, and a domain with at least one dot. Full RFC 5322 is not
+     * attempted; the address is proven by the verification email. Possessive quantifiers ({@code ++}) stop
+     * backtracking, so long inputs cannot overflow the stack; they match the same strings because no part can match
+     * the character that ends it. A string so {@code @Pattern} can use it.
+     */
+    public static final String EMAIL_REGEX = "[^@\\s]++@[^@\\s.]++(?:\\.[^@\\s.]++)++";
+    /** Compiled {@code EMAIL_REGEX}, for {@code Guards.requireMatches}. */
+    public static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);
+
+    /* ---------- Tenancy ---------- */
+
+    /**
+     * The ID of the system (root) tenant: what a system scope stands for wherever a tenant is needed, e.g. the tenant
+     * identifier Hibernate sees, so no tenant filter applies, and the {@code business_id} of a system-scoped
+     * idempotency record. Never a real business ID (UUIDv7 IDs are never all zeros).
+     */
+    public static final UUID SYSTEM_TENANT_ID = new UUID(0L, 0L);
 
     /* ---------- Field names used in validation messages ---------- */
 

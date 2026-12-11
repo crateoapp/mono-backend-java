@@ -1,6 +1,6 @@
-package com.crateo.notification.core.persistence;
+package com.crateo.notification.core.config;
 
-import static com.crateo.notification.core.NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER;
+import static com.crateo.notification.core.constant.NotificationConstants.NOTIFICATION_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

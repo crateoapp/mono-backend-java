@@ -1,0 +1,91 @@
+# Creates email_delivery: one row per email NotificationModule sends, its status and retries. A system table: an email
+# belongs to a user, not a business, so it has no business_id. params can hold a secret (a verification link) and is
+# cleared once the email is SENT or FAILED.
+databaseChangeLog:
+  - changeSet:
+      id: notification-001-create-email-delivery
+      author: crateo
+      comment: >-
+        Rollback drops the table and every delivery in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: email_delivery
+      changes:
+        - createTable:
+            tableName: email_delivery
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: template
+                  type: VARCHAR(64)
+                  remarks: EmailTemplate name, e.g. EMAIL_VERIFICATION
+                  constraints:
+                    nullable: false
+              - column:
+                  name: recipient
+                  type: VARCHAR(254)
+                  remarks: the address the email goes to (personal data; never logged)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: params
+                  type: JSON
+                  remarks: the template's parameters; NULL once SENT or FAILED, since they can hold a secret
+              - column:
+                  name: status
+                  type: VARCHAR(64)
+                  remarks: PENDING, SENDING, SENT or FAILED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: INT
+                  defaultValueNumeric: 0
+                  remarks: how many times a sender has claimed the email
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_attempt_at
+                  type: DATETIME(6)
+                  remarks: when the email is next due; while SENDING, when the sender's claim runs out
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_error
+                  type: VARCHAR(500)
+                  remarks: the last failure's exception class and message, cut to fit
+              - column:
+                  name: sent_at
+                  type: DATETIME(6)
+                  remarks: when the mail server accepted the email
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        # The retry job's lookup and every claim: due rows by status, oldest first.
+        - createIndex:
+            tableName: email_delivery
+            indexName: ix_email_delivery_status_next_attempt_at
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+      rollback:
+        - dropTable:
+            tableName: email_delivery
