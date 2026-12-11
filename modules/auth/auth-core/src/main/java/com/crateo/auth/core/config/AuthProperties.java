@@ -26,6 +26,26 @@ import static com.crateo.auth.core.constant.RateLimitConstants.MIN_IP_CAPACITY;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_MAX_FAILURES;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_PERIOD_SECONDS;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_AWAIT_TERMINATION;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_MAX_POOL_SIZE;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_QUEUE_CAPACITY;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_LEASE;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RECOVERY_BATCH_SIZE;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RECOVERY_CRON;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RECOVERY_MAX_BATCHES;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_1;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_2;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_3;
+import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_4;
+import static com.crateo.auth.core.constant.SignUpConstants.FIRST_ATTEMPT;
+import static com.crateo.auth.core.constant.SignUpConstants.MAX_SIGN_UP_RECOVERY_BATCH_SIZE;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_EXECUTOR_QUEUE_CAPACITY;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_EXECUTOR_THREADS;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_LEASE_SECONDS;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_RECOVERY_BATCH_SIZE;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_RECOVERY_MAX_BATCHES;
+import static com.crateo.auth.core.constant.SignUpConstants.MIN_SIGN_UP_RETRY_DELAY_SECONDS;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_ACCESS_TOKEN_TTL;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_EPHEMERAL_KEY;
 import static com.crateo.auth.core.constant.TokenConstants.DEFAULT_REFRESH_AUDIENCE;
@@ -42,6 +62,7 @@ import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TIMEOUT_MI
 import static com.crateo.platform.core.cache.CacheConstants.MIN_CACHE_TTL_SECONDS;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
+import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
 import static com.crateo.platform.core.retention.RetentionConstants.MAX_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_BATCH_SIZE;
 import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_MAX_BATCHES;
@@ -53,6 +74,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.time.Duration;
 import java.util.List;
@@ -72,6 +94,7 @@ import org.springframework.validation.annotation.Validated;
  * @param refreshCookie the cookie that carries the web app's refresh token
  * @param cleanup       the nightly job that deletes expired refresh tokens and clears old client IPs
  * @param accessCache   the Redis cache of each user's access
+ * @param signUpSaga    how a sign-up's saga runs after commit, is retried, and is recovered by its job
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -82,8 +105,77 @@ public record AuthProperties(
         @DefaultValue @Valid @NotNull RateLimit rateLimit,
         @DefaultValue @Valid @NotNull RefreshCookie refreshCookie,
         @DefaultValue @Valid @NotNull Cleanup cleanup,
-        @DefaultValue @Valid @NotNull AccessCache accessCache
+        @DefaultValue @Valid @NotNull AccessCache accessCache,
+        @DefaultValue @Valid @NotNull SignUpSaga signUpSaga
 ) {
+
+    /**
+     * How a sign-up's saga runs: on {@code executor} right after the sign-up commits, then by {@code recovery} for any
+     * run that failed, was rejected by a full executor, or was lost when an instance stopped.
+     *
+     * @param lease       how long a claimed sign-up stays reserved for its run; another run may claim it after that
+     * @param retryDelays the waits before each retry; a sign-up is run once, then once more after each wait, then
+     *                    marked {@code FAILED}
+     * @param executor    the after-commit pool
+     * @param recovery    the job that runs every due sign-up
+     */
+    public record SignUpSaga(
+            @DefaultValue(DEFAULT_SIGN_UP_LEASE) @NotNull @DurationMin(seconds = MIN_SIGN_UP_LEASE_SECONDS)
+            Duration lease,
+            @DefaultValue({DEFAULT_SIGN_UP_RETRY_DELAY_1, DEFAULT_SIGN_UP_RETRY_DELAY_2, DEFAULT_SIGN_UP_RETRY_DELAY_3,
+                    DEFAULT_SIGN_UP_RETRY_DELAY_4})
+            @NotEmpty List<@NotNull @DurationMin(seconds = MIN_SIGN_UP_RETRY_DELAY_SECONDS) Duration> retryDelays,
+            @DefaultValue @Valid @NotNull Executor executor,
+            @DefaultValue @Valid @NotNull Recovery recovery
+    ) {
+
+        /**
+         * Returns how many runs a sign-up gets in all: once, then once per retry delay.
+         *
+         * @return {@code retryDelays} size plus one
+         */
+        public int maxAttempts() {
+            return retryDelays.size() + FIRST_ATTEMPT;
+        }
+    }
+
+    /**
+     * The bounded pool that runs each sign-up's saga after its transaction commits.
+     *
+     * @param corePoolSize     threads kept alive
+     * @param maxPoolSize      threads at most, once the queue is full
+     * @param queueCapacity    sagas waiting for a thread; past it, the saga waits for the recovery job
+     * @param awaitTermination how long shutdown waits for queued sagas; the recovery job runs any left over
+     */
+    public record Executor(
+            @DefaultValue(DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE) @Min(MIN_SIGN_UP_EXECUTOR_THREADS) int corePoolSize,
+            @DefaultValue(DEFAULT_SIGN_UP_EXECUTOR_MAX_POOL_SIZE) @Min(MIN_SIGN_UP_EXECUTOR_THREADS) int maxPoolSize,
+            @DefaultValue(DEFAULT_SIGN_UP_EXECUTOR_QUEUE_CAPACITY) @Min(MIN_SIGN_UP_EXECUTOR_QUEUE_CAPACITY)
+            int queueCapacity,
+            @DefaultValue(DEFAULT_SIGN_UP_EXECUTOR_AWAIT_TERMINATION) @NotNull @DurationMin Duration awaitTermination
+    ) {
+    }
+
+    /**
+     * The job that runs every due sign-up: retries after a failure, and sagas the executor rejected, or lost when an
+     * instance stopped.
+     *
+     * @param cron             when it runs, seconds first
+     * @param zone             the time zone {@code cron} is read in
+     * @param batchSize        sign-ups read per batch
+     * @param maxBatchesPerRun batches per run; whatever is left waits for the next run
+     * @param lock             the Redis lock that lets one instance run it at a time
+     */
+    public record Recovery(
+            @DefaultValue(DEFAULT_SIGN_UP_RECOVERY_CRON) @NotBlank @ValidCron String cron,
+            @DefaultValue(DEFAULT_RETENTION_ZONE) @NotBlank String zone,
+            @DefaultValue(DEFAULT_SIGN_UP_RECOVERY_BATCH_SIZE) @Min(MIN_SIGN_UP_RECOVERY_BATCH_SIZE)
+            @Max(MAX_SIGN_UP_RECOVERY_BATCH_SIZE) int batchSize,
+            @DefaultValue(DEFAULT_SIGN_UP_RECOVERY_MAX_BATCHES) @Min(MIN_SIGN_UP_RECOVERY_MAX_BATCHES)
+            int maxBatchesPerRun,
+            @DefaultValue @Valid @NotNull RetentionProperties.Lock lock
+    ) {
+    }
 
     /**
      * The Redis cache of each user's access ({@code MembershipService.activeAccess}).

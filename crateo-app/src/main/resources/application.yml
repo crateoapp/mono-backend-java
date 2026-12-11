@@ -193,6 +193,14 @@ crateo:
     refresh-cookie:
       # Browsers drop a Secure cookie on plain http, except on localhost.
       secure: ${CRATEO_AUTH_REFRESH_COOKIE_SECURE:true}
+    # Each sign-up's saga (business, default location, Owner membership, verification email) runs after commit on a
+    # bounded pool; the SIGN_UP_RECOVERY job (every minute; Redis lock crateo:platform:job:SIGN_UP_RECOVERY) retries
+    # failed steps with backoff and finishes any run that was lost.
+    sign-up-saga:
+      recovery:
+        # Short, since the job runs every minute: an instance that dies holding the lock blocks the job until then.
+        lock:
+          ttl: 5m
 
   # NotificationModule: emails are stored in email_delivery, sent after commit on a bounded pool, and retried with
   # backoff by the EMAIL_RETRY job (every minute; Redis lock crateo:platform:job:EMAIL_RETRY).

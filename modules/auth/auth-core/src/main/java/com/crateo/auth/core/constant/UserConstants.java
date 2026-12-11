@@ -4,8 +4,9 @@ import java.util.UUID;
 
 /**
  * Constants for users and memberships: the "every location" marker, email masking for logs, the tables and columns,
- * the user field names, and the access cache. The email shape and length are shared by every module and live in
- * {@code platform-contracts} {@code Constants}. The membership queries are written in full on {@code MembershipRepo}.
+ * the identity's sizes, the user field names, and the access cache. The email shape and length are
+ * shared by every module and live in {@code platform-contracts} {@code Constants}. The membership queries are written
+ * in full on {@code MembershipRepo}.
  */
 public final class UserConstants {
 
@@ -26,14 +27,26 @@ public final class UserConstants {
     public static final String COLUMN_EMAIL = "email";
     public static final String COLUMN_PASSWORD_HASH = "password_hash";
     public static final String COLUMN_AUTH_VERSION = "auth_version";
-    public static final String COLUMN_STATUS = "status";
     public static final String COLUMN_MEMBERSHIP_ID = "membership_id";
     public static final String COLUMN_LOCATION_ID = "location_id";
     public static final String COLUMN_ROLE = "role";
+    public static final String COLUMN_FIRST_NAME = "first_name";
+    public static final String COLUMN_LAST_NAME = "last_name";
+    public static final String COLUMN_OTHER_NAMES = "other_names";
+    public static final String COLUMN_EMAIL_VERIFIED_AT = "email_verified_at";
+
+    /* ---------- Identity ---------- */
+    /** Longest last name, the size of {@code app_user.last_name}; the first name's is {@code MAX_FIRST_NAME_LENGTH}. */
+    public static final int MAX_LAST_NAME_LENGTH = 100;
+    /** Longest other names (middle names), the size of {@code app_user.other_names}. */
+    public static final int MAX_OTHER_NAMES_LENGTH = 100;
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_PASSWORD_HASH = "passwordHash";
     public static final String FIELD_MEMBERSHIP_ID = "membershipId";
+    public static final String FIELD_LAST_NAME = "lastName";
+    public static final String FIELD_OTHER_NAMES = "otherNames";
+    public static final String FIELD_IDENTITY = "identity";
 
     /* ---------- Access cache ---------- */
     /**
@@ -51,6 +64,8 @@ public final class UserConstants {
     /** {@code AppUserModel.toString}: the password hash is never printed. */
     public static final String APP_USER_MODEL_TO_STRING_FORMAT =
             "AppUserModel[id=%s, passwordHash=****, authVersion=%d]";
+    /** {@code UserIdentity.toString}: names left out, the email masked. */
+    public static final String USER_IDENTITY_TO_STRING_FORMAT = "UserIdentity[email=%s]";
 
     /**
      * Not instantiable.

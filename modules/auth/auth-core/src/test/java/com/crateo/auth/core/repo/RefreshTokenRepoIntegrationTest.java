@@ -4,6 +4,7 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -54,7 +55,7 @@ class RefreshTokenRepoIntegrationTest {
     @BeforeEach
     void seedUser() {
         moduleDatabase.deleteAll();
-        moduleDatabase.persist(new AppUser(userId, EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(userId, NOW, identity(EMAIL), PASSWORD_HASH));
     }
 
     /**

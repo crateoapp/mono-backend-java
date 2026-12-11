@@ -22,3 +22,9 @@ databaseChangeLog:
   - include:
       file: changes/005-create-security-audit-event.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/006-add-app-user-identity.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/007-create-sign-up.yaml
+      relativeToChangelogFile: true

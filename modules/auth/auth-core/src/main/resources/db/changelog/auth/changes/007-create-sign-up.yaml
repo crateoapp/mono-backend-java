@@ -1,0 +1,90 @@
+# Creates sign_up: one row per owner sign-up, tracking the saga that sets up the new business across modules (design
+# doc §7). A system table: the business doesn't exist when the row is written, so business_id here is a reference,
+# not a tenant filter, and the row is read without a tenant.
+databaseChangeLog:
+  - changeSet:
+      id: auth-007-create-sign-up
+      author: crateo
+      comment: >-
+        Rollback drops the table and every sign-up's progress in it; sign-ups still open at that moment are never
+        finished.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: sign_up
+      changes:
+        - createTable:
+            tableName: sign_up
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7; also the idempotency key of every step's call to another module
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: user_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: ux_sign_up_user
+                    foreignKeyName: fk_sign_up_app_user
+                    references: app_user(id)
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  remarks: chosen here and passed to CustomerModule, so every retry creates the same business
+                  constraints:
+                    nullable: false
+              - column:
+                  name: business_name
+                  type: VARCHAR(200)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(64)
+                  remarks: >-
+                    the last step done: USER_CREATED, BUSINESS_CREATED, LOCATION_CREATED, MEMBERSHIP_CREATED,
+                    then COMPLETED; or FAILED after the last attempt
+                  constraints:
+                    nullable: false
+              - column:
+                  name: attempts
+                  type: INT
+                  defaultValueNumeric: 0
+                  remarks: runs claimed so far
+                  constraints:
+                    nullable: false
+              - column:
+                  name: next_attempt_at
+                  type: DATETIME(6)
+                  remarks: when an open sign-up is next due; while a run holds it, the end of the run's lease
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+        # The recovery job reads due open sign-ups along this index, oldest due first.
+        - createIndex:
+            tableName: sign_up
+            indexName: ix_sign_up_status_next_attempt
+            columns:
+              - column:
+                  name: status
+              - column:
+                  name: next_attempt_at
+      rollback:
+        - dropTable:
+            tableName: sign_up

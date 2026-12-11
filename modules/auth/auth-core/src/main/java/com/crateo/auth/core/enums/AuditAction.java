@@ -15,5 +15,8 @@ public enum AuditAction {
     REFRESH,
 
     /** Signing out, which revokes the refresh token's family. */
-    SIGN_OUT
+    SIGN_OUT,
+
+    /** Signing up as the owner of a new business. */
+    SIGN_UP
 }

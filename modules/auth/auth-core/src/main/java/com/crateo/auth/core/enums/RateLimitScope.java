@@ -9,5 +9,8 @@ public enum RateLimitScope {
     SIGN_IN,
 
     /** Refresh and sign-out. */
-    REFRESH
+    REFRESH,
+
+    /** Owner sign-up. */
+    SIGN_UP
 }

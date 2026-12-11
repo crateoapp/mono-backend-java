@@ -2,11 +2,18 @@ package com.crateo.auth.core.entity;
 
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_AUTH_VERSION;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_EMAIL;
+import static com.crateo.auth.core.constant.UserConstants.COLUMN_EMAIL_VERIFIED_AT;
+import static com.crateo.auth.core.constant.UserConstants.COLUMN_FIRST_NAME;
+import static com.crateo.auth.core.constant.UserConstants.COLUMN_LAST_NAME;
+import static com.crateo.auth.core.constant.UserConstants.COLUMN_OTHER_NAMES;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_PASSWORD_HASH;
+import static com.crateo.auth.core.constant.UserConstants.FIELD_IDENTITY;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
+import static com.crateo.auth.core.constant.UserConstants.MAX_LAST_NAME_LENGTH;
+import static com.crateo.auth.core.constant.UserConstants.MAX_OTHER_NAMES_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_APP_USER;
-import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
+import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
@@ -14,6 +21,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_V
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
+import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
@@ -26,6 +34,7 @@ import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A person's sign-in identity, mapped to {@code app_user}. Global rather than per business: a user reaches each
@@ -44,6 +53,18 @@ public class AppUser extends AssignedIdEntity {
 
     @Column(name = COLUMN_PASSWORD_HASH, nullable = false)
     private String passwordHash;
+
+    @Column(name = COLUMN_FIRST_NAME, nullable = false, length = MAX_FIRST_NAME_LENGTH)
+    private String firstName;
+
+    @Column(name = COLUMN_LAST_NAME, nullable = false, length = MAX_LAST_NAME_LENGTH)
+    private String lastName;
+
+    @Column(name = COLUMN_OTHER_NAMES, length = MAX_OTHER_NAMES_LENGTH)
+    private @Nullable String otherNames;
+
+    @Column(name = COLUMN_EMAIL_VERIFIED_AT)
+    private @Nullable Instant emailVerifiedAt;
 
     @Column(name = COLUMN_AUTH_VERSION, nullable = false)
     private long authVersion;
@@ -65,23 +86,32 @@ public class AppUser extends AssignedIdEntity {
     }
 
     /**
-     * Creates a user at authorization version zero.
+     * Creates a user at authorization version zero, with an email not yet verified. {@code identity} checked its own
+     * parts when it was built.
      *
      * @param id           the primary key (UUIDv7)
-     * @param email        the address, already normalised by {@code Emails.normalize}
+     * @param identity     the names and normalised email
      * @param passwordHash the hash from {@code PasswordEncoderService.hash}, never the password itself
      * @param now          the creation time
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when any
-     *                                                             argument is null or blank
+     *                                                             argument is null or {@code passwordHash} is blank
      */
-    public AppUser(@NotNull UUID id, @NotBlank String email, @NotBlank String passwordHash, @NotNull Instant now) {
+    public AppUser(
+            @NotNull UUID id,
+            @NotNull Instant now,
+            @NotNull UserIdentity identity,
+            @NotBlank String passwordHash
+    ) {
         Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNotBlank(email, FIELD_EMAIL);
-        Guards.requireNotBlank(passwordHash, FIELD_PASSWORD_HASH);
         Guards.requireNonNull(now, FIELD_NOW);
+        Guards.requireNonNull(identity, FIELD_IDENTITY);
+        Guards.requireNotBlank(passwordHash, FIELD_PASSWORD_HASH);
         this.id = id;
-        this.email = email;
+        this.email = identity.email();
         this.passwordHash = passwordHash;
+        this.firstName = identity.firstName();
+        this.lastName = identity.lastName();
+        this.otherNames = identity.otherNames();
         this.createdAt = now;
         this.updatedAt = now;
     }
@@ -116,6 +146,42 @@ public class AppUser extends AssignedIdEntity {
      */
     public String getEmail() {
         return email;
+    }
+
+    /**
+     * Returns the first name.
+     *
+     * @return the {@code firstName}
+     */
+    public String getFirstName() {
+        return firstName;
+    }
+
+    /**
+     * Returns the last name.
+     *
+     * @return the {@code lastName}
+     */
+    public String getLastName() {
+        return lastName;
+    }
+
+    /**
+     * Returns the middle names.
+     *
+     * @return the {@code otherNames}, or {@code null} when none were given
+     */
+    public @Nullable String getOtherNames() {
+        return otherNames;
+    }
+
+    /**
+     * Returns when the user proved they own the email.
+     *
+     * @return the {@code emailVerifiedAt}, or {@code null} while it is unverified
+     */
+    public @Nullable Instant getEmailVerifiedAt() {
+        return emailVerifiedAt;
     }
 
     /**

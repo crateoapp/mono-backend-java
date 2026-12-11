@@ -1,11 +1,13 @@
 package com.crateo.auth.core;
 
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_PROPERTIES_PREFIX;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
+import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.error.ErrorCode;
@@ -13,11 +15,14 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Map;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
 /**
- * Shared values and helpers for AuthModule's unit tests: a fixed clock, token settings, and assertions for
- * {@code CrateoException} failures.
+ * Shared values and helpers for AuthModule's unit tests: a fixed clock, a user's identity, token settings, bound
+ * settings, and assertions for {@code CrateoException} failures.
  */
 public final class AuthTestFixtures {
 
@@ -27,6 +32,11 @@ public final class AuthTestFixtures {
     public static final String EMAIL = "ada@example.com";
     public static final String PASSWORD = "correct horse battery staple";
     public static final String PASSWORD_HASH = "{argon2}$argon2id$v=19$m=7168,t=5,p=1$c2FsdA$aGFzaA";
+    public static final String FIRST_NAME = "Ada";
+    public static final String LAST_NAME = "Okafor";
+    public static final String BUSINESS_NAME = "Okafor Distribution";
+    /** A password that meets the sign-up rule: eight or more characters, an uppercase letter and a digit. */
+    public static final String NEW_PASSWORD = "Market-Day-2026";
     public static final long AUTH_VERSION = 3L;
     public static final String ISSUER = "https://auth.crateo.test";
     public static final String AUDIENCE = "crateo-api";
@@ -45,6 +55,7 @@ public final class AuthTestFixtures {
     private static final String PEM_BEGIN = "BEGIN";
     private static final String PEM_END = "END";
     private static final String PEM_FORMAT = "%s\n%s\n%s\n";
+    private static final String SETTING_KEY_FORMAT = "%s.%s";
 
     /**
      * Not instantiable.
@@ -64,6 +75,16 @@ public final class AuthTestFixtures {
     }
 
     /**
+     * Returns a user's identity with {@code email} and the fixture names, without other names.
+     *
+     * @param email the normalised address
+     * @return the identity
+     */
+    public static UserIdentity identity(String email) {
+        return new UserIdentity(FIRST_NAME, LAST_NAME, null, email);
+    }
+
+    /**
      * Returns the token settings used across the tests.
      *
      * @return the settings
@@ -71,6 +92,21 @@ public final class AuthTestFixtures {
     public static AuthProperties.Tokens tokens() {
         return new AuthProperties.Tokens(ISSUER, AUDIENCE, ACCESS_TTL, REFRESH_TTL, SELECTION_TTL, REUSE_GRACE,
                 SELECTION_AUDIENCE, REFRESH_AUDIENCE);
+    }
+
+    /**
+     * Binds auth settings from {@code settings}, keyed without the {@code crateo.auth} prefix (e.g.
+     * {@code sign-up-saga.lease}); every setting not given takes its default. Bound but not validated, and
+     * {@code tokens}, which has no default, is left out.
+     *
+     * @param settings the settings to override
+     * @return the bound settings
+     */
+    public static AuthProperties boundProperties(Map<String, String> settings) {
+        MapConfigurationPropertySource source = new MapConfigurationPropertySource();
+        settings.forEach((key, value) ->
+                source.put(String.format(SETTING_KEY_FORMAT, AUTH_PROPERTIES_PREFIX, key), value));
+        return new Binder(source).bindOrCreate(AUTH_PROPERTIES_PREFIX, AuthProperties.class);
     }
 
     /**

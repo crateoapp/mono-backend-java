@@ -14,9 +14,6 @@ public final class EmailConstants {
     public static final String COLUMN_TEMPLATE = "template";
     public static final String COLUMN_RECIPIENT = "recipient";
     public static final String COLUMN_PARAMS = "params";
-    public static final String COLUMN_STATUS = "status";
-    public static final String COLUMN_ATTEMPTS = "attempts";
-    public static final String COLUMN_NEXT_ATTEMPT_AT = "next_attempt_at";
     public static final String COLUMN_LAST_ERROR = "last_error";
     public static final String COLUMN_SENT_AT = "sent_at";
     /** SQL type of {@code email_delivery.params}: MySQL checks it holds valid JSON. */

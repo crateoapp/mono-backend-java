@@ -3,6 +3,7 @@ package com.crateo.auth.core.repo;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -42,8 +43,8 @@ class AppUserRepoIntegrationTest {
     @Test
     void findByEmailProjectsTheMatchingUser() {
         UUID id = Ids.newId();
-        moduleDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW),
-                new AppUser(Ids.newId(), OTHER_EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH),
+                new AppUser(Ids.newId(), NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
 
         Optional<AppUserModel> found = moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
 
@@ -55,11 +56,25 @@ class AppUserRepoIntegrationTest {
      */
     @Test
     void findByEmailIsEmptyForUnknownEmail() {
-        moduleDatabase.persist(new AppUser(Ids.newId(), OTHER_EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(Ids.newId(), NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
 
         Optional<AppUserModel> found = moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
 
         assertThat(found).isEmpty();
+    }
+
+    /**
+     * {@code existsByEmail} is true for a registered email and false for one nobody registered.
+     */
+    @Test
+    void existsByEmailMatchesOnlyRegisteredEmail() {
+        moduleDatabase.persist(new AppUser(Ids.newId(), NOW, identity(EMAIL), PASSWORD_HASH));
+
+        boolean registered = moduleDatabase.inTransaction(() -> appUserRepo.existsByEmail(EMAIL));
+        boolean unknown = moduleDatabase.inTransaction(() -> appUserRepo.existsByEmail(OTHER_EMAIL));
+
+        assertThat(registered).isTrue();
+        assertThat(unknown).isFalse();
     }
 
     /**
@@ -68,7 +83,7 @@ class AppUserRepoIntegrationTest {
     @Test
     void findAuthVersionByIdReadsVersion() {
         UUID id = Ids.newId();
-        moduleDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
 
         Optional<Long> found = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(id));
         Optional<Long> unknown = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(Ids.newId()));
@@ -83,7 +98,7 @@ class AppUserRepoIntegrationTest {
     @Test
     void savedUserReadsBack() {
         UUID id = Ids.newId();
-        moduleDatabase.persist(new AppUser(id, EMAIL, PASSWORD_HASH, NOW));
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
 
         AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
 

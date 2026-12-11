@@ -1,0 +1,69 @@
+package com.crateo.auth.core.model;
+
+import static com.crateo.auth.core.constant.UserConstants.FIELD_LAST_NAME;
+import static com.crateo.auth.core.constant.UserConstants.FIELD_OTHER_NAMES;
+import static com.crateo.auth.core.constant.UserConstants.MAX_LAST_NAME_LENGTH;
+import static com.crateo.auth.core.constant.UserConstants.MAX_OTHER_NAMES_LENGTH;
+import static com.crateo.auth.core.constant.UserConstants.USER_IDENTITY_TO_STRING_FORMAT;
+import static com.crateo.platform.contracts.Constants.EMAIL_PATTERN;
+import static com.crateo.platform.contracts.Constants.EMAIL_REGEX;
+import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
+import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
+import static com.crateo.verification.api.VerificationApiConstants.FIELD_FIRST_NAME;
+import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
+
+import com.crateo.auth.core.util.Emails;
+import com.crateo.platform.contracts.Guards;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+import java.util.Objects;
+import org.jspecify.annotations.Nullable;
+
+/**
+ * Who a user is, as stored on {@code app_user}: names trimmed and the email normalised by {@code Emails.normalize}.
+ * The first name's limit is {@code MAX_FIRST_NAME_LENGTH}, the one VerificationModule's emails accept, so every stored
+ * first name can greet the user.
+ *
+ * @param firstName  the first name, trimmed
+ * @param lastName   the last name, trimmed
+ * @param otherNames middle names, trimmed; {@code null} when none were given
+ * @param email      the normalised address
+ */
+public record UserIdentity(
+        @NotBlank @Size(max = MAX_FIRST_NAME_LENGTH) String firstName,
+        @NotBlank @Size(max = MAX_LAST_NAME_LENGTH) String lastName,
+        @Nullable @Size(max = MAX_OTHER_NAMES_LENGTH) String otherNames,
+        @NotBlank @Size(max = MAX_EMAIL_LENGTH) @Pattern(regexp = EMAIL_REGEX) String email
+) {
+
+    /**
+     * Checks every part: built with {@code new}, so Bean Validation never runs on it.
+     *
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when a name or
+     *                                                             the email is blank, too long or misshapen
+     */
+    public UserIdentity {
+        Guards.requireNotBlank(firstName, FIELD_FIRST_NAME);
+        Guards.requireMaxLength(firstName, MAX_FIRST_NAME_LENGTH, FIELD_FIRST_NAME);
+        Guards.requireNotBlank(lastName, FIELD_LAST_NAME);
+        Guards.requireMaxLength(lastName, MAX_LAST_NAME_LENGTH, FIELD_LAST_NAME);
+        if (Objects.nonNull(otherNames)) {
+            Guards.requireMaxLength(otherNames, MAX_OTHER_NAMES_LENGTH, FIELD_OTHER_NAMES);
+        }
+        Guards.requireNotBlank(email, FIELD_EMAIL);
+        Guards.requireMaxLength(email, MAX_EMAIL_LENGTH, FIELD_EMAIL);
+        Guards.requireMatches(email, EMAIL_PATTERN, FIELD_EMAIL);
+    }
+
+    /**
+     * Describes the identity with the email masked by {@code Emails.mask} and the names left out, so no personal data
+     * reaches a log.
+     *
+     * @return the masked description
+     */
+    @Override
+    public String toString() {
+        return String.format(USER_IDENTITY_TO_STRING_FORMAT, Emails.mask(email));
+    }
+}
