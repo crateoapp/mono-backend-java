@@ -18,7 +18,6 @@ public final class LocationConstants {
     public static final String COLUMN_ACTIVE = "active";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_NAME = "name";
     public static final String FIELD_TYPE = "type";
 
     /* ---------- Idempotent operations ---------- */

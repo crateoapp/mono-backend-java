@@ -33,15 +33,8 @@ public final class UserConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_EMAIL = "email";
-    public static final String FIELD_USER_ID = "userId";
     public static final String FIELD_PASSWORD_HASH = "passwordHash";
     public static final String FIELD_MEMBERSHIP_ID = "membershipId";
-    public static final String FIELD_LOCATION_ID = "locationId";
-    public static final String FIELD_ROLE = "role";
-    public static final String FIELD_NOW = "now";
-    public static final String FIELD_ID = "id";
-    public static final String FIELD_ACL = "acl";
-    public static final String FIELD_AUTH_VERSION = "authVersion";
 
     /* ---------- Access cache ---------- */
     /**

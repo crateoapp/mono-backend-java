@@ -73,8 +73,6 @@ public final class SecurityConstants {
     /* ---------- Guard field names ---------- */
     public static final String FIELD_JWT = "jwt";
     public static final String FIELD_PRINCIPAL = "principal";
-    public static final String FIELD_USER_ID = "userId";
-    public static final String FIELD_TENANT = "tenant";
     public static final String FIELD_ACL = "acl";
     public static final String FIELD_AUTH_VERSION = "authVersion";
     public static final String FIELD_TIMEOUT = "timeout";

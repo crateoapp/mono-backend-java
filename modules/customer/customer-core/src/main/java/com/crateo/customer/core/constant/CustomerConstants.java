@@ -2,8 +2,9 @@ package com.crateo.customer.core.constant;
 
 /**
  * Constants shared across the customer module: its persistence wiring (names prefixed {@code CUSTOMER_} so they never
- * clash with another module's or the platform's when statically imported) and the columns several customer tables
- * share. Feature constants live next to their feature, e.g. {@code BusinessConstants}.
+ * clash with another module's or the platform's when statically imported) and its adapter selection. Columns every
+ * module's tables share are in {@code PersistenceConstants}, {@code MODE_LOCAL} in {@code CoreConstants}. Feature
+ * constants live next to their feature, e.g. {@code BusinessConstants}.
  */
 public final class CustomerConstants {
 
@@ -21,19 +22,6 @@ public final class CustomerConstants {
     /* ---------- Adapter selection ---------- */
     /** Selects the customer module's port adapters; {@code local} (the default) runs them in this process. */
     public static final String CUSTOMER_MODE_PROPERTY = "crateo.modules.customer.mode";
-    public static final String MODE_LOCAL = "local";
-
-    /* ---------- Columns shared by several customer tables ---------- */
-    public static final String COLUMN_ID = "id";
-    public static final String COLUMN_CREATED_BY = "created_by";
-    public static final String COLUMN_CREATED_AT = "created_at";
-    public static final String COLUMN_UPDATED_AT = "updated_at";
-    public static final String COLUMN_VERSION = "version";
-
-    /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_ID = "id";
-    public static final String FIELD_CREATED_BY = "createdBy";
-    public static final String FIELD_NOW = "now";
 
     /**
      * Not instantiable.

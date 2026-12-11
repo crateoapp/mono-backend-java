@@ -1,17 +1,17 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_BUSINESS_ID;
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_ID;
-import static com.crateo.auth.core.constant.AuthConstants.ENUM_COLUMN_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_LOCATION_ID;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_MEMBERSHIP_ID;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_ROLE;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_ID;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_LOCATION_ID;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_MEMBERSHIP_ID;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_ROLE;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP_ROLE;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.security.SecurityConstants.FIELD_ROLE;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.security.Role;

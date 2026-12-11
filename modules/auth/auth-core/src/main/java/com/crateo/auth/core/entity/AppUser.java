@@ -1,18 +1,18 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_CREATED_AT;
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_ID;
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_UPDATED_AT;
-import static com.crateo.auth.core.constant.AuthConstants.COLUMN_VERSION;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_AUTH_VERSION;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_EMAIL;
 import static com.crateo.auth.core.constant.UserConstants.COLUMN_PASSWORD_HASH;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_EMAIL;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_ID;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_NOW;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
 import static com.crateo.auth.core.constant.UserConstants.TABLE_APP_USER;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;

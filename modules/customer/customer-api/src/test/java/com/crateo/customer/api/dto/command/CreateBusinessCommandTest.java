@@ -1,14 +1,14 @@
 package com.crateo.customer.api.dto.command;
 
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_CREATED_BY;
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_NAME;
 import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 

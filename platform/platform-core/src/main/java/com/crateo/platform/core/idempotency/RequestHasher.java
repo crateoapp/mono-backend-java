@@ -1,8 +1,8 @@
 package com.crateo.platform.core.idempotency;
 
+import static com.crateo.platform.contracts.Constants.SHA_256;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.FIELD_REQUEST;
 import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_NO_DIGEST;
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.SHA_256;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

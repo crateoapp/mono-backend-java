@@ -28,9 +28,7 @@ public final class EventConstants {
     public static final long MIN_AGGREGATE_VERSION = 0L;
 
     /* ---------- Field names used in validation messages ---------- */
-
-    public static final String FIELD_MODULE = "module";
-    public static final String FIELD_EVENT = "event";
+    public static final String FIELD_EVENT ="event";
     public static final String FIELD_EVENT_ID = "eventId";
     public static final String FIELD_EVENT_TYPE = "eventType";
     public static final String FIELD_EVENT_VERSION = "eventVersion";

@@ -1,6 +1,6 @@
 package com.crateo.inventory.api.dto.result;
 
-import static com.crateo.inventory.api.InventoryApiConstants.FIELD_LOCATION_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_ID;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

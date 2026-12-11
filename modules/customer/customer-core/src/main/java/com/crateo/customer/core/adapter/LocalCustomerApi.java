@@ -1,7 +1,7 @@
 package com.crateo.customer.core.adapter;
 
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_MODE_PROPERTY;
-import static com.crateo.customer.core.constant.CustomerConstants.MODE_LOCAL;
+import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 
 import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;

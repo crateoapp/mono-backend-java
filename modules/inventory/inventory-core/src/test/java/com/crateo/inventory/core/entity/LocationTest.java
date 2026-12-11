@@ -2,17 +2,17 @@ package com.crateo.inventory.core.entity;
 
 import static com.crateo.inventory.core.InventoryTestFixtures.NOW;
 import static com.crateo.inventory.core.InventoryTestFixtures.assertValidationFailure;
-import static com.crateo.inventory.core.constant.InventoryConstants.FIELD_CREATED_BY;
-import static com.crateo.inventory.core.constant.InventoryConstants.FIELD_ID;
-import static com.crateo.inventory.core.constant.InventoryConstants.FIELD_NOW;
 import static com.crateo.inventory.core.constant.LocationConstants.DEFAULT_LOCATION_NAME;
-import static com.crateo.inventory.core.constant.LocationConstants.FIELD_NAME;
 import static com.crateo.inventory.core.constant.LocationConstants.FIELD_TYPE;
 import static com.crateo.inventory.core.constant.LocationConstants.MAX_LOCATION_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.inventory.core.enums.LocationType;

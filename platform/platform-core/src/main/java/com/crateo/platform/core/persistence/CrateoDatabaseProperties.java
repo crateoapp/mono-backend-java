@@ -1,6 +1,6 @@
 package com.crateo.platform.core.persistence;
 
-import static com.crateo.platform.core.CoreConstants.FIELD_MODULE;
+import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.DB_PROPERTIES_PREFIX;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MAX_PORT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.MIN_PORT;

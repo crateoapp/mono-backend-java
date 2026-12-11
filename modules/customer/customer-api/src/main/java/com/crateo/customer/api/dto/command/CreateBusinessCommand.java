@@ -2,11 +2,11 @@ package com.crateo.customer.api.dto.command;
 
 import static com.crateo.customer.api.CustomerApiConstants.BUSINESS_NAME_PATTERN;
 import static com.crateo.customer.api.CustomerApiConstants.BUSINESS_NAME_REGEX;
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_CREATED_BY;
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.customer.api.CustomerApiConstants.FIELD_NAME;
 import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
+import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

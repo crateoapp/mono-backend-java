@@ -16,7 +16,6 @@ public final class CoreConstants {
     public static final String MODE_LOCAL = "local";
 
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_MODULE = "module";
     public static final String FIELD_WORK = "work";
 
     /**

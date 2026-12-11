@@ -1,12 +1,12 @@
 package com.crateo.platform.contracts.event;
 
+import static com.crateo.platform.contracts.Constants.FIELD_MODULE;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT;
 import static com.crateo.platform.contracts.event.EventConstants.FIELD_EVENT_VERSION;
-import static com.crateo.platform.contracts.event.EventConstants.FIELD_MODULE;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSION;
 import static com.crateo.platform.contracts.event.EventConstants.TOPIC_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
