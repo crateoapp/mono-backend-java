@@ -17,6 +17,7 @@ import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.PropertyValueException;
 import org.junit.jupiter.api.BeforeEach;
@@ -125,10 +126,10 @@ class RefreshTokenRepoIntegrationTest {
         int revoked = moduleDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, later));
 
         assertThat(revoked).isOne();
-        assertThat(revokedAt(TOKEN)).isEqualTo(NOW);
-        assertThat(revokedAt(OTHER_TOKEN)).isEqualTo(NOW);
-        assertThat(revokedAt(FOURTH_TOKEN)).isEqualTo(later);
-        assertThat(revokedAt(THIRD_TOKEN)).isNull();
+        assertThat(revokedAt(TOKEN)).contains(NOW);
+        assertThat(revokedAt(OTHER_TOKEN)).contains(NOW);
+        assertThat(revokedAt(FOURTH_TOKEN)).contains(later);
+        assertThat(revokedAt(THIRD_TOKEN)).isEmpty();
     }
 
     /**
@@ -174,8 +175,8 @@ class RefreshTokenRepoIntegrationTest {
                 () -> refreshTokenRepo.revokeFamily(familyId, NOW));
 
         assertThat(revoked).isOne();
-        assertThat(revokedAt(TOKEN)).isEqualTo(NOW);
-        assertThat(revokedAt(OTHER_TOKEN)).isNull();
+        assertThat(revokedAt(TOKEN)).contains(NOW);
+        assertThat(revokedAt(OTHER_TOKEN)).isEmpty();
     }
 
     /**
@@ -228,11 +229,11 @@ class RefreshTokenRepoIntegrationTest {
      * Returns when the token {@code raw} was revoked.
      *
      * @param raw the raw token
-     * @return its {@code revokedAt}, or {@code null} while live
+     * @return its {@code revokedAt}, or empty while live
      */
-    private Instant revokedAt(String raw) {
-        return moduleDatabase.inTransaction(
-                () -> refreshTokenRepo.findByTokenHash(Sha256.digest(raw)).orElseThrow().getRevokedAt());
+    private Optional<Instant> revokedAt(String raw) {
+        return moduleDatabase.inTransaction(() -> Optional.ofNullable(
+                refreshTokenRepo.findByTokenHash(Sha256.digest(raw)).orElseThrow().getRevokedAt()));
     }
 
     /**
