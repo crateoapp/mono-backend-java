@@ -12,8 +12,8 @@ import static com.crateo.notification.core.constant.EmailConstants.FIRST_ATTEMPT
 import static com.crateo.notification.core.constant.EmailConstants.LAST_ERROR_FORMAT;
 import static com.crateo.notification.core.constant.EmailConstants.MAX_LAST_ERROR_LENGTH;
 import static com.crateo.notification.core.constant.EmailConstants.MSG_PARAMS_MISSING;
-import static com.crateo.notification.core.constant.EmailConstants.NO_ROWS_CHANGED;
 import static com.crateo.notification.core.constant.EmailConstants.OPERATION_SEND_EMAIL;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;

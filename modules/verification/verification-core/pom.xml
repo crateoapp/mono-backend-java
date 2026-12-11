@@ -33,5 +33,11 @@
             <groupId>com.crateo</groupId>
             <artifactId>notification-api</artifactId>
         </dependency>
+
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

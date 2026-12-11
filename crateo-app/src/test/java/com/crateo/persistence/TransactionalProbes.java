@@ -8,7 +8,7 @@ import com.crateo.notification.core.config.NotificationTransactional;
 import com.crateo.order.core.persistence.OrderTransactional;
 import com.crateo.report.core.persistence.ReportTransactional;
 import com.crateo.transaction.core.persistence.TransactionTransactional;
-import com.crateo.verification.core.persistence.VerificationTransactional;
+import com.crateo.verification.core.config.VerificationTransactional;
 import org.springframework.transaction.annotation.Isolation;
 
 /**

@@ -1,12 +1,12 @@
-package com.crateo.verification.core.persistence;
+package com.crateo.verification.core.config;
 
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_COMMAND_IDEMPOTENCY;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_CORE_PACKAGE;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_DATA_SOURCE;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_ENTITY_MANAGER_FACTORY;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_LIQUIBASE;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_MODULE;
-import static com.crateo.verification.core.VerificationConstants.VERIFICATION_TRANSACTION_MANAGER;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_COMMAND_IDEMPOTENCY;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_CORE_PACKAGE;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_DATA_SOURCE;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_ENTITY_MANAGER_FACTORY;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_LIQUIBASE;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_MODULE;
+import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_TRANSACTION_MANAGER;
 
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.idempotency.IdempotencyFactory;

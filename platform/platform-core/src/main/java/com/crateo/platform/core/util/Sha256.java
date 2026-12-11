@@ -1,7 +1,7 @@
-package com.crateo.auth.core.util;
+package com.crateo.platform.core.util;
 
-import static com.crateo.auth.core.constant.AuthConstants.MSG_NO_SHA_256;
 import static com.crateo.platform.contracts.Constants.SHA_256;
+import static com.crateo.platform.core.CoreConstants.MSG_NO_DIGEST;
 
 import jakarta.validation.constraints.NotNull;
 import java.nio.charset.StandardCharsets;
@@ -10,8 +10,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * SHA-256 of text, for values that are already high-entropy (refresh tokens) or only need to be pseudonymous for a
- * short time (rate-limit keys). Never for passwords: those go through {@code PasswordEncoderService}.
+ * SHA-256 of text, for values that are already high-entropy (refresh tokens, verification tokens) or only need to be
+ * pseudonymous for a short time (rate-limit keys). Never for passwords: AuthModule's {@code PasswordEncoderService}
+ * hashes those.
  */
 public final class Sha256 {
 
@@ -53,7 +54,7 @@ public final class Sha256 {
         try {
             return MessageDigest.getInstance(SHA_256);
         } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(MSG_NO_SHA_256, e);
+            throw new IllegalStateException(String.format(MSG_NO_DIGEST, SHA_256), e);
         }
     }
 }

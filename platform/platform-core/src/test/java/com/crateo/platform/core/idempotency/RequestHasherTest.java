@@ -1,10 +1,10 @@
 package com.crateo.platform.core.idempotency;
 
-import static com.crateo.platform.core.idempotency.IdempotencyConstants.MSG_NO_DIGEST;
+import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
+import static com.crateo.platform.core.CoreConstants.MSG_NO_DIGEST;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.LOCATION;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.PRODUCT;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.QUANTITY;
-import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.SHA_256_BYTES;
 import static com.crateo.platform.core.idempotency.IdempotencyTestFixtures.request;
 import static com.crateo.platform.core.testsupport.TestSupport.expectValidationFailure;
 import static org.assertj.core.api.Assertions.assertThat;

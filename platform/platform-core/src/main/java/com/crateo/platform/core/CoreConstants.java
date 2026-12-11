@@ -15,6 +15,9 @@ public final class CoreConstants {
     /** The {@code crateo.modules.<module>.mode} value that runs a module's port adapters in this process. */
     public static final String MODE_LOCAL = "local";
 
+    /* ---------- Messages ---------- */
+    public static final String MSG_NO_DIGEST = "Message digest %s is not available";
+
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_WORK = "work";
 

@@ -5,3 +5,6 @@ databaseChangeLog:
   # Shared platform tables (platform-core), then this module's own changes from changes/, in order.
   - include:
       file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml
+  - include:
+      file: changes/001-create-verification-challenge.yaml
+      relativeToChangelogFile: true

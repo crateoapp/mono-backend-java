@@ -1,0 +1,234 @@
+package com.crateo.verification.core.service.impl;
+
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
+import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
+import static com.crateo.verification.core.VerificationTestFixtures.NOW;
+import static com.crateo.verification.core.VerificationTestFixtures.PROPERTIES;
+import static com.crateo.verification.core.VerificationTestFixtures.TOKEN;
+import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
+import static com.crateo.verification.core.VerificationTestFixtures.TTL;
+import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
+import static com.crateo.verification.core.constant.ChallengeConstants.DETAIL_TOKEN_INVALID;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_VERIFY_EMAIL;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.mockito.AdditionalMatchers.aryEq;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.idempotency.IdempotencyKey;
+import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.verification.api.VerificationErrorCode;
+import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
+import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.VerifyEmailResult;
+import com.crateo.verification.api.enums.VerificationPurpose;
+import com.crateo.verification.core.entity.VerificationChallenge;
+import com.crateo.verification.core.model.OpenChallenge;
+import com.crateo.verification.core.repo.VerificationChallengeRepo;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Supplier;
+import org.jspecify.annotations.Nullable;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+
+/**
+ * Unit tests for {@code VerificationChallengeServiceImpl}: issuing replaces the user's open challenges and stores the
+ * new one once per key; verifying finds the open challenge by the token's hash and uses it with a conditional update,
+ * refusing an unknown token and one a concurrent call used first; checking reports an open challenge's expiry and
+ * nothing else.
+ */
+class VerificationChallengeServiceImplTest {
+
+    private static final int WORK_ARGUMENT = 4;
+    private static final int ONE_ROW = 1;
+    private static final int REPLACED = 2;
+    private static final String PURPOSE = VerificationPurpose.EMAIL_VERIFICATION.name();
+
+    private final VerificationChallengeRepo verificationChallengeRepo = mock(VerificationChallengeRepo.class);
+    private final CommandIdempotency commandIdempotency = mock(CommandIdempotency.class);
+    private final VerificationChallengeServiceImpl verificationChallengeServiceImpl =
+            new VerificationChallengeServiceImpl(CLOCK, PROPERTIES, verificationChallengeRepo, commandIdempotency);
+    private final UUID userId = Ids.newId();
+    private final UUID challengeId = Ids.newId();
+    private final VerifyEmailCommand verifyCommand = new VerifyEmailCommand(IdempotencyKey.of(Ids.newId()), TOKEN);
+
+    /**
+     * Verifies the first {@code issueEmailVerification} runs under {@code OPERATION_START_EMAIL_VERIFICATION} and the
+     * command's key, closes the user's open challenges before storing the new one, and returns the new challenge's ID
+     * with an expiry one TTL from now.
+     */
+    @Test
+    void firstIssueReplacesOpenChallengesAndStoresTheNewOne() {
+        StartEmailVerificationCommand command = startCommand(userId);
+        runWork(OPERATION_START_EMAIL_VERIFICATION, command.idempotencyKey(), command,
+                StartEmailVerificationResult.class);
+        when(verificationChallengeRepo.revokeOpen(NOW, userId, PURPOSE)).thenReturn(REPLACED);
+
+        StartEmailVerificationResult result =
+                verificationChallengeServiceImpl.issueEmailVerification(challengeId, command, TOKEN_HASH);
+
+        assertThat(result).isEqualTo(new StartEmailVerificationResult(challengeId, NOW.plus(TTL)));
+        InOrder order = inOrder(verificationChallengeRepo);
+        order.verify(verificationChallengeRepo).revokeOpen(NOW, userId, PURPOSE);
+        ArgumentCaptor<VerificationChallenge> saved = ArgumentCaptor.forClass(VerificationChallenge.class);
+        order.verify(verificationChallengeRepo).save(saved.capture());
+        VerificationChallenge challenge = saved.getValue();
+        assertThat(challenge.getId()).isEqualTo(challengeId);
+        assertThat(challenge.getUserId()).isEqualTo(userId);
+        assertThat(challenge.getPurpose()).isEqualTo(VerificationPurpose.EMAIL_VERIFICATION);
+        assertThat(challenge.getTokenHash()).isEqualTo(TOKEN_HASH);
+        assertThat(challenge.getCreatedAt()).isEqualTo(NOW);
+        assertThat(challenge.getExpiresAt()).isEqualTo(NOW.plus(TTL));
+    }
+
+    /**
+     * Verifies a repeated {@code issueEmailVerification} returns the stored result, whose ID is the first call's, and
+     * stores and replaces nothing.
+     */
+    @Test
+    void repeatIssueReturnsStoredResult() {
+        StartEmailVerificationCommand command = startCommand(userId);
+        StartEmailVerificationResult stored = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
+        when(commandIdempotency.call(eq(OPERATION_START_EMAIL_VERIFICATION), eq(command.idempotencyKey()),
+                eq(command), eq(StartEmailVerificationResult.class), any())).thenReturn(stored);
+
+        StartEmailVerificationResult result =
+                verificationChallengeServiceImpl.issueEmailVerification(challengeId, command, TOKEN_HASH);
+
+        assertThat(result).isSameAs(stored);
+        verifyNoInteractions(verificationChallengeRepo);
+    }
+
+    /**
+     * Verifies {@code verifyEmail} runs under {@code OPERATION_VERIFY_EMAIL}, finds the open email-verification
+     * challenge by the token's hash, uses it by ID at the same instant, and returns its user.
+     */
+    @Test
+    void verifyEmailUsesTheOpenChallenge() {
+        runWork(OPERATION_VERIFY_EMAIL, verifyCommand.idempotencyKey(), verifyCommand, VerifyEmailResult.class);
+        stubFindOpen(new OpenChallenge(challengeId, userId, NOW.plus(TTL)));
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(ONE_ROW);
+
+        VerifyEmailResult result = verificationChallengeServiceImpl.verifyEmail(verifyCommand);
+
+        assertThat(result).isEqualTo(new VerifyEmailResult(userId));
+        verify(verificationChallengeRepo).consume(NOW, challengeId);
+    }
+
+    /**
+     * Verifies a token with no open challenge (unknown, expired, used or replaced) is refused with
+     * {@code VERIFICATION_TOKEN_INVALID}, without trying to use anything.
+     */
+    @Test
+    void verifyEmailRefusesATokenWithNoOpenChallenge() {
+        runWork(OPERATION_VERIFY_EMAIL, verifyCommand.idempotencyKey(), verifyCommand, VerifyEmailResult.class);
+        stubFindOpen(null);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.verifyEmail(verifyCommand)));
+        verify(verificationChallengeRepo, never()).consume(any(), any());
+    }
+
+    /**
+     * Verifies a challenge used by a concurrent call between the lookup and the update is refused with
+     * {@code VERIFICATION_TOKEN_INVALID}, so of two calls with one token only one succeeds.
+     */
+    @Test
+    void verifyEmailRefusesAChallengeUsedConcurrently() {
+        runWork(OPERATION_VERIFY_EMAIL, verifyCommand.idempotencyKey(), verifyCommand, VerifyEmailResult.class);
+        stubFindOpen(new OpenChallenge(challengeId, userId, NOW.plus(TTL)));
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(NO_ROWS_CHANGED);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.verifyEmail(verifyCommand)));
+    }
+
+    /**
+     * Verifies a repeated {@code verifyEmail} returns the stored result without reading or using a challenge.
+     */
+    @Test
+    void repeatVerifyEmailReturnsStoredResult() {
+        VerifyEmailResult stored = new VerifyEmailResult(userId);
+        when(commandIdempotency.call(eq(OPERATION_VERIFY_EMAIL), eq(verifyCommand.idempotencyKey()),
+                eq(verifyCommand), eq(VerifyEmailResult.class), any())).thenReturn(stored);
+
+        assertThat(verificationChallengeServiceImpl.verifyEmail(verifyCommand)).isSameAs(stored);
+        verifyNoInteractions(verificationChallengeRepo);
+    }
+
+    /**
+     * Verifies {@code check} accepts a token with an open challenge, reporting its expiry, and changes nothing.
+     */
+    @Test
+    void checkAcceptsAnOpenChallenge() {
+        stubFindOpen(new OpenChallenge(challengeId, userId, NOW.plus(TTL)));
+
+        TokenCheckResult result = verificationChallengeServiceImpl.check(
+                new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN));
+
+        assertThat(result).isEqualTo(TokenCheckResult.accepted(NOW.plus(TTL)));
+        verify(verificationChallengeRepo, never()).consume(any(), any());
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies {@code check} refuses a token with no open challenge, without saying why.
+     */
+    @Test
+    void checkRefusesATokenWithNoOpenChallenge() {
+        stubFindOpen(null);
+
+        TokenCheckResult result = verificationChallengeServiceImpl.check(
+                new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN));
+
+        assertThat(result).isEqualTo(TokenCheckResult.refused());
+    }
+
+    /**
+     * Makes {@code CommandIdempotency.call} run its work, as it does on a first call for {@code key}.
+     *
+     * @param operation  the expected operation
+     * @param key        the expected key
+     * @param request    the expected request
+     * @param resultType the expected result type
+     * @param <R>        the result type
+     */
+    private <R> void runWork(String operation, IdempotencyKey key, Object request, Class<R> resultType) {
+        when(commandIdempotency.call(eq(operation), eq(key), eq(request), eq(resultType), any()))
+                .thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(WORK_ARGUMENT).get());
+    }
+
+    /**
+     * Makes the open-challenge lookup for {@code TOKEN}'s hash, as an email-verification token at {@code NOW},
+     * find {@code challenge}, or nothing when it is {@code null}.
+     *
+     * @param challenge what the lookup finds, or {@code null} for nothing
+     */
+    private void stubFindOpen(@Nullable OpenChallenge challenge) {
+        when(verificationChallengeRepo.findOpen(eq(NOW), eq(PURPOSE), aryEq(TOKEN_HASH)))
+                .thenReturn(Optional.ofNullable(challenge));
+    }
+
+    /**
+     * Asserts {@code thrown} is {@code VERIFICATION_TOKEN_INVALID} with {@code DETAIL_TOKEN_INVALID}.
+     *
+     * @param thrown what the call threw
+     */
+    private static void assertTokenInvalid(Throwable thrown) {
+        assertThat(thrown).isInstanceOf(CrateoException.class).hasMessage(DETAIL_TOKEN_INVALID);
+        assertThat(((CrateoException) thrown).errorCode()).isEqualTo(VerificationErrorCode.TOKEN_INVALID);
+    }
+}

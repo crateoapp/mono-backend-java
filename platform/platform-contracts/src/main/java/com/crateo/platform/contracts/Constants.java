@@ -6,9 +6,9 @@ import java.util.regex.Pattern;
 /**
  * Validation messages, field names, the system tenant ID, the hash algorithm and the email address shape shared across
  * the contract types in {@code platform-contracts}, the platform and the modules. A constant used in more than one
- * module or platform library lives here or in the lowest platform layer all its users depend on, never as a copy. Feature-specific constants live next to their
- * feature: {@code MoneyConstants}, {@code ErrorConstants}, {@code EventConstants}, {@code PageConstants} and
- * {@code IdempotencyKeyConstants}.
+ * module or platform library lives here or in the lowest platform layer all its users depend on, never as a copy.
+ * Feature-specific constants live next to their feature: {@code MoneyConstants}, {@code ErrorConstants},
+ * {@code EventConstants}, {@code PageConstants} and {@code IdempotencyKeyConstants}.
  */
 public final class Constants {
 
@@ -37,8 +37,10 @@ public final class Constants {
 
     /* ---------- Hashing ---------- */
 
-    /** {@code MessageDigest} algorithm for request hashes, refresh-token hashes and rate-limit keys. */
+    /** {@code MessageDigest} algorithm for request hashes, token hashes and rate-limit keys. */
     public static final String SHA_256 = "SHA-256";
+    /** Length of a SHA-256 digest, the size of every {@code BINARY(32)} token-hash column. */
+    public static final int SHA_256_BYTES = 32;
 
     /* ---------- Field names used in validation messages ---------- */
 
@@ -48,6 +50,9 @@ public final class Constants {
     public static final String FIELD_CREATED_BY = "createdBy";
     public static final String FIELD_NAME = "name";
     public static final String FIELD_MODULE = "module";
+    public static final String FIELD_EMAIL = "email";
+    public static final String FIELD_TOKEN_HASH = "tokenHash";
+    public static final String FIELD_EXPIRES_AT = "expiresAt";
 
     /* ---------- Message templates (String.format) ---------- */
 
