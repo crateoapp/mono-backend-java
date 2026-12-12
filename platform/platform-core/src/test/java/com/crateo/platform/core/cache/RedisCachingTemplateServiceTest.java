@@ -482,6 +482,24 @@ class RedisCachingTemplateServiceTest {
     }
 
     /**
+     * Verifies {@code setIfGreater} runs its script on the key alone with the number and the TTL in milliseconds,
+     * reports {@code true} whether the script stored or kept a larger number, and a failure is {@code false} and
+     * logged.
+     */
+    @Test
+    void setIfGreaterRunsScript() {
+        List<String> args = List.of(String.valueOf(GENERATION), String.valueOf(TTL.toMillis()));
+        doReturn(Flux.just(SCRIPT_APPLIED), Flux.just(SCRIPT_REFUSED),
+                Flux.error(new RedisConnectionFailureException(REDIS_DOWN)))
+                .when(redis).execute(anyScript(), eq(List.of(KEY)), eq(args));
+
+        assertThat(redisCachingTemplateService.setIfGreater(GENERATION, KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.setIfGreater(GENERATION, KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.setIfGreater(GENERATION, KEY, TTL, TIMEOUT)).isFalse();
+        assertLoggedOnOneLine(RedisConnectionFailureException.class);
+    }
+
+    /**
      * Stubs the {@code MGET} of the generational key and its counter to answer {@code value} and {@code counter}.
      *
      * @param value   the stored JSON, or {@code null} when missing

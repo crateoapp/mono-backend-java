@@ -44,7 +44,9 @@ public enum AuditOutcome {
     /** The password was right, but the email is not verified yet: no session was opened. */
     EMAIL_UNVERIFIED,
 
-    /** The verification link was unknown, expired, already used or replaced by a newer one. */
+    /**
+     * The email-verification or password-reset link was unknown, expired, already used or replaced by a newer one.
+     */
     VERIFICATION_TOKEN_INVALID,
 
     /** An email about the account's address was due within the email's cooldown; nothing was sent. */
@@ -60,5 +62,8 @@ public enum AuditOutcome {
      * Someone signed up with, or asked to verify, an address already verified: its owner was sent the
      * {@code ACCOUNT_EXISTS} email linking to sign-in.
      */
-    ACCOUNT_EXISTS_SENT
+    ACCOUNT_EXISTS_SENT,
+
+    /** A password-reset link was asked for an email with no account; nothing was sent, and the caller wasn't told. */
+    NO_ACCOUNT
 }

@@ -15,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -34,6 +35,7 @@ class VerificationEmailSenderTest {
     private static final int TWO_SENDS = 2;
     private static final String SEND = "send";
     private static final String SEND_ACCOUNT_EXISTS = "sendAccountExists";
+    private static final String SEND_PASSWORD_RESET = "sendPasswordReset";
 
     private final VerificationApi verificationApi = mock(VerificationApi.class);
     private final VerificationEmailSender verificationEmailSender = new VerificationEmailSender(verificationApi);
@@ -79,13 +81,34 @@ class VerificationEmailSenderTest {
     }
 
     /**
-     * Verifies {@code send} and {@code sendAccountExists} run on the resend pool, apart from the sign-up pool.
+     * Verifies {@code sendPasswordReset} asks VerificationModule for a reset link under a new key each time, and never
+     * for a verification link.
+     */
+    @Test
+    void sendPasswordResetUsesResetPortUnderNewKey() {
+        verificationEmailSender.sendPasswordReset(userId, EMAIL, FIRST_NAME);
+        verificationEmailSender.sendPasswordReset(userId, EMAIL, FIRST_NAME);
+
+        ArgumentCaptor<StartPasswordResetCommand> sent = ArgumentCaptor.forClass(StartPasswordResetCommand.class);
+        verify(verificationApi, times(TWO_SENDS)).startPasswordReset(sent.capture());
+        List<StartPasswordResetCommand> commands = sent.getAllValues();
+        assertThat(commands).allSatisfy(command -> {
+            assertThat(command.userId()).isEqualTo(userId);
+            assertThat(command.email()).isEqualTo(EMAIL);
+            assertThat(command.firstName()).isEqualTo(FIRST_NAME);
+        });
+        assertThat(commands.getFirst().idempotencyKey()).isNotEqualTo(commands.getLast().idempotencyKey());
+        verify(verificationApi, never()).startEmailVerification(any());
+    }
+
+    /**
+     * Verifies every send runs on the resend pool, apart from the sign-up pool.
      *
      * @param method the method's name
      * @throws NoSuchMethodException if the method is renamed
      */
     @ParameterizedTest
-    @ValueSource(strings = {SEND, SEND_ACCOUNT_EXISTS})
+    @ValueSource(strings = {SEND, SEND_ACCOUNT_EXISTS, SEND_PASSWORD_RESET})
     void runsOnResendPool(String method) throws NoSuchMethodException {
         Async async = VerificationEmailSender.class.getMethod(method, UUID.class, String.class, String.class)
                 .getAnnotation(Async.class);
@@ -94,15 +117,18 @@ class VerificationEmailSenderTest {
     }
 
     /**
-     * Verifies a failure to send either link is not thrown, since nobody waits for the result.
+     * Verifies a failure to send any link is not thrown, since nobody waits for the result.
      */
     @Test
     void swallowsFailure() {
         when(verificationApi.startEmailVerification(any())).thenThrow(new IllegalStateException(UNAVAILABLE));
         when(verificationApi.startAccountExistsVerification(any())).thenThrow(new IllegalStateException(UNAVAILABLE));
+        when(verificationApi.startPasswordReset(any())).thenThrow(new IllegalStateException(UNAVAILABLE));
 
         assertThatCode(() -> verificationEmailSender.send(userId, EMAIL, FIRST_NAME)).doesNotThrowAnyException();
         assertThatCode(() -> verificationEmailSender.sendAccountExists(userId, EMAIL, FIRST_NAME))
+                .doesNotThrowAnyException();
+        assertThatCode(() -> verificationEmailSender.sendPasswordReset(userId, EMAIL, FIRST_NAME))
                 .doesNotThrowAnyException();
     }
 }

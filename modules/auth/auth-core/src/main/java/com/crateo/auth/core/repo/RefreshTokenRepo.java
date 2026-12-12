@@ -13,7 +13,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Reads and writes {@code RefreshToken} rows in {@code crateo_auth}.
+ * Reads and writes {@code RefreshToken} rows in {@code crateo_auth}. {@code revokeAllOfUser} signs a user out in every
+ * business at once, so its caller runs it in the system scope, where the tenant filter is off; it uses the index the
+ * {@code user_id} foreign key has.
  */
 public interface RefreshTokenRepo extends JpaRepository<RefreshToken, UUID> {
 
@@ -31,6 +33,18 @@ public interface RefreshTokenRepo extends JpaRepository<RefreshToken, UUID> {
                 AND t.revokedAt IS NULL
         """)
     int revokeFamily(@Param("familyId") UUID familyId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("""
+            UPDATE
+                RefreshToken t
+            SET
+                t.revokedAt = :now
+            WHERE
+                t.userId = :userId
+                AND t.revokedAt IS NULL
+        """)
+    int revokeAllOfUser(@Param("userId") UUID userId, @Param("now") Instant now);
 
     @AuthTransactional
     @Modifying

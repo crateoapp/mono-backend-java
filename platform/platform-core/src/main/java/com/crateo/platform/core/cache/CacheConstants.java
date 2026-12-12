@@ -4,8 +4,8 @@ import java.util.regex.Pattern;
 
 /**
  * Constants for {@code CachingTemplateService} and {@code GenerationalCachingTemplateService}: the TTL and timeout
- * floors, the key prefix and key regexes, the SCAN batch size, the generation counter and its Lua scripts, and the
- * operation names and messages their logs use.
+ * floors, the key prefix and key regexes, the SCAN batch size, the generation counter and its Lua scripts, the
+ * monotonic counter's script, and the operation names and messages their logs use.
  */
 public final class CacheConstants {
 
@@ -100,6 +100,22 @@ public final class CacheConstants {
             return 1
             """;
 
+    /* ---------- Monotonic counters ---------- */
+    /**
+     * Stores the number {@code ARGV[1]} under {@code KEYS[1]} for {@code ARGV[2]} milliseconds, unless {@code KEYS[1]}
+     * already holds a number at least as large, which is then kept with its own TTL. An absent key, or one that isn't
+     * a number, is overwritten. Atomic, so a lower value arriving last can never replace a higher one. Returns
+     * {@code SCRIPT_APPLIED} when it stored the value, {@code 0} when it kept the current one.
+     */
+    public static final String SET_IF_GREATER_SCRIPT = """
+            local current = tonumber(redis.call('GET', KEYS[1]))
+            if current and current >= tonumber(ARGV[1]) then
+                return 0
+            end
+            redis.call('SET', KEYS[1], ARGV[1], 'PX', ARGV[2])
+            return 1
+            """;
+
     /* ---------- Operation names, for logs ---------- */
     public static final String OP_SET = "SET";
     public static final String OP_GET = "GET";
@@ -108,6 +124,7 @@ public final class CacheConstants {
     public static final String OP_GET_WITH_GENERATION = "GET_WITH_GENERATION";
     public static final String OP_SET_IF_GENERATION = "SET_IF_GENERATION";
     public static final String OP_INVALIDATE = "INVALIDATE";
+    public static final String OP_SET_IF_GREATER = "SET_IF_GREATER";
 
     /* ---------- Field names, for Guards ---------- */
     public static final String FIELD_VALUE = "value";

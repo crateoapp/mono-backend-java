@@ -18,5 +18,11 @@ public enum RateLimitScope {
     EMAIL_VERIFY,
 
     /** Asking for a new email-verification link. */
-    EMAIL_RESEND
+    EMAIL_RESEND,
+
+    /** Asking for a password-reset link. */
+    PASSWORD_RESET,
+
+    /** Choosing a new password with a password-reset link. */
+    PASSWORD_RESET_CONFIRM
 }

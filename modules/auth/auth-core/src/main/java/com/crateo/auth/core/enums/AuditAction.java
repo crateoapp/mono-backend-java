@@ -27,5 +27,11 @@ public enum AuditAction {
      * Sending an email about the account's address: a new verification link (asked for, after an unverified user's
      * sign-in, or on a sign-up with the address again) or, for a verified address, the {@code ACCOUNT_EXISTS} email.
      */
-    RESEND_VERIFICATION
+    RESEND_VERIFICATION,
+
+    /** Asking for a password-reset link. */
+    REQUEST_PASSWORD_RESET,
+
+    /** Choosing a new password with a password-reset link, which also signs the user out everywhere. */
+    RESET_PASSWORD
 }

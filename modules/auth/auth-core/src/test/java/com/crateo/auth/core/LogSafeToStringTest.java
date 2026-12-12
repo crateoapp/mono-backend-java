@@ -1,5 +1,6 @@
 package com.crateo.auth.core;
 
+import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.BUSINESS_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
@@ -17,12 +18,17 @@ import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_
 import static com.crateo.auth.core.constant.AuthWebConstants.TOKEN_RESPONSE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.VERIFY_EMAIL_REQUEST_TO_STRING;
+import static com.crateo.auth.core.constant.PasswordResetConstants.CONFIRM_PASSWORD_RESET_REQUEST_TO_STRING;
+import static com.crateo.auth.core.constant.PasswordResetConstants.PASSWORD_CHANGE_TO_STRING_FORMAT;
+import static com.crateo.auth.core.constant.PasswordResetConstants.PASSWORD_RESET_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.ISSUED_TOKEN_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.SIGNING_KEY_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.TOKEN_TYPE_BEARER;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.config.AuthProperties;
+import com.crateo.auth.core.dto.request.ConfirmPasswordResetReq;
+import com.crateo.auth.core.dto.request.PasswordResetReq;
 import com.crateo.auth.core.dto.request.RefreshReq;
 import com.crateo.auth.core.dto.request.ResendVerificationReq;
 import com.crateo.auth.core.dto.request.SelectBusinessReq;
@@ -32,6 +38,7 @@ import com.crateo.auth.core.dto.request.VerifyEmailReq;
 import com.crateo.auth.core.dto.response.SelectionRes;
 import com.crateo.auth.core.dto.response.TokenRes;
 import com.crateo.auth.core.model.IssuedToken;
+import com.crateo.auth.core.model.PasswordChange;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Instant;
@@ -94,6 +101,23 @@ class LogSafeToStringTest {
         assertThat(new VerifyEmailReq(SECRET_TOKEN)).hasToString(VERIFY_EMAIL_REQUEST_TO_STRING);
         assertThat(new ResendVerificationReq(EMAIL).toString())
                 .isEqualTo(String.format(RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
+                .doesNotContain(EMAIL);
+    }
+
+    /**
+     * Verifies {@code PasswordResetReq} masks the email, {@code ConfirmPasswordResetReq} hides the token and the new
+     * password, and {@code PasswordChange} masks the email but keeps the version.
+     */
+    @Test
+    void passwordResetRecordsHideSecrets() {
+        assertThat(new PasswordResetReq(EMAIL).toString())
+                .isEqualTo(String.format(PASSWORD_RESET_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
+                .doesNotContain(EMAIL);
+        assertThat(new ConfirmPasswordResetReq(SECRET_TOKEN, NEW_PASSWORD).toString())
+                .isEqualTo(CONFIRM_PASSWORD_RESET_REQUEST_TO_STRING)
+                .doesNotContain(SECRET_TOKEN, NEW_PASSWORD);
+        assertThat(new PasswordChange(EMAIL, AUTH_VERSION).toString())
+                .isEqualTo(String.format(PASSWORD_CHANGE_TO_STRING_FORMAT, Emails.mask(EMAIL), AUTH_VERSION))
                 .doesNotContain(EMAIL);
     }
 
