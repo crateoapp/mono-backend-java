@@ -1,10 +1,14 @@
 package com.crateo.verification.api;
 
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
 import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
+import com.crateo.verification.api.dto.result.StartPasswordResetResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -15,9 +19,8 @@ import org.jspecify.annotations.NonNull;
  * VerificationModule's port for other modules: one-time tokens that prove something about a user, sent as links by
  * NotificationModule. Only a token's SHA-256 is stored; the token itself exists only in the link. Treat every call as
  * remote: today a local adapter answers it in this process, after a split an HTTP client does. Tokens belong to users,
- * not businesses, so the caller holds no {@code TenantContext} scope for a business when it calls; and it calls
- * {@code startEmailVerification} after its own transaction commits, so the email never names a user that was rolled
- * back.
+ * not businesses, so the caller holds no {@code TenantContext} scope for a business when it calls; and it calls a
+ * {@code start} method after its own transaction commits, so the email never names a user that was rolled back.
  */
 public interface VerificationApi {
 
@@ -76,6 +79,44 @@ public interface VerificationApi {
      */
     @NonNull
     VerifyEmailResult verifyEmail(@NotNull @Valid VerifyEmailCommand command);
+
+    /**
+     * Issues a new password-reset token for {@code command.userId()}, valid for
+     * {@code crateo.verification.password-reset.ttl} (15 minutes by default), and emails its link to
+     * {@code command.email()}. Every earlier open reset token of the user stops working, so only the newest link
+     * works. As with {@code startEmailVerification}, the token is stored first and the email queued only after that
+     * commits.
+     *
+     * <p>Idempotent: a repeat with the same {@code idempotencyKey} and command returns the first result and sends
+     * nothing more; start again with a new key to send a new link.
+     *
+     * @param command who asked and where to send the link
+     * @return the stored challenge and when its link expires
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the
+     *                                                             key was already used for a different command
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
+     */
+    @NonNull
+    StartPasswordResetResult startPasswordReset(@NotNull @Valid StartPasswordResetCommand command);
+
+    /**
+     * Uses a password-reset token: accepted once, while it has not expired and no newer reset token replaced it. The
+     * check and the use are one conditional update, so two concurrent calls with the same token never both succeed.
+     *
+     * <p>Not idempotent, on purpose: the result lets the caller change the password, so a used token is refused every
+     * time, even to a retry after a lost response. Change the password only after this returns, and treat an error
+     * as "no change allowed".
+     *
+     * @param command the token
+     * @return the user who may now set a new password
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code VERIFICATION_TOKEN_INVALID} when the
+     *                                                             token is unknown, expired, already used or replaced
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
+     */
+    @NonNull
+    UsePasswordResetResult usePasswordReset(@NotNull @Valid UsePasswordResetCommand command);
 
     /**
      * Tells whether {@code query.token()} would be accepted now for {@code query.purpose()}, without using it, e.g.

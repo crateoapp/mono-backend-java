@@ -19,6 +19,8 @@ public final class NotificationApiConstants {
     public static final String PARAM_VERIFICATION_URL = "verificationUrl";
     /** The absolute link to the web app's sign-in page. */
     public static final String PARAM_SIGN_IN_URL = "signInUrl";
+    /** The absolute link that lets the recipient set a new password. */
+    public static final String PARAM_RESET_URL = "resetUrl";
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TEMPLATE = "template";

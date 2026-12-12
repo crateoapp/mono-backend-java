@@ -35,6 +35,11 @@ public final class VerificationApiConstants {
     /** {@code VerifyEmailCommand.toString}: never the token. */
     public static final String VERIFY_EMAIL_COMMAND_TO_STRING_FORMAT =
             "VerifyEmailCommand[idempotencyKey=%s, token=****]";
+    /** {@code StartPasswordResetCommand.toString}: never the email address or the name. */
+    public static final String START_PASSWORD_RESET_COMMAND_TO_STRING_FORMAT =
+            "StartPasswordResetCommand[idempotencyKey=%s, userId=%s]";
+    /** {@code UsePasswordResetCommand.toString}: never the token. */
+    public static final String USE_PASSWORD_RESET_COMMAND_TO_STRING = "UsePasswordResetCommand[token=****]";
     /** {@code TokenCheckQuery.toString}: never the token. */
     public static final String TOKEN_CHECK_QUERY_TO_STRING_FORMAT = "TokenCheckQuery[purpose=%s, token=****]";
 

@@ -4,6 +4,8 @@ import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETE
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_MAX_BATCHES;
 import static com.crateo.platform.core.retention.RetentionConstants.DEFAULT_RETENTION_ZONE;
 import static com.crateo.verification.core.VerificationTestFixtures.LINK_URL;
+import static com.crateo.verification.core.VerificationTestFixtures.RESET_TTL;
+import static com.crateo.verification.core.VerificationTestFixtures.RESET_URL;
 import static com.crateo.verification.core.VerificationTestFixtures.RETENTION;
 import static com.crateo.verification.core.VerificationTestFixtures.TTL;
 import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_VERIFICATION_CLEANUP_CRON;
@@ -20,28 +22,33 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 
 /**
  * Tests how {@code VerificationConfiguration} wires {@code VerificationProperties} and the token random source: every
- * default, the link's page that has none and must be set, the limits it accepts, and the values that stop the app at
+ * default, the links' pages that have none and must be set, the limits it accepts, and the values that stop the app at
  * startup.
  */
 class VerificationPropertiesTest {
 
     private static final String URL_PROPERTY_FORMAT = "crateo.verification.email-verification.url=%s";
     private static final String URL_PROPERTY = String.format(URL_PROPERTY_FORMAT, LINK_URL);
+    private static final String RESET_URL_PROPERTY_FORMAT = "crateo.verification.password-reset.url=%s";
+    private static final String RESET_URL_PROPERTY = String.format(RESET_URL_PROPERTY_FORMAT, RESET_URL);
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withUserConfiguration(VerificationConfiguration.class);
 
     /**
-     * Verifies every setting but the link's page has its default, and the token random source is registered.
+     * Verifies every setting but the links' pages has its default, the reset link lasting {@code RESET_TTL}, and the
+     * token random source is registered.
      */
     @Test
     void bindsDefaults() {
-        runner.withPropertyValues(URL_PROPERTY).run(context -> {
+        runner.withPropertyValues(URL_PROPERTY, RESET_URL_PROPERTY).run(context -> {
             VerificationProperties properties = context.getBean(VerificationProperties.class);
 
             assertThat(properties.emailVerification().url()).isEqualTo(LINK_URL);
             assertThat(properties.emailVerification().ttl()).isEqualTo(TTL);
+            assertThat(properties.passwordReset().url()).isEqualTo(RESET_URL);
+            assertThat(properties.passwordReset().ttl()).isEqualTo(RESET_TTL);
             assertThat(properties.cleanup().cron()).isEqualTo(DEFAULT_VERIFICATION_CLEANUP_CRON);
             assertThat(properties.cleanup().zone()).isEqualTo(DEFAULT_RETENTION_ZONE);
             assertThat(properties.cleanup().retention()).isEqualTo(RETENTION);
@@ -54,11 +61,17 @@ class VerificationPropertiesTest {
     }
 
     /**
-     * Verifies the app does not start when the link's page is not set, since it has no default.
+     * Verifies the app does not start when either link's page is not set, since neither has a default.
+     *
+     * @param setting the one page that is set
      */
-    @Test
-    void requiresUrl() {
-        runner.run(context -> assertThat(context).hasFailed());
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "crateo.verification.email-verification.url=https://app.crateo.test/verify-email",
+            "crateo.verification.password-reset.url=https://app.crateo.test/reset-password"
+    })
+    void requiresBothUrls(String setting) {
+        runner.withPropertyValues(setting).run(context -> assertThat(context).hasFailed());
     }
 
     /**
@@ -71,13 +84,15 @@ class VerificationPropertiesTest {
             "crateo.verification.email-verification.url=http://localhost:5173/verify-email",
             "crateo.verification.email-verification.url=https://app.crateo.test/verify?source=email",
             "crateo.verification.email-verification.ttl=5m",
+            "crateo.verification.password-reset.ttl=5m",
             "crateo.verification.cleanup.retention=1d",
             "crateo.verification.cleanup.batch-size=1",
             "crateo.verification.cleanup.batch-size=10000",
             "crateo.verification.cleanup.max-batches-per-run=1"
     })
     void acceptsLimits(String setting) {
-        runner.withPropertyValues(URL_PROPERTY, setting).run(context -> assertThat(context).hasNotFailed());
+        runner.withPropertyValues(URL_PROPERTY, RESET_URL_PROPERTY, setting)
+                .run(context -> assertThat(context).hasNotFailed());
     }
 
     /**
@@ -94,6 +109,9 @@ class VerificationPropertiesTest {
             "crateo.verification.email-verification.url=https://app.crateo.test/verify-email#section",
             "crateo.verification.email-verification.url=https://app.crateo.test/verify email",
             "crateo.verification.email-verification.ttl=4m",
+            "crateo.verification.password-reset.url=ftp://app.crateo.test/reset-password",
+            "crateo.verification.password-reset.url=https://app.crateo.test/reset-password#section",
+            "crateo.verification.password-reset.ttl=4m",
             "crateo.verification.cleanup.cron=not a cron",
             "crateo.verification.cleanup.zone= ",
             "crateo.verification.cleanup.retention=23h",
@@ -102,6 +120,7 @@ class VerificationPropertiesTest {
             "crateo.verification.cleanup.max-batches-per-run=0"
     })
     void rejectsOutOfRange(String setting) {
-        runner.withPropertyValues(URL_PROPERTY, setting).run(context -> assertThat(context).hasFailed());
+        runner.withPropertyValues(URL_PROPERTY, RESET_URL_PROPERTY, setting)
+                .run(context -> assertThat(context).hasFailed());
     }
 }

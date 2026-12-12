@@ -2,7 +2,7 @@ package com.crateo.verification.core.constant;
 
 /**
  * Constants for verification challenges: the {@code verification_challenge} table and its columns, token generation,
- * the email-verification link, the idempotent operations, the cleanup job, the settings' defaults and limits, and the
+ * the links, the idempotent operations, the cleanup job, the settings' defaults and limits, and the
  * messages. Columns shared with other modules' tables ({@code user_id}, {@code token_hash}, {@code expires_at},
  * {@code revoked_at}) are in {@code PersistenceConstants}.
  */
@@ -18,17 +18,21 @@ public final class ChallengeConstants {
     public static final int TOKEN_BYTES = 32;
     public static final String VERIFICATION_SECURE_RANDOM = "verificationSecureRandom";
 
-    /* ---------- Email verification ---------- */
-    /** The link: the page's URL, then the token in the fragment, which browsers never send to a server. */
+    /* ---------- Links ---------- */
+    /** Every link: the page's URL, then the token in the fragment, which browsers never send to a server. */
     public static final String VERIFICATION_URL_FORMAT = "%s#token=%s";
     /** An absolute http(s) URL with no fragment of its own, since the token is appended as one. */
     public static final String LINK_BASE_URL_REGEX = "https?://[^\\s#]+";
     public static final String DEFAULT_EMAIL_VERIFICATION_TTL = "24h";
+    /** Short, since the link alone lets its holder take over the account. */
+    public static final String DEFAULT_PASSWORD_RESET_TTL = "15m";
     public static final long MIN_TOKEN_TTL_MINUTES = 5L;
 
     /* ---------- Idempotent operations ---------- */
     /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issueEmailVerification}. */
     public static final String OPERATION_START_EMAIL_VERIFICATION = "verification.start-email-verification";
+    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issuePasswordReset}. */
+    public static final String OPERATION_START_PASSWORD_RESET = "verification.start-password-reset";
     /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.verifyEmail}. */
     public static final String OPERATION_VERIFY_EMAIL = "verification.verify-email";
 

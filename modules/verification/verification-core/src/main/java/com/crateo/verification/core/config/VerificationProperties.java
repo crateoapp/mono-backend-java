@@ -9,6 +9,7 @@ import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTIO
 import static com.crateo.platform.core.retention.RetentionConstants.MIN_RETENTION_MAX_BATCHES;
 import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_CHALLENGE_RETENTION;
 import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_EMAIL_VERIFICATION_TTL;
+import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_PASSWORD_RESET_TTL;
 import static com.crateo.verification.core.constant.ChallengeConstants.DEFAULT_VERIFICATION_CLEANUP_CRON;
 import static com.crateo.verification.core.constant.ChallengeConstants.LINK_BASE_URL_REGEX;
 import static com.crateo.verification.core.constant.ChallengeConstants.MIN_TOKEN_TTL_MINUTES;
@@ -34,12 +35,14 @@ import org.springframework.validation.annotation.Validated;
  * stops the app instead of failing later.
  *
  * @param emailVerification the email-verification link
+ * @param passwordReset     the password-reset link
  * @param cleanup           the nightly job that deletes long-expired challenges
  */
 @Validated
 @ConfigurationProperties(prefix = VERIFICATION_PROPERTIES_PREFIX)
 public record VerificationProperties(
         @DefaultValue @Valid @NotNull EmailVerification emailVerification,
+        @DefaultValue @Valid @NotNull PasswordReset passwordReset,
         @DefaultValue @Valid @NotNull Cleanup cleanup
 ) {
 
@@ -54,6 +57,21 @@ public record VerificationProperties(
     public record EmailVerification(
             @NotBlank @Pattern(regexp = LINK_BASE_URL_REGEX) String url,
             @DefaultValue(DEFAULT_EMAIL_VERIFICATION_TTL) @NotNull @DurationMin(minutes = MIN_TOKEN_TTL_MINUTES)
+            Duration ttl
+    ) {
+    }
+
+    /**
+     * The password-reset link.
+     *
+     * @param url the web app's page that reads the token from the link's fragment and asks for the new password; an
+     *            absolute http(s) URL without a fragment. No default: it must be set in {@code application.yml}, or
+     *            startup fails
+     * @param ttl how long a link works
+     */
+    public record PasswordReset(
+            @NotBlank @Pattern(regexp = LINK_BASE_URL_REGEX) String url,
+            @DefaultValue(DEFAULT_PASSWORD_RESET_TTL) @NotNull @DurationMin(minutes = MIN_TOKEN_TTL_MINUTES)
             Duration ttl
     ) {
     }

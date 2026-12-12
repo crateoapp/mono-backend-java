@@ -7,12 +7,16 @@ import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
 import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
+import com.crateo.verification.api.dto.result.StartPasswordResetResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
-import com.crateo.verification.core.service.EmailVerificationService;
+import com.crateo.verification.core.service.ChallengeEmailService;
 import com.crateo.verification.core.service.VerificationChallengeService;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -20,10 +24,10 @@ import org.springframework.validation.annotation.Validated;
 
 /**
  * The in-process {@code VerificationApi}, active while {@code crateo.modules.verification.mode} is {@code local} (the
- * default). Tokens belong to users, not businesses, so it runs the challenge work in the system scope.
- * {@code startEmailVerification} and {@code startAccountExistsVerification}, which differ only in the email's template,
- * leave that to {@code EmailVerificationService}, which keeps the scope to its own
- * database work and calls NotificationModule outside it, as a remote caller would.
+ * default). Tokens belong to users, not businesses, so it runs the challenge work in the system scope. The
+ * {@code start} methods leave that to {@code ChallengeEmailService}, which keeps the scope to its own database work and
+ * calls NotificationModule outside it, as a remote caller would; {@code startEmailVerification} and
+ * {@code startAccountExistsVerification} differ only in the email's template.
  *
  * <p>{@code @Validated}: the constraints declared on {@code VerificationApi} are checked through the Spring proxy.
  */
@@ -32,31 +36,41 @@ import org.springframework.validation.annotation.Validated;
 @ConditionalOnProperty(name = VERIFICATION_MODE_PROPERTY, havingValue = MODE_LOCAL, matchIfMissing = true)
 public class LocalVerificationApi implements VerificationApi {
 
-    private final EmailVerificationService emailVerificationService;
+    private final ChallengeEmailService challengeEmailService;
     private final VerificationChallengeService verificationChallengeService;
 
     /**
      * Creates the adapter.
      *
-     * @param emailVerificationService     starts email verification
+     * @param challengeEmailService        starts challenges whose link is emailed
      * @param verificationChallengeService uses and checks tokens
      */
     public LocalVerificationApi(
-            EmailVerificationService emailVerificationService,
+            ChallengeEmailService challengeEmailService,
             VerificationChallengeService verificationChallengeService
     ) {
-        this.emailVerificationService = emailVerificationService;
+        this.challengeEmailService = challengeEmailService;
         this.verificationChallengeService = verificationChallengeService;
     }
 
     @Override
     public StartEmailVerificationResult startEmailVerification(StartEmailVerificationCommand command) {
-        return emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION);
+        return challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION);
     }
 
     @Override
     public StartEmailVerificationResult startAccountExistsVerification(StartEmailVerificationCommand command) {
-        return emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS);
+        return challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS);
+    }
+
+    @Override
+    public StartPasswordResetResult startPasswordReset(StartPasswordResetCommand command) {
+        return challengeEmailService.startPasswordReset(command);
+    }
+
+    @Override
+    public UsePasswordResetResult usePasswordReset(UsePasswordResetCommand command) {
+        return TenantContext.callAsSystem(() -> verificationChallengeService.usePasswordReset(command));
     }
 
     @Override

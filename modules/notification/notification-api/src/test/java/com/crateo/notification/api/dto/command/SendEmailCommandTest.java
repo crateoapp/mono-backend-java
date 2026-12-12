@@ -4,6 +4,7 @@ import static com.crateo.notification.api.NotificationApiConstants.FIELD_PARAMS;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_RECIPIENT;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_TEMPLATE;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
 import static com.crateo.notification.api.NotificationApiConstants.SEND_EMAIL_COMMAND_TO_STRING_FORMAT;
@@ -107,6 +108,15 @@ class SendEmailCommandTest {
     void accountExistsVerificationNeedsFirstNameAndLink() {
         assertThat(EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS.requiredParams())
                 .containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL);
+    }
+
+    /**
+     * Verifies {@code PASSWORD_RESET} needs the first name and the reset link.
+     */
+    @Test
+    void passwordResetNeedsFirstNameAndResetLink() {
+        assertThat(EmailTemplate.PASSWORD_RESET.requiredParams())
+                .containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_RESET_URL);
     }
 
     /**

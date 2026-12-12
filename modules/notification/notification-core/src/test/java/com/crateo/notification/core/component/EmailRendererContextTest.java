@@ -1,6 +1,7 @@
 package com.crateo.notification.core.component;
 
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
 import static com.crateo.notification.core.NotificationTestFixtures.FIRST_NAME;
@@ -10,6 +11,7 @@ import static com.crateo.notification.core.NotificationTestFixtures.VERIFICATION
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION;
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS;
+import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_PASSWORD_RESET;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -33,6 +35,7 @@ class EmailRendererContextTest {
     private static final String ESCAPED_FIRST_NAME = "&lt;b&gt;Ada&lt;/b&gt;";
     private static final String HREF_FORMAT = "href=\"%s\"";
     private static final String SIGN_IN_URL = "https://app.crateo.test/sign-in";
+    private static final String RESET_URL = "https://app.crateo.test/reset-password#token=secret";
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -86,6 +89,24 @@ class EmailRendererContextTest {
             assertThat(renderedEmail.subject()).isEqualTo(SUBJECT_ACCOUNT_EXISTS);
             assertThat(renderedEmail.html()).contains(FIRST_NAME).contains(String.format(HREF_FORMAT, SIGN_IN_URL));
             assertThat(renderedEmail.text()).contains(FIRST_NAME, SIGN_IN_URL);
+        });
+    }
+
+    /**
+     * Verifies {@code PASSWORD_RESET} renders its subject, greets the recipient by first name and links to the reset
+     * URL in both bodies.
+     */
+    @Test
+    void rendersPasswordReset() {
+        Map<String, String> params = Map.of(PARAM_FIRST_NAME, FIRST_NAME, PARAM_RESET_URL, RESET_URL);
+
+        runner.run(context -> {
+            RenderedEmail renderedEmail = context.getBean(EmailRenderer.class)
+                    .render(EmailTemplate.PASSWORD_RESET, params);
+
+            assertThat(renderedEmail.subject()).isEqualTo(SUBJECT_PASSWORD_RESET);
+            assertThat(renderedEmail.html()).contains(FIRST_NAME).contains(String.format(HREF_FORMAT, RESET_URL));
+            assertThat(renderedEmail.text()).contains(FIRST_NAME, RESET_URL);
         });
     }
 

@@ -1,6 +1,7 @@
 package com.crateo.notification.api.enums;
 
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
 
@@ -22,7 +23,10 @@ public enum EmailTemplate {
     EMAIL_VERIFICATION_ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL)),
 
     /** Tells a verified user someone tried to sign up with their email, or asked to verify it, and links to sign-in. */
-    ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_SIGN_IN_URL));
+    ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_SIGN_IN_URL)),
+
+    /** Sends a user who asked to reset their password a short-lived link to set a new one. */
+    PASSWORD_RESET(Set.of(PARAM_FIRST_NAME, PARAM_RESET_URL));
 
     private final Set<String> requiredParams;
 
