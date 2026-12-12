@@ -35,7 +35,8 @@ import tools.jackson.databind.json.JsonMapper;
  * Proves {@code RedisCachingTemplateService} on a real Redis: values round-trip as JSON with their TTL, generic types
  * read back typed, an unreadable value is a miss, removal is idempotent, pattern removal clears every match across
  * several {@code SCAN} batches and nothing else (never a generational key or counter), an {@code async} write lands,
- * and the generation scripts store, refuse and invalidate as documented.
+ * the generation scripts store, refuse and invalidate as documented, and {@code setIfGreater} only ever raises a
+ * number.
  */
 @Tag(INTEGRATION)
 @Testcontainers
@@ -54,6 +55,10 @@ class RedisCachingTemplateServiceIntegrationTest {
     /** More than two {@code SCAN} batches, so the walk and the batched {@code UNLINK} both repeat. */
     private static final int BULK_KEYS = 2 * CACHE_SCAN_BATCH_SIZE + 1;
     private static final Duration TTL = Duration.ofSeconds(MIN_CACHE_TTL_SECONDS);
+    /** Longer than {@code TTL}, so a kept value is told apart by its expiry. */
+    private static final Duration LONG_TTL = Duration.ofMinutes(1);
+    private static final long LOWER_VERSION = 3L;
+    private static final long HIGHER_VERSION = 7L;
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
     private static final CachedValue VALUE = new CachedValue("name", 3);
     private static final Map<UUID, Long> VERSIONS = Map.of(
@@ -224,6 +229,45 @@ class RedisCachingTemplateServiceIntegrationTest {
         assertThat(redis.hasKey(KEY).block()).isFalse();
         assertThat(redis.hasKey(GENERATIONAL_KEY.value()).block()).isTrue();
         assertThat(redis.hasKey(COUNTER_KEY).block()).isTrue();
+    }
+
+    /**
+     * Verifies {@code setIfGreater} on a missing key stores the number with its TTL, readable as a {@code Long}.
+     */
+    @Test
+    void setIfGreaterStoresOnMissingKey() {
+        assertThat(redisCachingTemplateService.setIfGreater(LOWER_VERSION, KEY, TTL, TIMEOUT)).isTrue();
+
+        assertThat(redisCachingTemplateService.get(KEY, Long.class, TIMEOUT)).contains(LOWER_VERSION);
+        assertThat(redis.getExpire(KEY).block()).isPositive().isLessThanOrEqualTo(TTL);
+    }
+
+    /**
+     * Verifies a higher number replaces a lower one, and a lower one arriving last keeps the higher one and its TTL.
+     */
+    @Test
+    void setIfGreaterNeverLowersTheValue() {
+        redisCachingTemplateService.setIfGreater(LOWER_VERSION, KEY, TTL, TIMEOUT);
+
+        assertThat(redisCachingTemplateService.setIfGreater(HIGHER_VERSION, KEY, LONG_TTL, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.setIfGreater(LOWER_VERSION, KEY, TTL, TIMEOUT)).isTrue();
+
+        assertThat(redisCachingTemplateService.get(KEY, Long.class, TIMEOUT)).contains(HIGHER_VERSION);
+        assertThat(redis.getExpire(KEY).block()).isGreaterThan(TTL);
+    }
+
+    /**
+     * Verifies an equal number keeps the stored one, and a value that isn't a number is overwritten.
+     */
+    @Test
+    void setIfGreaterKeepsEqualAndOverwritesNonNumber() {
+        redisCachingTemplateService.setIfGreater(HIGHER_VERSION, KEY, LONG_TTL, TIMEOUT);
+        assertThat(redisCachingTemplateService.setIfGreater(HIGHER_VERSION, KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(redis.getExpire(KEY).block()).isGreaterThan(TTL);
+
+        redis.opsForValue().set(KEY, OTHER_VALUE).block();
+        assertThat(redisCachingTemplateService.setIfGreater(LOWER_VERSION, KEY, TTL, TIMEOUT)).isTrue();
+        assertThat(redisCachingTemplateService.get(KEY, Long.class, TIMEOUT)).contains(LOWER_VERSION);
     }
 
     /**

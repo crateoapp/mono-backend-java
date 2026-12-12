@@ -1,7 +1,6 @@
 package com.crateo.auth.core.service.impl;
 
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.SecurityAuditEvent;
 import com.crateo.auth.core.model.AuditEntry;
 import com.crateo.auth.core.repo.SecurityAuditEventRepo;
@@ -41,9 +40,12 @@ public class SecurityAuditServiceImpl implements SecurityAuditService {
     }
 
     @Override
-    @AuthTransactional
     public void audit(AuditEntry entry) {
-        securityAuditEventRepo.save(new SecurityAuditEvent(Ids.newId(), entry, clock.instant(), ipRetention));
-        log.debug("Audited {} {} for user {}", entry.action(), entry.outcome(), entry.userId());
+        try {
+            securityAuditEventRepo.save(new SecurityAuditEvent(Ids.newId(), entry, clock.instant(), ipRetention));
+            log.debug("Audited {} {} for user {}", entry.action(), entry.outcome(), entry.userId());
+        } catch (RuntimeException e) {
+            log.error("Could not audit {} {} for user {}", entry.action(), entry.outcome(), entry.userId(), e);
+        }
     }
 }

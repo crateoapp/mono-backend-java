@@ -26,9 +26,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code RefreshTokenRepo} against the real auth schema: lookup by hash, family revocation, the bounded,
- * oldest-first cleanup of expired rows, and Hibernate's tenant filter in a tenant scope (and its absence in the
- * system scope).
+ * Runs {@code RefreshTokenRepo} against the real auth schema: lookup by hash, family and per-user revocation, the
+ * bounded, oldest-first cleanup of expired rows, and Hibernate's tenant filter in a tenant scope (and its absence in
+ * the system scope).
  */
 @Tag(INTEGRATION)
 class RefreshTokenRepoIntegrationTest {
@@ -37,6 +37,7 @@ class RefreshTokenRepoIntegrationTest {
     private static final String OTHER_TOKEN = "refresh-token-b";
     private static final String THIRD_TOKEN = "refresh-token-c";
     private static final String FOURTH_TOKEN = "refresh-token-d";
+    private static final String OTHER_EMAIL = "someone.else@example.com";
     private static final Duration STEP = Duration.ofMinutes(1);
     private static final int CLEANUP_LIMIT = 2;
 
@@ -130,6 +131,30 @@ class RefreshTokenRepoIntegrationTest {
         assertThat(revokedAt(TOKEN)).contains(NOW);
         assertThat(revokedAt(OTHER_TOKEN)).contains(NOW);
         assertThat(revokedAt(FOURTH_TOKEN)).contains(later);
+        assertThat(revokedAt(THIRD_TOKEN)).isEmpty();
+    }
+
+    /**
+     * In the system scope, {@code revokeAllOfUser} revokes the user's unrevoked rows in every business, returns how
+     * many, keeps an earlier revocation time, and leaves another user's rows alone.
+     */
+    @Test
+    void revokeAllOfUserRevokesEveryBusinessOfTheUser() {
+        UUID otherUserId = Ids.newId();
+        moduleDatabase.persist(new AppUser(otherUserId, NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
+        moduleDatabase.persist(token(familyId, TOKEN, NOW.plus(REFRESH_TTL)),
+                new RefreshToken(Ids.newId(), Ids.newId(), userId, otherBusinessId, Sha256.digest(OTHER_TOKEN), NOW,
+                        NOW.plus(REFRESH_TTL)),
+                new RefreshToken(Ids.newId(), Ids.newId(), otherUserId, businessId, Sha256.digest(THIRD_TOKEN), NOW,
+                        NOW.plus(REFRESH_TTL)));
+        moduleDatabase.inTransaction(() -> refreshTokenRepo.revokeFamily(familyId, NOW));
+        Instant later = NOW.plus(STEP);
+
+        int revoked = moduleDatabase.inTransaction(() -> refreshTokenRepo.revokeAllOfUser(userId, later));
+
+        assertThat(revoked).isOne();
+        assertThat(revokedAt(TOKEN)).contains(NOW);
+        assertThat(revokedAt(OTHER_TOKEN)).contains(later);
         assertThat(revokedAt(THIRD_TOKEN)).isEmpty();
     }
 

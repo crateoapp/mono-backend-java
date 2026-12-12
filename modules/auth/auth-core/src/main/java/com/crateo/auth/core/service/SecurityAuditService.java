@@ -16,7 +16,8 @@ import org.springframework.validation.annotation.Validated;
 public interface SecurityAuditService {
 
     /**
-     * Records {@code entry} in its own short transaction, or in the caller's when there is one.
+     * Records {@code entry} in its own short transaction, or in the caller's when there is one. A failed write is
+     * logged at error, not thrown, so it never fails the request it describes.
      *
      * @param entry what happened
      * @throws ConstraintViolationException when {@code entry} is null or invalid

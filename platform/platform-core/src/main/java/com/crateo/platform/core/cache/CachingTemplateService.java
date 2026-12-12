@@ -83,6 +83,29 @@ public interface CachingTemplateService {
     );
 
     /**
+     * Stores the number {@code value} under {@code key} for {@code ttl}, unless {@code key} already holds a number at
+     * least as large, which is then kept with its own TTL. Check and write are one atomic step, so concurrent writers
+     * can only raise the value: a lower one arriving last never replaces a higher one. For counters that must never go
+     * back, such as an authorization version. The value is stored as a plain number, readable with {@code get} as
+     * {@code Long}. Waits for the store.
+     *
+     * @param value   the number to store
+     * @param key     the key, matching {@code CACHE_KEY_REGEX}: the prefix, no {@code cache} segment, no glob
+     * @param ttl     how long a stored value lives, at least {@code MIN_CACHE_TTL_SECONDS}
+     * @param timeout how long to wait for the store, at least {@code MIN_CACHE_TIMEOUT_MILLIS}
+     * @return {@code true} when {@code key} now holds {@code value} or a larger number; {@code false} when the store
+     *         failed or {@code timeout} ended
+     * @throws ConstraintViolationException when an argument is null, {@code key} is blank or outside the prefix, or
+     *                                      {@code ttl} or {@code timeout} is under its floor
+     */
+    boolean setIfGreater(
+            long value,
+            @NotBlank @Pattern(regexp = CACHE_KEY_REGEX) String key,
+            @NotNull @DurationMin(seconds = MIN_CACHE_TTL_SECONDS) Duration ttl,
+            @NotNull @DurationMin(millis = MIN_CACHE_TIMEOUT_MILLIS) Duration timeout
+    );
+
+    /**
      * Reads the value under {@code key} as {@code type}, for a type with no type parameters (e.g. {@code Long}, a
      * record).
      *

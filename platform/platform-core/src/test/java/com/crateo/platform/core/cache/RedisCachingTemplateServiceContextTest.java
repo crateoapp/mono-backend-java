@@ -207,6 +207,26 @@ class RedisCachingTemplateServiceContextTest {
     }
 
     /**
+     * Verifies {@code setIfGreater} rejects a blank key or one outside {@code CACHE_KEY_PREFIX}, and a {@code null} or
+     * too short TTL or timeout, before Redis is asked.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void setIfGreaterArgumentsAreValidated() {
+        runner.run(context -> {
+            CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
+            assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, BLANK, TTL, TIMEOUT));
+            assertConstraintViolation(
+                    () -> cachingTemplateService.setIfGreater(GENERATION, UNPREFIXED_KEY, TTL, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, KEY, null, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, KEY, SHORT_TTL, TIMEOUT));
+            assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, KEY, TTL, null));
+            assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, KEY, TTL, SHORT_TIMEOUT));
+            verifyNoInteractions(context.getBean(ReactiveStringRedisTemplate.class));
+        });
+    }
+
+    /**
      * Verifies the plain methods reject a key in the generational space or with a glob character, before Redis is
      * asked.
      */
@@ -215,6 +235,7 @@ class RedisCachingTemplateServiceContextTest {
         runner.run(context -> {
             CachingTemplateService cachingTemplateService = context.getBean(CachingTemplateService.class);
             for (String key : NOT_PLAIN_KEYS) {
+                assertConstraintViolation(() -> cachingTemplateService.setIfGreater(GENERATION, key, TTL, TIMEOUT));
                 assertConstraintViolation(() -> cachingTemplateService.set(VALUE, key, TTL, TIMEOUT));
                 assertConstraintViolation(() -> cachingTemplateService.get(key, String.class, TIMEOUT));
                 assertConstraintViolation(() -> cachingTemplateService.remove(key, TIMEOUT));

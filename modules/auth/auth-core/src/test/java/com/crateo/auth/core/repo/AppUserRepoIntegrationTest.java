@@ -11,6 +11,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
+import com.crateo.auth.core.model.PasswordChange;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code AppUserRepo}'s projections against the real auth schema.
+ * Runs {@code AppUserRepo}'s projections and updates against the real auth schema.
  */
 @Tag(INTEGRATION)
 class AppUserRepoIntegrationTest {
@@ -31,6 +32,7 @@ class AppUserRepoIntegrationTest {
     private static final long NEW_USER_AUTH_VERSION = 0L;
     private static final int ONE_ROW = 1;
     private static final Duration STEP = Duration.ofSeconds(1);
+    private static final String NEW_PASSWORD_HASH = "{argon2}$argon2id$v=19$m=7168,t=5,p=1$bmV3$bmV3aGFzaA";
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final AppUserRepo appUserRepo = moduleDatabase.repository(AppUserRepo.class);
@@ -129,6 +131,61 @@ class AppUserRepoIntegrationTest {
         int changed = moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(Ids.newId(), NOW));
 
         assertThat(changed).isEqualTo(NO_ROWS_CHANGED);
+    }
+
+    /**
+     * {@code changePassword} stores the hash, raises the authorization version, marks an unverified email verified,
+     * and bumps the update time and version; {@code findPasswordChangeById} then reads the email and new version.
+     */
+    @Test
+    void changePasswordVerifiesUnverifiedEmail() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        Instant later = NOW.plus(STEP);
+
+        int changed = moduleDatabase.inTransaction(() -> appUserRepo.changePassword(later, id, NEW_PASSWORD_HASH));
+
+        assertThat(changed).isEqualTo(ONE_ROW);
+        AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+        assertThat(user.getPasswordHash()).isEqualTo(NEW_PASSWORD_HASH);
+        assertThat(user.getAuthVersion()).isEqualTo(NEW_USER_AUTH_VERSION + 1);
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(later);
+        assertThat(user.getUpdatedAt()).isEqualTo(later);
+        assertThat(user.getVersion()).isOne();
+        assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findPasswordChangeById(id)))
+                .contains(new PasswordChange(EMAIL, NEW_USER_AUTH_VERSION + 1));
+    }
+
+    /**
+     * {@code changePassword} keeps an earlier verification time and raises the version again on each change.
+     */
+    @Test
+    void changePasswordKeepsEarlierVerification() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(id, NOW));
+        Instant later = NOW.plus(STEP);
+
+        moduleDatabase.inTransaction(() -> appUserRepo.changePassword(later, id, NEW_PASSWORD_HASH));
+        moduleDatabase.inTransaction(() -> appUserRepo.changePassword(later.plus(STEP), id, PASSWORD_HASH));
+
+        AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(NOW);
+        assertThat(user.getAuthVersion()).isEqualTo(NEW_USER_AUTH_VERSION + 2);
+        assertThat(user.getPasswordHash()).isEqualTo(PASSWORD_HASH);
+    }
+
+    /**
+     * {@code changePassword} changes nothing for an unknown user, and {@code findPasswordChangeById} finds nothing.
+     */
+    @Test
+    void changePasswordIgnoresUnknownUser() {
+        UUID unknown = Ids.newId();
+
+        int changed = moduleDatabase.inTransaction(() -> appUserRepo.changePassword(NOW, unknown, PASSWORD_HASH));
+
+        assertThat(changed).isEqualTo(NO_ROWS_CHANGED);
+        assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findPasswordChangeById(unknown))).isEmpty();
     }
 
     /**

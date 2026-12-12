@@ -3,6 +3,7 @@ package com.crateo.auth.core.repo;
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
+import com.crateo.auth.core.model.PasswordChange;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -12,9 +13,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Reads and writes {@code AppUser} rows in {@code crateo_auth}. {@code markEmailVerified} is a bulk update, so it
- * bumps {@code version} itself (Hibernate only does that for managed entities) and changes nothing for a user already
- * verified.
+ * Reads and writes {@code AppUser} rows in {@code crateo_auth}. {@code markEmailVerified} and {@code changePassword}
+ * are bulk updates, so they bump {@code version} themselves (Hibernate only does that for managed entities);
+ * {@code markEmailVerified} changes nothing for a user already verified. {@code changePassword} also raises the
+ * authorization version and marks the email verified, since the reset link proved the user owns it; it has no
+ * transaction of its own, so its caller reads {@code findPasswordChangeById} in the same one.
  */
 public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
@@ -63,4 +66,33 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
                 AND u.emailVerifiedAt IS NULL
         """)
     int markEmailVerified(@Param("userId") UUID userId, @Param("now") Instant now);
+
+    @Modifying
+    @Query("""
+            UPDATE
+                AppUser u
+            SET
+                u.passwordHash = :passwordHash,
+                u.authVersion = u.authVersion + 1,
+                u.emailVerifiedAt = COALESCE(u.emailVerifiedAt, :now),
+                u.updatedAt = :now,
+                u.version = u.version + 1
+            WHERE
+                u.id = :userId
+        """)
+    int changePassword(
+            @Param("now") Instant now,
+            @Param("userId") UUID userId,
+            @Param("passwordHash") String passwordHash
+    );
+
+    @Query("""
+            SELECT NEW com.crateo.auth.core.model.PasswordChange
+                (u.email, u.authVersion)
+            FROM
+                AppUser u
+            WHERE
+                u.id = :userId
+        """)
+    Optional<PasswordChange> findPasswordChangeById(@Param("userId") UUID userId);
 }

@@ -14,9 +14,11 @@ import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE;
 import static com.crateo.platform.core.cache.CacheConstants.OP_REMOVE_BY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.OP_SET;
 import static com.crateo.platform.core.cache.CacheConstants.OP_SET_IF_GENERATION;
+import static com.crateo.platform.core.cache.CacheConstants.OP_SET_IF_GREATER;
 import static com.crateo.platform.core.cache.CacheConstants.REMOVABLE_KEY_PATTERN;
 import static com.crateo.platform.core.cache.CacheConstants.SCRIPT_APPLIED;
 import static com.crateo.platform.core.cache.CacheConstants.SET_IF_GENERATION_SCRIPT;
+import static com.crateo.platform.core.cache.CacheConstants.SET_IF_GREATER_SCRIPT;
 import static com.crateo.platform.core.cache.CacheConstants.VALUE_INDEX;
 
 import com.crateo.platform.core.cache.GenerationalRead.Hit;
@@ -50,6 +52,8 @@ import tools.jackson.databind.json.JsonMapper;
  * value and counter with one {@code MGET}; {@code setIfGeneration} and {@code invalidate} are Lua scripts, so the
  * check-and-write and the bump-and-unlink are each atomic. All O(1).
  *
+ * <p>{@code setIfGreater} is a Lua script too, so a counter such as an authorization version only ever rises.
+ *
  * <p>Uses the reactive client so each call carries its own {@code timeout}: a call still running after it is
  * cancelled and reported as a {@code QueryTimeoutException}. A synchronous call blocks for the result; an
  * {@code async} one is subscribed and left to Lettuce's I/O threads, so no thread pool is needed.
@@ -70,6 +74,7 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
     /** Loaded once; Spring sends {@code EVALSHA} and falls back to {@code EVAL} the first time Redis lacks it. */
     private static final RedisScript<Long> SET_IF_GENERATION = RedisScript.of(SET_IF_GENERATION_SCRIPT, Long.class);
     private static final RedisScript<Long> INVALIDATE = RedisScript.of(INVALIDATE_SCRIPT, Long.class);
+    private static final RedisScript<Long> SET_IF_GREATER = RedisScript.of(SET_IF_GREATER_SCRIPT, Long.class);
 
     private final JsonMapper jsonMapper;
     private final ReactiveStringRedisTemplate redis;
@@ -94,6 +99,14 @@ public class RedisCachingTemplateService implements CachingTemplateService, Gene
             logFailure(OP_SET, key, e);
             return false;
         }
+    }
+
+    @Override
+    public boolean setIfGreater(long value, String key, Duration ttl, Duration timeout) {
+        List<String> args = List.of(String.valueOf(value), String.valueOf(ttl.toMillis()));
+        Mono<Boolean> write = bounded(redis.execute(SET_IF_GREATER, List.of(key), args).next(), timeout)
+                .thenReturn(true);
+        return submit(false, write, OP_SET_IF_GREATER, key);
     }
 
     @Override
