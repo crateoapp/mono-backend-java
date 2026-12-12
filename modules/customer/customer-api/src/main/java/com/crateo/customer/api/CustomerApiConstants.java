@@ -7,8 +7,6 @@ import java.util.regex.Pattern;
  */
 public final class CustomerApiConstants {
 
-    /** Longest business name allowed, the size of {@code business.name}. */
-    public static final int MAX_BUSINESS_NAME_LENGTH = 200;
     /**
      * A business name of at least two words separated by spaces, e.g. {@code Okafor Distribution} or
      * {@code Bisi & Sons}, not {@code Okafor}. A word is any run of non-whitespace characters; the space ({@code ' '})

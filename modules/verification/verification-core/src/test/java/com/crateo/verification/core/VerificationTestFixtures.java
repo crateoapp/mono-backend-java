@@ -10,6 +10,7 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.core.util.Sha256;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.core.config.VerificationProperties;
 import java.time.Clock;
@@ -50,6 +51,12 @@ public final class VerificationTestFixtures {
     public static final String RESET_URL_SETTING = "password-reset.url";
     /** The default {@code crateo.verification.password-reset.ttl}. */
     public static final Duration RESET_TTL = Duration.ofMinutes(15);
+    public static final String INVITE_URL = "https://app.crateo.test/accept-invite";
+    public static final String INVITE_URL_SETTING = "invite.url";
+    /** The default {@code crateo.verification.invite.ttl}. */
+    public static final Duration INVITE_TTL = Duration.ofDays(7);
+    public static final String INVITER_NAME = "Grace";
+    public static final String BUSINESS_NAME = "Ada Stores";
     private static final String SETTING_KEY_FORMAT = "%s.%s";
     /** The settings with every default, and the links' pages, which have none. */
     public static final VerificationProperties PROPERTIES = properties(Map.of());
@@ -62,14 +69,15 @@ public final class VerificationTestFixtures {
 
     /**
      * Binds the verification settings from {@code settings}, keyed relative to {@code crateo.verification} (e.g.
-     * {@code cleanup.batch-size}), with {@code LINK_URL} and {@code RESET_URL} as the links' pages unless given, and
-     * Spring's defaults for every other key not given.
+     * {@code cleanup.batch-size}), with {@code LINK_URL}, {@code RESET_URL} and {@code INVITE_URL} as the links' pages
+     * unless given, and Spring's defaults for every other key not given.
      *
      * @param settings the values to set
      * @return the bound settings
      */
     public static VerificationProperties properties(Map<String, String> settings) {
-        Map<String, String> all = new HashMap<>(Map.of(URL_SETTING, LINK_URL, RESET_URL_SETTING, RESET_URL));
+        Map<String, String> all = new HashMap<>(Map.of(URL_SETTING, LINK_URL, RESET_URL_SETTING, RESET_URL,
+                INVITE_URL_SETTING, INVITE_URL));
         all.putAll(settings);
         MapConfigurationPropertySource source = new MapConfigurationPropertySource();
         all.forEach((key, value) ->
@@ -95,6 +103,16 @@ public final class VerificationTestFixtures {
      */
     public static StartPasswordResetCommand resetCommand(UUID userId) {
         return new StartPasswordResetCommand(IdempotencyKey.of(Ids.newId()), userId, EMAIL, FIRST_NAME);
+    }
+
+    /**
+     * Builds a valid invite command for {@code inviteId} with a fresh key.
+     *
+     * @param inviteId the invite the link accepts
+     * @return the command
+     */
+    public static StartInviteCommand inviteCommand(UUID inviteId) {
+        return new StartInviteCommand(IdempotencyKey.of(Ids.newId()), inviteId, EMAIL, INVITER_NAME, BUSINESS_NAME);
     }
 
     /**

@@ -15,9 +15,9 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code StartEmailVerificationResult}.
+ * Unit tests for {@code StartChallengeResult}.
  */
-class StartEmailVerificationResultTest {
+class StartChallengeResultTest {
 
     private static final UUID CHALLENGE_ID = Ids.newId();
     private static final Instant EXPIRES_AT = Instant.parse("2026-12-12T10:00:00Z");
@@ -27,7 +27,7 @@ class StartEmailVerificationResultTest {
      */
     @Test
     void keepsComponents() {
-        StartEmailVerificationResult result = new StartEmailVerificationResult(CHALLENGE_ID, EXPIRES_AT);
+        StartChallengeResult result = new StartChallengeResult(CHALLENGE_ID, EXPIRES_AT);
 
         assertThat(result.challengeId()).isEqualTo(CHALLENGE_ID);
         assertThat(result.expiresAt()).isEqualTo(EXPIRES_AT);
@@ -39,9 +39,9 @@ class StartEmailVerificationResultTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void rejectsNullComponents() {
-        assertValidationFailure(() -> new StartEmailVerificationResult(null, EXPIRES_AT),
+        assertValidationFailure(() -> new StartChallengeResult(null, EXPIRES_AT),
                 String.format(MSG_REQUIRED, FIELD_CHALLENGE_ID));
-        assertValidationFailure(() -> new StartEmailVerificationResult(CHALLENGE_ID, null),
+        assertValidationFailure(() -> new StartChallengeResult(CHALLENGE_ID, null),
                 String.format(MSG_REQUIRED, FIELD_EXPIRES_AT));
     }
 

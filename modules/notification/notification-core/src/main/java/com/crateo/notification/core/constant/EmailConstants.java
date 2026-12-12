@@ -38,6 +38,8 @@ public final class EmailConstants {
     public static final String SUBJECT_ACCOUNT_EXISTS = "You already have a Crateo account";
     public static final String TEMPLATE_PASSWORD_RESET = "password-reset";
     public static final String SUBJECT_PASSWORD_RESET = "Reset your Crateo password";
+    public static final String TEMPLATE_INVITE = "invite";
+    public static final String SUBJECT_INVITE = "You're invited to join a business on Crateo";
 
     /* ---------- Idempotent operations ---------- */
     /** {@code CommandIdempotency} operation of {@code EmailDeliveryService.queue}. */

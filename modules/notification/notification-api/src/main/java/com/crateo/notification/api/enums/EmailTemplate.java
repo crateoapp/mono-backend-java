@@ -1,6 +1,9 @@
 package com.crateo.notification.api.enums;
 
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_BUSINESS_NAME;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITER_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITE_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
@@ -26,7 +29,10 @@ public enum EmailTemplate {
     ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_SIGN_IN_URL)),
 
     /** Sends a user who asked to reset their password a short-lived link to set a new one. */
-    PASSWORD_RESET(Set.of(PARAM_FIRST_NAME, PARAM_RESET_URL));
+    PASSWORD_RESET(Set.of(PARAM_FIRST_NAME, PARAM_RESET_URL)),
+
+    /** Invites someone to join a business, naming who invited them, with a link to accept. */
+    INVITE(Set.of(PARAM_INVITER_NAME, PARAM_BUSINESS_NAME, PARAM_INVITE_URL));
 
     private final Set<String> requiredParams;
 

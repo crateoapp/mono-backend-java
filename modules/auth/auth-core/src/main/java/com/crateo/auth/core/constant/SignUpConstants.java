@@ -51,9 +51,6 @@ public final class SignUpConstants {
     public static final String DEFAULT_SIGN_UP_RECOVERY_MAX_BATCHES = "10";
     public static final int MIN_SIGN_UP_RECOVERY_MAX_BATCHES = 1;
 
-    /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_BUSINESS_NAME = "businessName";
-
     /* ---------- Log-safe text ---------- */
     /** {@code SignUpReq.toString}: the email masked; names and password left out. */
     public static final String SIGN_UP_REQUEST_TO_STRING_FORMAT = "SignUpReq[email=%s, password=****]";

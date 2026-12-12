@@ -1,13 +1,15 @@
 package com.crateo.verification.api;
 
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
-import com.crateo.verification.api.dto.result.StartPasswordResetResult;
+import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import jakarta.validation.ConstraintViolationException;
@@ -43,7 +45,7 @@ public interface VerificationApi {
      * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
      */
     @NonNull
-    StartEmailVerificationResult startEmailVerification(@NotNull @Valid StartEmailVerificationCommand command);
+    StartChallengeResult startEmailVerification(@NotNull @Valid StartEmailVerificationCommand command);
 
     /**
      * Does everything {@code startEmailVerification} does, with the same rules, but the email also tells the user that
@@ -58,7 +60,7 @@ public interface VerificationApi {
      * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
      */
     @NonNull
-    StartEmailVerificationResult startAccountExistsVerification(@NotNull @Valid StartEmailVerificationCommand command);
+    StartChallengeResult startAccountExistsVerification(@NotNull @Valid StartEmailVerificationCommand command);
 
     /**
      * Uses an email-verification token: accepted once, while it has not expired and no newer token replaced it. The
@@ -98,7 +100,7 @@ public interface VerificationApi {
      * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
      */
     @NonNull
-    StartPasswordResetResult startPasswordReset(@NotNull @Valid StartPasswordResetCommand command);
+    StartChallengeResult startPasswordReset(@NotNull @Valid StartPasswordResetCommand command);
 
     /**
      * Uses a password-reset token: accepted once, while it has not expired and no newer reset token replaced it. The
@@ -117,6 +119,34 @@ public interface VerificationApi {
      */
     @NonNull
     UsePasswordResetResult usePasswordReset(@NotNull @Valid UsePasswordResetCommand command);
+
+    /**
+     * Issues an invite token for {@code command.inviteId()}, valid for {@code crateo.verification.invite.ttl} (7 days
+     * by default), and emails its link to {@code command.email()}. Earlier open tokens of the same invite stop working.
+     * Stored first, emailed after commit, and idempotent per key, as with {@code startPasswordReset}.
+     *
+     * @param command the invite, where to send the link, and the names the email shows
+     * @return the stored challenge and when its link expires
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the
+     *                                                             key was already used for a different command
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
+     */
+    @NonNull
+    StartChallengeResult startInvite(@NotNull @Valid StartInviteCommand command);
+
+    /**
+     * Uses an invite token once, like {@code usePasswordReset}: not idempotent, so a used link is refused every time.
+     *
+     * @param command the token
+     * @return the invite that may now be accepted
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code VERIFICATION_TOKEN_INVALID} when the
+     *                                                             token is unknown, expired, already used or replaced
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
+     */
+    @NonNull
+    UseInviteResult useInvite(@NotNull @Valid UseInviteCommand command);
 
     /**
      * Tells whether {@code query.token()} would be accepted now for {@code query.purpose()}, without using it, e.g.

@@ -2,16 +2,19 @@ package com.crateo.verification.core.service.impl;
 
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
+import static com.crateo.verification.core.VerificationTestFixtures.INVITE_TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
 import static com.crateo.verification.core.VerificationTestFixtures.PROPERTIES;
 import static com.crateo.verification.core.VerificationTestFixtures.RESET_TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
 import static com.crateo.verification.core.VerificationTestFixtures.TTL;
+import static com.crateo.verification.core.VerificationTestFixtures.inviteCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
 import static com.crateo.verification.core.constant.ChallengeConstants.DETAIL_TOKEN_INVALID;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_INVITE;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_VERIFY_EMAIL;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,13 +35,15 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.verification.api.VerificationErrorCode;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
-import com.crateo.verification.api.dto.result.StartPasswordResetResult;
+import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.api.enums.VerificationPurpose;
@@ -57,8 +62,8 @@ import org.mockito.InOrder;
  * Unit tests for {@code VerificationChallengeServiceImpl}: issuing replaces the user's open challenges of the same
  * purpose and stores the new one once per key; verifying and using a reset token find the open challenge by the
  * token's hash and use it with a conditional update, refusing an unknown token and one a concurrent call used first; a
- * reset token is never replayed, so a used one is refused every time; checking reports an open challenge's expiry and
- * nothing else.
+ * reset or invite token is never replayed, so a used one is refused every time; checking reports an open challenge's
+ * expiry and nothing else.
  */
 class VerificationChallengeServiceImplTest {
 
@@ -67,15 +72,18 @@ class VerificationChallengeServiceImplTest {
     private static final int REPLACED = 2;
     private static final String PURPOSE = VerificationPurpose.EMAIL_VERIFICATION.name();
     private static final String RESET_PURPOSE = VerificationPurpose.PASSWORD_RESET.name();
+    private static final String INVITE_PURPOSE = VerificationPurpose.INVITE.name();
 
     private final VerificationChallengeRepo verificationChallengeRepo = mock(VerificationChallengeRepo.class);
     private final CommandIdempotency commandIdempotency = mock(CommandIdempotency.class);
     private final VerificationChallengeServiceImpl verificationChallengeServiceImpl =
             new VerificationChallengeServiceImpl(CLOCK, PROPERTIES, verificationChallengeRepo, commandIdempotency);
     private final UUID userId = Ids.newId();
+    private final UUID inviteId = Ids.newId();
     private final UUID challengeId = Ids.newId();
     private final VerifyEmailCommand verifyCommand = new VerifyEmailCommand(IdempotencyKey.of(Ids.newId()), TOKEN);
     private final UsePasswordResetCommand useResetCommand = new UsePasswordResetCommand(TOKEN);
+    private final UseInviteCommand useInviteCommand = new UseInviteCommand(TOKEN);
 
     /**
      * Verifies the first {@code issueEmailVerification} runs under {@code OPERATION_START_EMAIL_VERIFICATION} and the
@@ -86,20 +94,20 @@ class VerificationChallengeServiceImplTest {
     void firstIssueReplacesOpenChallengesAndStoresTheNewOne() {
         StartEmailVerificationCommand command = startCommand(userId);
         runWork(OPERATION_START_EMAIL_VERIFICATION, command.idempotencyKey(), command,
-                StartEmailVerificationResult.class);
+                StartChallengeResult.class);
         when(verificationChallengeRepo.revokeOpen(NOW, userId, PURPOSE)).thenReturn(REPLACED);
 
-        StartEmailVerificationResult result =
+        StartChallengeResult result =
                 verificationChallengeServiceImpl.issueEmailVerification(challengeId, command, TOKEN_HASH);
 
-        assertThat(result).isEqualTo(new StartEmailVerificationResult(challengeId, NOW.plus(TTL)));
+        assertThat(result).isEqualTo(new StartChallengeResult(challengeId, NOW.plus(TTL)));
         InOrder order = inOrder(verificationChallengeRepo);
         order.verify(verificationChallengeRepo).revokeOpen(NOW, userId, PURPOSE);
         ArgumentCaptor<VerificationChallenge> saved = ArgumentCaptor.forClass(VerificationChallenge.class);
         order.verify(verificationChallengeRepo).save(saved.capture());
         VerificationChallenge challenge = saved.getValue();
         assertThat(challenge.getId()).isEqualTo(challengeId);
-        assertThat(challenge.getUserId()).isEqualTo(userId);
+        assertThat(challenge.getSubjectId()).isEqualTo(userId);
         assertThat(challenge.getPurpose()).isEqualTo(VerificationPurpose.EMAIL_VERIFICATION);
         assertThat(challenge.getTokenHash()).isEqualTo(TOKEN_HASH);
         assertThat(challenge.getCreatedAt()).isEqualTo(NOW);
@@ -113,11 +121,11 @@ class VerificationChallengeServiceImplTest {
     @Test
     void repeatIssueReturnsStoredResult() {
         StartEmailVerificationCommand command = startCommand(userId);
-        StartEmailVerificationResult stored = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
+        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(TTL));
         when(commandIdempotency.call(eq(OPERATION_START_EMAIL_VERIFICATION), eq(command.idempotencyKey()),
-                eq(command), eq(StartEmailVerificationResult.class), any())).thenReturn(stored);
+                eq(command), eq(StartChallengeResult.class), any())).thenReturn(stored);
 
-        StartEmailVerificationResult result =
+        StartChallengeResult result =
                 verificationChallengeServiceImpl.issueEmailVerification(challengeId, command, TOKEN_HASH);
 
         assertThat(result).isSameAs(stored);
@@ -187,12 +195,12 @@ class VerificationChallengeServiceImplTest {
     @Test
     void firstIssuePasswordResetReplacesOpenResetChallenges() {
         StartPasswordResetCommand command = resetCommand(userId);
-        runWork(OPERATION_START_PASSWORD_RESET, command.idempotencyKey(), command, StartPasswordResetResult.class);
+        runWork(OPERATION_START_PASSWORD_RESET, command.idempotencyKey(), command, StartChallengeResult.class);
 
-        StartPasswordResetResult result =
+        StartChallengeResult result =
                 verificationChallengeServiceImpl.issuePasswordReset(challengeId, command, TOKEN_HASH);
 
-        assertThat(result).isEqualTo(new StartPasswordResetResult(challengeId, NOW.plus(RESET_TTL)));
+        assertThat(result).isEqualTo(new StartChallengeResult(challengeId, NOW.plus(RESET_TTL)));
         InOrder order = inOrder(verificationChallengeRepo);
         order.verify(verificationChallengeRepo).revokeOpen(NOW, userId, RESET_PURPOSE);
         ArgumentCaptor<VerificationChallenge> saved = ArgumentCaptor.forClass(VerificationChallenge.class);
@@ -210,9 +218,9 @@ class VerificationChallengeServiceImplTest {
     @Test
     void repeatIssuePasswordResetReturnsStoredResult() {
         StartPasswordResetCommand command = resetCommand(userId);
-        StartPasswordResetResult stored = new StartPasswordResetResult(Ids.newId(), NOW.plus(RESET_TTL));
+        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(RESET_TTL));
         when(commandIdempotency.call(eq(OPERATION_START_PASSWORD_RESET), eq(command.idempotencyKey()),
-                eq(command), eq(StartPasswordResetResult.class), any())).thenReturn(stored);
+                eq(command), eq(StartChallengeResult.class), any())).thenReturn(stored);
 
         assertThat(verificationChallengeServiceImpl.issuePasswordReset(challengeId, command, TOKEN_HASH))
                 .isSameAs(stored);
@@ -273,6 +281,91 @@ class VerificationChallengeServiceImplTest {
         when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(NO_ROWS_CHANGED);
 
         assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.usePasswordReset(useResetCommand)));
+    }
+
+    /**
+     * Verifies the first {@code issueInvite} runs under {@code OPERATION_START_INVITE} and the command's key, closes
+     * only the invite's open invite challenges before storing the new one for the invite, and returns the new
+     * challenge's ID with an expiry one invite TTL from now.
+     */
+    @Test
+    void firstIssueInviteReplacesTheInvitesOpenChallenges() {
+        StartInviteCommand command = inviteCommand(inviteId);
+        runWork(OPERATION_START_INVITE, command.idempotencyKey(), command, StartChallengeResult.class);
+
+        StartChallengeResult result = verificationChallengeServiceImpl.issueInvite(challengeId, command, TOKEN_HASH);
+
+        assertThat(result).isEqualTo(new StartChallengeResult(challengeId, NOW.plus(INVITE_TTL)));
+        InOrder order = inOrder(verificationChallengeRepo);
+        order.verify(verificationChallengeRepo).revokeOpen(NOW, inviteId, INVITE_PURPOSE);
+        ArgumentCaptor<VerificationChallenge> saved = ArgumentCaptor.forClass(VerificationChallenge.class);
+        order.verify(verificationChallengeRepo).save(saved.capture());
+        VerificationChallenge challenge = saved.getValue();
+        assertThat(challenge.getId()).isEqualTo(challengeId);
+        assertThat(challenge.getSubjectId()).isEqualTo(inviteId);
+        assertThat(challenge.getPurpose()).isEqualTo(VerificationPurpose.INVITE);
+        assertThat(challenge.getTokenHash()).isEqualTo(TOKEN_HASH);
+        assertThat(challenge.getExpiresAt()).isEqualTo(NOW.plus(INVITE_TTL));
+    }
+
+    /**
+     * Verifies a repeated {@code issueInvite} returns the stored result and stores and replaces nothing.
+     */
+    @Test
+    void repeatIssueInviteReturnsStoredResult() {
+        StartInviteCommand command = inviteCommand(inviteId);
+        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(INVITE_TTL));
+        when(commandIdempotency.call(eq(OPERATION_START_INVITE), eq(command.idempotencyKey()),
+                eq(command), eq(StartChallengeResult.class), any())).thenReturn(stored);
+
+        assertThat(verificationChallengeServiceImpl.issueInvite(challengeId, command, TOKEN_HASH)).isSameAs(stored);
+        verifyNoInteractions(verificationChallengeRepo);
+    }
+
+    /**
+     * Verifies {@code useInvite} finds the open invite challenge by the token's hash, uses it by ID and returns its
+     * invite, without going through {@code CommandIdempotency}.
+     */
+    @Test
+    void useInviteUsesTheOpenInviteChallenge() {
+        stubFindOpen(INVITE_PURPOSE, new OpenChallenge(challengeId, inviteId, NOW.plus(INVITE_TTL)));
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(ONE_ROW);
+
+        UseInviteResult result = verificationChallengeServiceImpl.useInvite(useInviteCommand);
+
+        assertThat(result).isEqualTo(new UseInviteResult(inviteId));
+        verify(verificationChallengeRepo).consume(NOW, challengeId);
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies a used invite token is refused on the next call, so its link can never accept an invite twice.
+     */
+    @Test
+    void useInviteRefusesAUsedTokenEveryTime() {
+        when(verificationChallengeRepo.findOpen(eq(NOW), eq(INVITE_PURPOSE), aryEq(TOKEN_HASH)))
+                .thenReturn(Optional.of(new OpenChallenge(challengeId, inviteId, NOW.plus(INVITE_TTL))),
+                        Optional.empty());
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(ONE_ROW);
+        verificationChallengeServiceImpl.useInvite(useInviteCommand);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.useInvite(useInviteCommand)));
+        verify(verificationChallengeRepo).consume(NOW, challengeId);
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies an invite token with no open challenge is refused, looked up only as an invite token, so no other
+     * kind of token accepts an invite.
+     */
+    @Test
+    void useInviteRefusesATokenWithNoOpenInviteChallenge() {
+        stubFindOpen(INVITE_PURPOSE, null);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.useInvite(useInviteCommand)));
+        verify(verificationChallengeRepo, never()).findOpen(any(), eq(PURPOSE), any());
+        verify(verificationChallengeRepo, never()).findOpen(any(), eq(RESET_PURPOSE), any());
+        verify(verificationChallengeRepo, never()).consume(any(), any());
     }
 
     /**

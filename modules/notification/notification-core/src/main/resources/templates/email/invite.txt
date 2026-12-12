@@ -1,0 +1,8 @@
+Hello,
+
+[(${inviterName})] invited you to join [(${businessName})] on Crateo. Open this link to accept. It works once and
+expires after a few days:
+
+[(${inviteUrl})]
+
+If you weren't expecting this, you can ignore this email: nothing happens unless you accept.

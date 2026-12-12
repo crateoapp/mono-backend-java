@@ -3,7 +3,7 @@ package com.crateo.auth.core.entity;
 import static com.crateo.auth.core.AuthTestFixtures.BUSINESS_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.SignUpConstants.FIELD_BUSINESS_NAME;
+import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_NAME;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;

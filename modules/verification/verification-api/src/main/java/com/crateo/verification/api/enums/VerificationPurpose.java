@@ -9,5 +9,8 @@ public enum VerificationPurpose {
     EMAIL_VERIFICATION,
 
     /** The user may set a new password: sent on request, works once and only for a short time. */
-    PASSWORD_RESET
+    PASSWORD_RESET,
+
+    /** The holder may accept an invite to join a business: sent by a business, works once, for a few days. */
+    INVITE
 }

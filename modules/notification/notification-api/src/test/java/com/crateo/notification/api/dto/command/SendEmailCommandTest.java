@@ -3,7 +3,10 @@ package com.crateo.notification.api.dto.command;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_PARAMS;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_RECIPIENT;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_TEMPLATE;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_BUSINESS_NAME;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITER_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITE_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
@@ -117,6 +120,15 @@ class SendEmailCommandTest {
     void passwordResetNeedsFirstNameAndResetLink() {
         assertThat(EmailTemplate.PASSWORD_RESET.requiredParams())
                 .containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_RESET_URL);
+    }
+
+    /**
+     * Verifies {@code INVITE} needs the inviter's name, the business's name and the invite link.
+     */
+    @Test
+    void inviteNeedsNamesAndInviteLink() {
+        assertThat(EmailTemplate.INVITE.requiredParams())
+                .containsExactlyInAnyOrder(PARAM_INVITER_NAME, PARAM_BUSINESS_NAME, PARAM_INVITE_URL);
     }
 
     /**

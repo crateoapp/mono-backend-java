@@ -3,6 +3,7 @@ package com.crateo.verification.core.service.impl;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.verification.core.constant.ChallengeConstants.DETAIL_TOKEN_INVALID;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_INVITE;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_VERIFY_EMAIL;
 import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_COMMAND_IDEMPOTENCY;
@@ -12,13 +13,15 @@ import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.util.Sha256;
 import com.crateo.verification.api.VerificationErrorCode;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
-import com.crateo.verification.api.dto.result.StartPasswordResetResult;
+import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.api.enums.VerificationPurpose;
@@ -49,6 +52,7 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
     private final Clock clock;
     private final Duration emailVerificationTtl;
     private final Duration passwordResetTtl;
+    private final Duration inviteTtl;
     private final CommandIdempotency commandIdempotency;
     private final VerificationChallengeRepo verificationChallengeRepo;
 
@@ -69,34 +73,43 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
         this.clock = clock;
         this.emailVerificationTtl = properties.emailVerification().ttl();
         this.passwordResetTtl = properties.passwordReset().ttl();
+        this.inviteTtl = properties.invite().ttl();
         this.commandIdempotency = commandIdempotency;
         this.verificationChallengeRepo = verificationChallengeRepo;
     }
 
     @Override
     @VerificationTransactional
-    public StartEmailVerificationResult issueEmailVerification(
+    public StartChallengeResult issueEmailVerification(
             UUID challengeId,
             StartEmailVerificationCommand command,
             byte[] tokenHash
     ) {
         return commandIdempotency.call(OPERATION_START_EMAIL_VERIFICATION, command.idempotencyKey(), command,
-                StartEmailVerificationResult.class, () -> new StartEmailVerificationResult(challengeId,
+                StartChallengeResult.class, () -> new StartChallengeResult(challengeId,
                         store(emailVerificationTtl, command.userId(), tokenHash, challengeId,
                                 VerificationPurpose.EMAIL_VERIFICATION)));
     }
 
     @Override
     @VerificationTransactional
-    public StartPasswordResetResult issuePasswordReset(
+    public StartChallengeResult issuePasswordReset(
             UUID challengeId,
             StartPasswordResetCommand command,
             byte[] tokenHash
     ) {
         return commandIdempotency.call(OPERATION_START_PASSWORD_RESET, command.idempotencyKey(), command,
-                StartPasswordResetResult.class, () -> new StartPasswordResetResult(challengeId,
+                StartChallengeResult.class, () -> new StartChallengeResult(challengeId,
                         store(passwordResetTtl, command.userId(), tokenHash, challengeId,
                                 VerificationPurpose.PASSWORD_RESET)));
+    }
+
+    @Override
+    @VerificationTransactional
+    public StartChallengeResult issueInvite(UUID challengeId, StartInviteCommand command, byte[] tokenHash) {
+        return commandIdempotency.call(OPERATION_START_INVITE, command.idempotencyKey(), command,
+                StartChallengeResult.class, () -> new StartChallengeResult(challengeId,
+                        store(inviteTtl, command.inviteId(), tokenHash, challengeId, VerificationPurpose.INVITE)));
     }
 
     @Override
@@ -105,9 +118,9 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
         return commandIdempotency.call(OPERATION_VERIFY_EMAIL, command.idempotencyKey(), command,
                 VerifyEmailResult.class, () -> {
                     OpenChallenge challenge = consumeOpen(VerificationPurpose.EMAIL_VERIFICATION, command.token());
-                    log.info("Verified the email address of user {} with challenge {}", challenge.userId(),
+                    log.info("Verified the email address of user {} with challenge {}", challenge.subjectId(),
                             challenge.id());
-                    return new VerifyEmailResult(challenge.userId());
+                    return new VerifyEmailResult(challenge.subjectId());
                 });
     }
 
@@ -115,8 +128,16 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
     @VerificationTransactional
     public UsePasswordResetResult usePasswordReset(UsePasswordResetCommand command) {
         OpenChallenge challenge = consumeOpen(VerificationPurpose.PASSWORD_RESET, command.token());
-        log.info("Used password-reset challenge {} of user {}", challenge.id(), challenge.userId());
-        return new UsePasswordResetResult(challenge.userId());
+        log.info("Used password-reset challenge {} of user {}", challenge.id(), challenge.subjectId());
+        return new UsePasswordResetResult(challenge.subjectId());
+    }
+
+    @Override
+    @VerificationTransactional
+    public UseInviteResult useInvite(UseInviteCommand command) {
+        OpenChallenge challenge = consumeOpen(VerificationPurpose.INVITE, command.token());
+        log.info("Used invite challenge {} of invite {}", challenge.id(), challenge.subjectId());
+        return new UseInviteResult(challenge.subjectId());
     }
 
     @Override
@@ -129,11 +150,11 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
     }
 
     /**
-     * Closes user {@code userId}'s open challenges for {@code purpose} as replaced, then stores challenge
+     * Closes {@code subjectId}'s open challenges for {@code purpose} as replaced, then stores challenge
      * {@code challengeId} with {@code tokenHash}, expiring {@code ttl} from now.
      *
      * @param ttl         how long the new challenge's link works
-     * @param userId      the user the challenge is for
+     * @param subjectId   who the challenge is for: a user, or an invite
      * @param tokenHash   the SHA-256 of the token the caller will send
      * @param challengeId the new challenge's ID
      * @param purpose     what the token proves
@@ -141,17 +162,17 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
      */
     private Instant store(
             Duration ttl,
-            UUID userId,
+            UUID subjectId,
             byte[] tokenHash,
             UUID challengeId,
             VerificationPurpose purpose
     ) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(ttl);
-        int replaced = verificationChallengeRepo.revokeOpen(now, userId, purpose.name());
-        verificationChallengeRepo.save(new VerificationChallenge(challengeId, now, userId, expiresAt, tokenHash,
+        int replaced = verificationChallengeRepo.revokeOpen(now, subjectId, purpose.name());
+        verificationChallengeRepo.save(new VerificationChallenge(challengeId, now, subjectId, expiresAt, tokenHash,
                 purpose));
-        log.info("Issued challenge {} ({}) for user {}, replacing {} open", challengeId, purpose, userId, replaced);
+        log.info("Issued challenge {} ({}) for {}, replacing {} open", challengeId, purpose, subjectId, replaced);
         return expiresAt;
     }
 

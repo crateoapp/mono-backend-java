@@ -10,19 +10,19 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * The result of {@code VerificationApi.startPasswordReset}.
+ * The result of every {@code VerificationApi} start method.
  *
  * @param challengeId the ID of the stored challenge, for support and tracing
  * @param expiresAt   when the link stops working
  */
-public record StartPasswordResetResult(@NotNull UUID challengeId, @NotNull Instant expiresAt) {
+public record StartChallengeResult(@NotNull UUID challengeId, @NotNull Instant expiresAt) {
 
     /**
      * Validates the record.
      *
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when a component is null
      */
-    public StartPasswordResetResult {
+    public StartChallengeResult {
         Guards.requireNonNull(challengeId, FIELD_CHALLENGE_ID);
         Guards.requireNonNull(expiresAt, FIELD_EXPIRES_AT);
     }
