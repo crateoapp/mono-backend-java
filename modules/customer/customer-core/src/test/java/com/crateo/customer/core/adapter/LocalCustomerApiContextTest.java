@@ -26,7 +26,7 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 
 /**
  * Tests {@code LocalCustomerApi} and {@code BusinessServiceImpl} as Spring builds them: the adapter is registered only
- * in {@code local} mode, both beans check their arguments through method validation, and the Jakarta constraints on
+ * in {@code local} mode, both beans check every argument through method validation, and the Jakarta constraints on
  * {@code CreateBusinessCommand.name} agree with its constructor checks.
  */
 class LocalCustomerApiContextTest {
@@ -79,20 +79,51 @@ class LocalCustomerApiContextTest {
     }
 
     /**
+     * Verifies {@code getBusiness} rejects a {@code null} query through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void getBusinessRejectsNullQuery() {
+        runner.run(context -> {
+            CustomerApi customerApi = context.getBean(CustomerApi.class);
+            assertThatThrownBy(() -> customerApi.getBusiness(null)).isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
      * Verifies {@code BusinessServiceImpl.create} rejects a {@code null} command through method validation.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
     void serviceRejectsNullCommand() {
-        new ApplicationContextRunner()
+        serviceRunner().run(context -> {
+            BusinessService businessService = context.getBean(BusinessService.class);
+            assertThatThrownBy(() -> businessService.create(null)).isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code BusinessServiceImpl.get} rejects a {@code null} query through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void serviceRejectsNullQuery() {
+        serviceRunner().run(context -> {
+            BusinessService businessService = context.getBean(BusinessService.class);
+            assertThatThrownBy(() -> businessService.get(null)).isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Builds a context holding only a validated {@code BusinessServiceImpl} over mocks.
+     *
+     * @return the runner
+     */
+    private static ApplicationContextRunner serviceRunner() {
+        return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(BusinessServiceImpl.class,
-                        () -> new BusinessServiceImpl(CLOCK, mock(BusinessRepo.class), mock(CommandIdempotency.class)))
-                .run(context -> {
-                    BusinessService businessService = context.getBean(BusinessService.class);
-                    assertThatThrownBy(() -> businessService.create(null))
-                            .isInstanceOf(ConstraintViolationException.class);
-                });
+                        () -> new BusinessServiceImpl(CLOCK, mock(BusinessRepo.class), mock(CommandIdempotency.class)));
     }
 
     /**

@@ -1,4 +1,4 @@
-package com.crateo.customer.api.dto.result;
+package com.crateo.customer.api.dto.query;
 
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
@@ -12,18 +12,18 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code CreateBusinessResult}.
+ * Unit tests for {@code BusinessQuery}.
  */
-class CreateBusinessResultTest {
+class BusinessQueryTest {
 
     /**
-     * Verifies the result keeps its business ID.
+     * Verifies the query keeps its business ID.
      */
     @Test
     void keepsBusinessId() {
         UUID businessId = Ids.newId();
 
-        assertThat(new CreateBusinessResult(businessId).businessId()).isEqualTo(businessId);
+        assertThat(new BusinessQuery(businessId).businessId()).isEqualTo(businessId);
     }
 
     /**
@@ -32,7 +32,7 @@ class CreateBusinessResultTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void rejectsNullBusinessId() {
-        Throwable thrown = catchThrowable(() -> new CreateBusinessResult(null));
+        Throwable thrown = catchThrowable(() -> new BusinessQuery(null));
 
         assertThat(thrown).isInstanceOf(CrateoException.class)
                 .hasMessage(String.format(MSG_REQUIRED, FIELD_BUSINESS_ID));

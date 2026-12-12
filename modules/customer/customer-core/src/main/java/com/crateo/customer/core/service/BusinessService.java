@@ -1,7 +1,8 @@
 package com.crateo.customer.core.service;
 
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
-import com.crateo.customer.api.dto.result.CreateBusinessResult;
+import com.crateo.customer.api.dto.query.BusinessQuery;
+import com.crateo.customer.api.dto.result.BusinessResult;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -10,7 +11,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Creates businesses, the tenants.
+ * Creates and reads businesses, the tenants.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -25,12 +26,24 @@ public interface BusinessService {
      * the idempotency record is kept per tenant.
      *
      * @param command what to create
-     * @return the created business
+     * @return the created business's ID and stored name
      * @throws ConstraintViolationException when {@code command} is null or invalid
      * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the key was already used for
      *                                      a different command
      * @throws IllegalStateException        when no tenant scope is active
      */
     @NonNull
-    CreateBusinessResult create(@NotNull @Valid CreateBusinessCommand command);
+    BusinessResult create(@NotNull @Valid CreateBusinessCommand command);
+
+    /**
+     * Reads business {@code query.businessId()} by primary key in a read-only {@code @CustomerTransactional}
+     * transaction. The caller must already run in {@code TenantContext.callAs(query.businessId())}.
+     *
+     * @param query the business
+     * @return its ID and name
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     * @throws CrateoException              with {@code COMMON_NOT_FOUND} when no such business exists
+     */
+    @NonNull
+    BusinessResult get(@NotNull @Valid BusinessQuery query);
 }

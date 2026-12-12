@@ -14,12 +14,16 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
+import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
+import com.crateo.inventory.api.dto.result.FindActiveLocationsResult;
 import com.crateo.inventory.core.entity.Location;
 import com.crateo.inventory.core.enums.LocationType;
 import com.crateo.inventory.core.repo.LocationRepo;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -27,7 +31,8 @@ import org.mockito.stubbing.OngoingStubbing;
 
 /**
  * Unit tests for {@code LocationServiceImpl}: the first call stores the default location through
- * {@code CommandIdempotency}; a repeat returns the stored result without touching the repository.
+ * {@code CommandIdempotency}; a repeat returns the stored result without touching the repository; {@code findActive}
+ * wraps the repository's active IDs.
  */
 class LocationServiceImplTest {
 
@@ -74,6 +79,20 @@ class LocationServiceImplTest {
 
         assertThat(result).isSameAs(stored);
         verifyNoInteractions(locationRepo);
+    }
+
+    /**
+     * Verifies {@code findActive} passes the query's IDs to {@code findActiveIds} and wraps what it returns.
+     */
+    @Test
+    void findActiveReturnsTheActiveIds() {
+        UUID activeId = Ids.newId();
+        ActiveLocationsQuery query = new ActiveLocationsQuery(Ids.newId(), Set.of(activeId, Ids.newId()));
+        when(locationRepo.findActiveIds(query.locationIds())).thenReturn(Set.of(activeId));
+
+        FindActiveLocationsResult result = locationServiceImpl.findActive(query);
+
+        assertThat(result.locationIds()).containsExactly(activeId);
     }
 
     /**
