@@ -2,6 +2,7 @@ package com.crateo.auth.core.component;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,15 +18,17 @@ import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.scheduling.annotation.Async;
 
 /**
  * Unit tests for {@code VerificationEmailSender}, called directly (without the async proxy): the command it sends,
- * a new key per send, and a failure that is logged rather than thrown.
+ * a new key per send, the pool it names, and a failure that is logged rather than thrown.
  */
 class VerificationEmailSenderTest {
 
     private static final String UNAVAILABLE = "Verification is unavailable";
     private static final int TWO_SENDS = 2;
+    private static final String SEND = "send";
 
     private final VerificationApi verificationApi = mock(VerificationApi.class);
     private final VerificationEmailSender verificationEmailSender = new VerificationEmailSender(verificationApi);
@@ -51,6 +54,19 @@ class VerificationEmailSenderTest {
             assertThat(command.firstName()).isEqualTo(FIRST_NAME);
         });
         assertThat(commands.getFirst().idempotencyKey()).isNotEqualTo(commands.getLast().idempotencyKey());
+    }
+
+    /**
+     * Verifies {@code send} runs on the resend pool, apart from the sign-up pool.
+     *
+     * @throws NoSuchMethodException if {@code send} is renamed
+     */
+    @Test
+    void runsOnResendPool() throws NoSuchMethodException {
+        Async async = VerificationEmailSender.class.getMethod(SEND, UUID.class, String.class, String.class)
+                .getAnnotation(Async.class);
+
+        assertThat(async.value()).isEqualTo(AUTH_RESEND_EXECUTOR);
     }
 
     /**

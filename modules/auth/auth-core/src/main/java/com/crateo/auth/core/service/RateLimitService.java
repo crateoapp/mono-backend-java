@@ -67,7 +67,8 @@ public interface RateLimitService {
     /**
      * Takes {@code email}'s verification-email slot: one per {@code crateo.auth.email-verification.resend-cooldown},
      * taken atomically across every instance, so concurrent requests can't send two emails. When Redis fails, the
-     * slot counts as taken, as every other check here lets the request go ahead.
+     * slot counts as not taken, with a full cooldown to wait: unlike the checks above, which let the request go
+     * ahead, nothing would then limit the emails one address receives. The user asks again once Redis is back.
      *
      * @param email the normalised address
      * @return whether the slot was taken, and how long until the next one frees up

@@ -3,6 +3,7 @@ package com.crateo.auth.core.service.impl;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
+import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
@@ -31,6 +32,7 @@ import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.distributed.BucketProxy;
 import io.lettuce.core.RedisException;
 import java.time.Duration;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
@@ -173,14 +175,15 @@ class RateLimitServiceImplTest {
     }
 
     /**
-     * Verifies the resend slot counts as taken when Redis fails, as every other check lets the request go ahead.
+     * Verifies the resend slot counts as not taken, with a full cooldown to wait, when Redis fails: unlike the other
+     * checks, nothing would then limit the emails one address receives.
      */
     @Test
-    void resendSlotTakenWhenRedisFails() {
+    void resendSlotRefusedWhenRedisFails() {
         when(rateLimitBuckets.bucket(eq(RESEND_KEY), any(BucketConfiguration.class)))
                 .thenThrow(new RedisException(REDIS_DOWN));
 
-        assertThat(rateLimitService.reserveResend(EMAIL)).isEqualTo(new ResendSlot(true, RESEND_COOLDOWN));
+        assertThat(rateLimitService.reserveResend(EMAIL)).isEqualTo(new ResendSlot(false, RESEND_COOLDOWN));
     }
 
     /**
@@ -237,7 +240,8 @@ class RateLimitServiceImplTest {
         AuthProperties properties = mock(AuthProperties.class);
         when(properties.rateLimit()).thenReturn(
                 new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT));
-        when(properties.emailVerification()).thenReturn(new AuthProperties.EmailVerification(RESEND_COOLDOWN));
+        when(properties.emailVerification()).thenReturn(new AuthProperties.EmailVerification(RESEND_COOLDOWN,
+                boundProperties(Map.of()).emailVerification().executor()));
         return properties;
     }
 }

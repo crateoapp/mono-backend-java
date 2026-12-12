@@ -1,6 +1,6 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
 
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Sends a new verification link in the background, on the sign-up pool, so the request that asked for it answers in
+ * Sends a new verification link in the background, on the resend pool, so the request that asked for it answers in
  * the same time whether or not an email goes out: its timing never tells whether an account exists. When the pool is
  * full the send is dropped, and the user can ask again once the cooldown ends.
  */
@@ -39,14 +39,14 @@ public class VerificationEmailSender {
 
     /**
      * Has VerificationModule issue {@code userId} a new link and email it to {@code email}, under a new idempotency
-     * key, so earlier links stop working. Runs with no {@code TenantContext} scope, on the sign-up pool. A failure is
+     * key, so earlier links stop working. Runs with no {@code TenantContext} scope, on the resend pool. A failure is
      * logged, not thrown: nobody waits for the result, and the user can ask again.
      *
      * @param userId    the unverified user
      * @param email     the normalised address
      * @param firstName the first name the email greets
      */
-    @Async(AUTH_SIGN_UP_EXECUTOR)
+    @Async(AUTH_RESEND_EXECUTOR)
     public void send(@NotNull UUID userId, @NotBlank String email, @NotBlank String firstName) {
         try {
             verificationApi.startEmailVerification(new StartEmailVerificationCommand(IdempotencyKey.of(Ids.newId()),
