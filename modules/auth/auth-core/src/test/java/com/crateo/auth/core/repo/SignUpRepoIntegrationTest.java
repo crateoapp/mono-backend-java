@@ -26,8 +26,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Limit;
 
 /**
- * Runs {@code SignUpRepo}'s queries against the real auth schema: which sign-ups are due, and the claim and the
- * conditional updates a run makes, each refused once another run has moved the sign-up on.
+ * Runs {@code SignUpRepo}'s queries against the real auth schema: which sign-ups are due, the claim and the
+ * conditional updates a run makes, each refused once another run has moved the sign-up on, and the cleanup delete of
+ * old completed sign-ups.
  */
 @Tag(INTEGRATION)
 class SignUpRepoIntegrationTest {
@@ -38,6 +39,7 @@ class SignUpRepoIntegrationTest {
     private static final Duration LEASE = Duration.ofMinutes(2);
     private static final Duration RETRY_DELAY = Duration.ofMinutes(5);
     private static final Duration STEP = Duration.ofSeconds(1);
+    private static final Duration RETENTION = Duration.ofDays(30);
     private static final String EMAIL_FORMAT = "owner-%s@example.com";
     private static final String PARAM_ID = "id";
     private static final String PARAM_AT = "at";
@@ -220,6 +222,73 @@ class SignUpRepoIntegrationTest {
         assertThat(existsOpen(completed)).isFalse();
         assertThat(existsOpen(failed)).isFalse();
         assertThat(existsOpen(Ids.newId())).isFalse();
+    }
+
+    /**
+     * Verifies {@code deleteCompletedBefore} deletes only {@code COMPLETED} sign-ups aged past the cut-off, and keeps a
+     * completed one at the cut-off itself, plus old {@code FAILED} and open ones.
+     */
+    @Test
+    void deleteCompletedBeforeDeletesOnlyOldCompleted() {
+        Instant cutoff = NOW.minus(RETENTION);
+        UUID oldCompleted = signUpDueAt(cutoff.minus(STEP));
+        setStatus(oldCompleted, SignUpStatus.COMPLETED);
+        UUID atCutoff = signUpDueAt(cutoff);
+        setStatus(atCutoff, SignUpStatus.COMPLETED);
+        UUID oldFailed = signUpDueAt(cutoff.minus(STEP));
+        setStatus(oldFailed, SignUpStatus.FAILED);
+        UUID oldOpen = signUpDueAt(cutoff.minus(STEP));
+
+        int deleted = deleteCompletedBefore(LARGE_BATCH, cutoff);
+
+        assertThat(deleted).isEqualTo(ONE_ROW);
+        assertThat(exists(oldCompleted)).isFalse();
+        assertThat(exists(atCutoff)).isTrue();
+        assertThat(exists(oldFailed)).isTrue();
+        assertThat(exists(oldOpen)).isTrue();
+    }
+
+    /**
+     * Verifies {@code deleteCompletedBefore} deletes at most {@code limit} rows, oldest first, so a batch that falls
+     * short tells the job the task is done.
+     */
+    @Test
+    void deleteCompletedBeforeDeletesOldestFirstUpToLimit() {
+        Instant cutoff = NOW.minus(RETENTION);
+        UUID newer = signUpDueAt(cutoff.minus(STEP));
+        setStatus(newer, SignUpStatus.COMPLETED);
+        UUID oldest = signUpDueAt(cutoff.minus(STEP.multipliedBy(2)));
+        setStatus(oldest, SignUpStatus.COMPLETED);
+
+        int first = deleteCompletedBefore(ONE_ROW, cutoff);
+
+        assertThat(first).isEqualTo(ONE_ROW);
+        assertThat(exists(oldest)).isFalse();
+        assertThat(exists(newer)).isTrue();
+        assertThat(deleteCompletedBefore(LARGE_BATCH, cutoff)).isEqualTo(ONE_ROW);
+        assertThat(deleteCompletedBefore(LARGE_BATCH, cutoff)).isEqualTo(NO_ROWS_CHANGED);
+    }
+
+    /**
+     * Deletes up to {@code limit} {@code COMPLETED} sign-ups aged before {@code cutoff}.
+     *
+     * @param limit  the most rows to delete
+     * @param cutoff the age cut-off
+     * @return the rows deleted
+     */
+    private int deleteCompletedBefore(int limit, Instant cutoff) {
+        return moduleDatabase.inTransaction(() ->
+                signUpRepo.deleteCompletedBefore(limit, cutoff, SignUpStatus.COMPLETED.name()));
+    }
+
+    /**
+     * Checks whether sign-up {@code id} is still stored.
+     *
+     * @param id the sign-up
+     * @return {@code true} when the row exists
+     */
+    private boolean exists(UUID id) {
+        return moduleDatabase.inTransaction(() -> signUpRepo.existsById(id));
     }
 
     /**

@@ -8,6 +8,8 @@ import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COO
 import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_SECURE;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_CRON;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_ZONE;
+import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_SIGN_UP_RETENTION;
+import static com.crateo.auth.core.constant.CleanupConstants.MIN_SIGN_UP_RETENTION_DAYS;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.DEFAULT_RESEND_COOLDOWN;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.MIN_RESEND_COOLDOWN_SECONDS;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.SIGN_IN_URL_REGEX;
@@ -342,11 +344,13 @@ public record AuthProperties(
     }
 
     /**
-     * The nightly job that deletes expired refresh tokens and clears old client IPs.
+     * The nightly job that deletes expired refresh tokens, clears old client IPs and deletes old completed sign-ups.
      *
      * @param cron              when it runs
      * @param zone              the time zone of {@code cron}
      * @param auditIpRetention  how long a client IP stays in {@code security_audit_event}
+     * @param signUpRetention   how long a {@code COMPLETED} row stays in {@code sign_up}; {@code FAILED} and open rows
+     *                          are never deleted
      * @param batchSize         rows per statement, so one statement never holds its locks for long
      * @param maxBatchesPerRun  statements per table per run; whatever is left waits for the next run
      * @param lock              the job lock's TTL and retries, as for the retention job
@@ -356,6 +360,8 @@ public record AuthProperties(
             @DefaultValue(DEFAULT_CLEANUP_ZONE) @NotBlank String zone,
             @DefaultValue(DEFAULT_AUDIT_IP_RETENTION) @NotNull @DurationMin(days = MIN_AUDIT_IP_RETENTION_DAYS)
             Duration auditIpRetention,
+            @DefaultValue(DEFAULT_SIGN_UP_RETENTION) @NotNull @DurationMin(days = MIN_SIGN_UP_RETENTION_DAYS)
+            Duration signUpRetention,
             @DefaultValue(DEFAULT_RETENTION_BATCH_SIZE) @Min(MIN_RETENTION_BATCH_SIZE) @Max(MAX_RETENTION_BATCH_SIZE)
             int batchSize,
             @DefaultValue(DEFAULT_RETENTION_MAX_BATCHES) @Min(MIN_RETENTION_MAX_BATCHES) int maxBatchesPerRun,
