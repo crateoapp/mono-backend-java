@@ -6,12 +6,13 @@ import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
 import org.springframework.validation.annotation.Validated;
 
 /**
  * The sign-in protections of design doc §8: a token bucket per IP and scope, and a lockout per email after repeated
- * failures. Both answer with the same {@code COMMON_RATE_LIMITED}, and an email with no account is counted like any
- * other, so a lockout never reveals whether an account exists.
+ * failures; plus a token bucket of invites per business. All answer with the same {@code COMMON_RATE_LIMITED}, and an
+ * email with no account is counted like any other, so a lockout never reveals whether an account exists.
  *
  * <p>Redis is never the source of truth: when it is down or slower than {@code crateo.auth.rate-limit.redis-timeout},
  * the request goes ahead without the check and a warning is logged. Sign-in stays available, but is unprotected from
@@ -33,6 +34,17 @@ public interface RateLimitService {
      * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the bucket is empty
      */
     void requireIpAllowed(@NotNull RateLimitScope scope, @NotBlank String clientIp);
+
+    /**
+     * Takes one invite from {@code businessId}'s invite bucket, which holds
+     * {@code crateo.auth.rate-limit.invite-capacity} and refills over {@code invite-refill}. Keyed by business rather
+     * than IP, so a member can't spread invites over many addresses.
+     *
+     * @param businessId the inviting business
+     * @throws ConstraintViolationException when {@code businessId} is null
+     * @throws CrateoException              with {@code COMMON_RATE_LIMITED} when the bucket is empty
+     */
+    void requireInviteAllowed(@NotNull UUID businessId);
 
     /**
      * Takes one sign-in attempt from {@code email}'s bucket, before the password is checked. Taking it is atomic

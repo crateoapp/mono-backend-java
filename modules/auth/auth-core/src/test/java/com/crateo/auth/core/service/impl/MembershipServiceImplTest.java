@@ -1,6 +1,10 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
+import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
 import static com.crateo.auth.core.constant.UserConstants.ACCESS_CACHE_KEY_FORMAT;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
@@ -27,6 +31,7 @@ import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.auth.core.model.SessionAccess;
+import com.crateo.auth.core.model.SessionUser;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.MembershipRepo;
 import com.crateo.platform.contracts.id.Ids;
@@ -47,7 +52,7 @@ import tools.jackson.core.type.TypeReference;
 /**
  * Unit tests for {@code MembershipServiceImpl} over stubbed repositories and a stubbed generational cache: grouping
  * grants into the {@code acl} shape, each cache outcome (disabled, hit, miss with or without a write-back,
- * unavailable), the session access read with the user's authorization version, and eviction.
+ * unavailable), the session access read with the user's authorization version and identity, and eviction.
  */
 class MembershipServiceImplTest {
 
@@ -160,16 +165,17 @@ class MembershipServiceImplTest {
 
     /**
      * Verifies {@code sessionAccess} builds the access token's content from the business's roles and the user's
-     * authorization version.
+     * authorization version and identity.
      */
     @Test
     void sessionAccessBuildsFromAccess() {
-        when(appUserRepo.findAuthVersionById(userId)).thenReturn(Optional.of(AUTH_VERSION));
+        when(appUserRepo.findSessionUserById(userId)).thenReturn(Optional.of(sessionUser()));
         stubGrants();
 
         Optional<SessionAccess> session = membershipService(false).sessionAccess(userId, tenantId);
 
-        assertThat(session).contains(new SessionAccess(userId, tenantId, access.get(businessId), AUTH_VERSION));
+        assertThat(session)
+                .contains(new SessionAccess(userId, tenantId, access.get(businessId), AUTH_VERSION, identity()));
     }
 
     /**
@@ -177,7 +183,7 @@ class MembershipServiceImplTest {
      */
     @Test
     void sessionAccessEmptyForUnknownUser() {
-        when(appUserRepo.findAuthVersionById(userId)).thenReturn(Optional.empty());
+        when(appUserRepo.findSessionUserById(userId)).thenReturn(Optional.empty());
 
         assertThat(membershipService(false).sessionAccess(userId, tenantId)).isEmpty();
         verifyNoInteractions(membershipRepo);
@@ -188,7 +194,7 @@ class MembershipServiceImplTest {
      */
     @Test
     void sessionAccessEmptyWithoutRoleInBusiness() {
-        when(appUserRepo.findAuthVersionById(userId)).thenReturn(Optional.of(AUTH_VERSION));
+        when(appUserRepo.findSessionUserById(userId)).thenReturn(Optional.of(sessionUser()));
         when(membershipRepo.findGrants(userId, ACTIVE)).thenReturn(List.of(
                 new MembershipGrant(otherBusinessId, otherLocationId, Role.MANAGER.name())));
 
@@ -228,6 +234,16 @@ class MembershipServiceImplTest {
                 new MembershipGrant(businessId, ALL_LOCATIONS_ID, Role.OWNER.name()),
                 new MembershipGrant(businessId, locationId, Role.SALES.name()),
                 new MembershipGrant(otherBusinessId, otherLocationId, Role.MANAGER.name())));
+    }
+
+    /**
+     * Returns the user as {@code AppUserRepo.findSessionUserById} reads them: {@code AUTH_VERSION} and
+     * {@code identity()}.
+     *
+     * @return the session user
+     */
+    private static SessionUser sessionUser() {
+        return new SessionUser(AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL);
     }
 
     /**

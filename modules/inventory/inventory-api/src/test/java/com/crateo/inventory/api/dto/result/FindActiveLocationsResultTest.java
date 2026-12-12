@@ -37,10 +37,11 @@ class FindActiveLocationsResultTest {
 
         FindActiveLocationsResult result = new FindActiveLocationsResult(locationIds);
         locationIds.add(Ids.newId());
+        Set<UUID> kept = result.locationIds();
+        UUID extra = Ids.newId();
 
-        assertThat(result.locationIds()).containsExactly(locationId);
-        assertThatThrownBy(() -> result.locationIds().add(Ids.newId()))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThat(kept).containsExactly(locationId);
+        assertThatThrownBy(() -> kept.add(extra)).isInstanceOf(UnsupportedOperationException.class);
     }
 
     /**

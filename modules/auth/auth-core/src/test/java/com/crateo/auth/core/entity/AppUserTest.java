@@ -4,6 +4,7 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
@@ -27,7 +28,6 @@ import org.junit.jupiter.api.Test;
 class AppUserTest {
 
     private static final String BLANK = " ";
-    private static final String OTHER_NAMES = "Chiamaka";
 
     private final UUID id = Ids.newId();
 

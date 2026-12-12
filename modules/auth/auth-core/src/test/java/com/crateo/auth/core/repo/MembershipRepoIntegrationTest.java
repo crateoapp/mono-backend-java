@@ -25,14 +25,15 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code MembershipRepo}'s grant query against the real auth schema: only {@code ACTIVE} memberships of the
- * given user, with at least one role, across every business in the system scope and only one business in that
- * business's tenant scope.
+ * Runs {@code MembershipRepo}'s queries against the real auth schema: grants of only {@code ACTIVE} memberships of
+ * the given user, with at least one role, across every business in the system scope and only one business in that
+ * business's tenant scope; and the status of an email's membership in one business.
  */
 @Tag(INTEGRATION)
 class MembershipRepoIntegrationTest {
 
     private static final String OTHER_EMAIL = "someone.else@example.com";
+    private static final String UNKNOWN_EMAIL = "nobody@example.com";
     private static final String DEACTIVATE_JPQL = "UPDATE Membership m SET m.status = :status WHERE m.id = :id";
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ID = "id";
@@ -109,6 +110,25 @@ class MembershipRepoIntegrationTest {
                 () -> membershipRepo.findGrants(userId, ACTIVE));
 
         assertThat(grants).containsExactly(new MembershipGrant(businessId, locationId, Role.ACCOUNTANT.name()));
+    }
+
+    /**
+     * {@code findStatusByEmail} returns the status of the email's membership in the business, whether active or
+     * deactivated, and empty for another business or an email with no account.
+     */
+    @Test
+    void findStatusByEmailReadsAnyStatus() {
+        saveMembership(userId, businessId);
+        deactivate(saveMembership(otherUserId, businessId));
+
+        assertThat(moduleDatabase.inTransaction(() -> membershipRepo.findStatusByEmail(EMAIL, businessId)))
+                .contains(ACTIVE);
+        assertThat(moduleDatabase.inTransaction(() -> membershipRepo.findStatusByEmail(OTHER_EMAIL, businessId)))
+                .contains(MembershipStatus.DEACTIVATED.name());
+        assertThat(moduleDatabase.inTransaction(() -> membershipRepo.findStatusByEmail(EMAIL, otherBusinessId)))
+                .isEmpty();
+        assertThat(moduleDatabase.inTransaction(() -> membershipRepo.findStatusByEmail(UNKNOWN_EMAIL, businessId)))
+                .isEmpty();
     }
 
     /**

@@ -1,13 +1,16 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
+import static com.crateo.auth.core.AuthTestFixtures.BUSINESS_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL_SETTING;
+import static com.crateo.auth.core.AuthTestFixtures.appUser;
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_TOKEN_LENGTH;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -79,8 +82,9 @@ class EmailVerificationValidationTest {
     void resendRefusesInvalidArguments() {
         runner().run(context -> {
             VerificationResendService verificationResendService = context.getBean(VerificationResendService.class);
-            AppUserModel user = new AppUserModel(Ids.newId(), PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
-            AppUserModel nameless = new AppUserModel(Ids.newId(), PASSWORD_HASH, AUTH_VERSION, BLANK, null);
+            AppUserModel user = appUser(Ids.newId(), null);
+            AppUserModel nameless = new AppUserModel(Ids.newId(), PASSWORD_HASH, AUTH_VERSION, BLANK, LAST_NAME, null,
+                    EMAIL, null);
 
             assertRefused(() -> verificationResendService.resend(BLANK, CLIENT_IP));
             assertRefused(() -> verificationResendService.resend(EMAIL, BLANK));
@@ -95,7 +99,8 @@ class EmailVerificationValidationTest {
     }
 
     /**
-     * Verifies {@code reserveResend} and {@code restartResendCooldown} refuse a blank email before Redis is reached.
+     * Verifies {@code reserveResend} and {@code restartResendCooldown} refuse a blank email, and
+     * {@code requireInviteAllowed} a null business, before Redis is reached.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
@@ -105,13 +110,14 @@ class EmailVerificationValidationTest {
 
             assertRefused(() -> validatedRateLimitService.reserveResend(BLANK));
             assertRefused(() -> validatedRateLimitService.restartResendCooldown(null));
+            assertRefused(() -> validatedRateLimitService.requireInviteAllowed(null));
             verifyNoInteractions(rateLimitBuckets);
         });
     }
 
     /**
-     * Verifies {@code send} and {@code sendAccountExists} refuse a null user, a blank email and a blank first name
-     * before VerificationModule is reached.
+     * Verifies {@code send} and {@code sendAccountExists} refuse a null user, a blank email and a blank first name,
+     * and {@code sendInvite} a null invite or any blank text, before VerificationModule is reached.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
@@ -125,6 +131,10 @@ class EmailVerificationValidationTest {
             assertRefused(() -> verificationEmailSender.sendAccountExists(null, EMAIL, FIRST_NAME));
             assertRefused(() -> verificationEmailSender.sendAccountExists(Ids.newId(), BLANK, FIRST_NAME));
             assertRefused(() -> verificationEmailSender.sendAccountExists(Ids.newId(), EMAIL, BLANK));
+            assertRefused(() -> verificationEmailSender.sendInvite(null, EMAIL, FIRST_NAME, BUSINESS_NAME));
+            assertRefused(() -> verificationEmailSender.sendInvite(Ids.newId(), BLANK, FIRST_NAME, BUSINESS_NAME));
+            assertRefused(() -> verificationEmailSender.sendInvite(Ids.newId(), EMAIL, BLANK, BUSINESS_NAME));
+            assertRefused(() -> verificationEmailSender.sendInvite(Ids.newId(), EMAIL, FIRST_NAME, BLANK));
             verifyNoInteractions(verificationApi);
         });
     }

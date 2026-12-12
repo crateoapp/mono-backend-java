@@ -17,7 +17,8 @@ import java.time.Duration;
 public record ResendSlot(boolean taken, @NotNull Duration untilNext) {
 
     /**
-     * Checks {@code untilNext}: built with {@code new}, so Bean Validation never runs on it.
+     * Checks {@code untilNext}. Bean Validation doesn't run when a record is built, so this check makes sure no
+     * invalid {@code ResendSlot} exists.
      *
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
      *                                                             {@code untilNext} is null

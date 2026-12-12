@@ -1,6 +1,7 @@
 package com.crateo.verification.api.dto.command;
 
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
+import static com.crateo.platform.contracts.Constants.FIELD_FIRST_NAME;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
@@ -8,7 +9,6 @@ import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_FIRST_NAME;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.START_EMAIL_VERIFICATION_COMMAND_TO_STRING_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;

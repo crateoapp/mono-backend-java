@@ -83,6 +83,11 @@ public final class SecurityConstants {
     public static final String FIELD_CLOCK_SKEW = "clockSkew";
     public static final String FIELD_CLOCK = "clock";
 
+    /* ---------- Log-safe text ---------- */
+    /** {@code CrateoPrincipal.toString}: IDs and access only; the names and email are left out. */
+    public static final String PRINCIPAL_TO_STRING_FORMAT =
+            "CrateoPrincipal[userId=%s, tenant=%s, acl=%s, authVersion=%d]";
+
     /**
      * Not instantiable.
      */

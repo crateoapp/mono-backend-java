@@ -18,8 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code NewSignUp}: the checks its constructor makes, since Bean Validation never runs on it, and the
- * {@code toString} that hides the business name and the password hash.
+ * Unit tests for {@code NewSignUp}: the checks its constructor makes, since Bean Validation doesn't run when it is
+ * built, and the {@code toString} that hides the business name and the password hash.
  */
 class NewSignUpTest {
 

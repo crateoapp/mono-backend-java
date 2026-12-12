@@ -9,6 +9,7 @@ import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
+import static com.crateo.auth.core.AuthTestFixtures.appUser;
 import static com.crateo.auth.core.AuthTestFixtures.properties;
 import static com.crateo.auth.core.constant.PasswordConstants.DETAIL_SIGN_IN_BUSY;
 import static com.crateo.auth.core.constant.PasswordResetConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
@@ -98,7 +99,7 @@ class PasswordResetServiceImplTest {
     private final UUID userId = Ids.newId();
     private final String authVersionKey = String.format(CACHE_KEY_FORMAT, CACHE_KEY_PREFIX,
             String.format(AUTH_VERSION_KEY_FORMAT, userId));
-    private final AppUserModel user = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
+    private final AppUserModel user = appUser(userId, null);
 
     /**
      * Verifies a request with a free slot, after the IP check, emails the normalised address's owner a link from the

@@ -3,10 +3,10 @@ package com.crateo.verification.api.dto.command;
 import static com.crateo.platform.contracts.Constants.EMAIL_PATTERN;
 import static com.crateo.platform.contracts.Constants.EMAIL_REGEX;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
+import static com.crateo.platform.contracts.Constants.FIELD_FIRST_NAME;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_FIRST_NAME;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.START_PASSWORD_RESET_COMMAND_TO_STRING_FORMAT;
 

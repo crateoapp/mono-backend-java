@@ -3,17 +3,18 @@ package com.crateo.auth.core.model;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_LAST_NAME;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_OTHER_NAMES;
 import static com.crateo.auth.core.constant.UserConstants.MAX_LAST_NAME_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.MAX_OTHER_NAMES_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.USER_IDENTITY_TO_STRING_FORMAT;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
+import static com.crateo.platform.contracts.Constants.FIELD_FIRST_NAME;
+import static com.crateo.platform.contracts.Constants.FIELD_LAST_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_INVALID_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_FIRST_NAME;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,15 +22,14 @@ import com.crateo.auth.core.util.Emails;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code UserIdentity}: the checks its constructor makes, since Bean Validation never runs on it, and
- * the masked {@code toString}.
+ * Unit tests for {@code UserIdentity}: the checks its constructor makes, since Bean Validation doesn't run when it is
+ * built, and the masked {@code toString}.
  */
 class UserIdentityTest {
 
     private static final String BLANK = " ";
     private static final String NAME_LETTER = "a";
     private static final String NOT_AN_EMAIL = "not-an-email";
-    private static final String OTHER_NAMES = "Chiamaka";
 
     /**
      * Verifies a blank first or last name, or a blank or misshapen email, is refused.

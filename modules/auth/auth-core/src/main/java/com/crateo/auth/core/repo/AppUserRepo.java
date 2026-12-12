@@ -4,6 +4,7 @@ import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
 import com.crateo.auth.core.model.PasswordChange;
+import com.crateo.auth.core.model.SessionUser;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -23,7 +24,8 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
     @Query("""
             SELECT NEW com.crateo.auth.core.model.AppUserModel
-                (u.id, u.passwordHash, u.authVersion, u.firstName, u.emailVerifiedAt)
+                (u.id, u.passwordHash, u.authVersion, u.firstName, u.lastName, u.otherNames, u.email,
+                u.emailVerifiedAt)
             FROM
                 AppUser u
             WHERE
@@ -43,14 +45,14 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
     @AuthTransactional(readOnly = true)
     @Query("""
-            SELECT
-                u.authVersion
+            SELECT NEW com.crateo.auth.core.model.SessionUser
+                (u.authVersion, u.firstName, u.lastName, u.otherNames, u.email)
             FROM
                 AppUser u
             WHERE
                 u.id = :userId
         """)
-    Optional<Long> findAuthVersionById(@Param("userId") UUID userId);
+    Optional<SessionUser> findSessionUserById(@Param("userId") UUID userId);
 
     @AuthTransactional
     @Modifying

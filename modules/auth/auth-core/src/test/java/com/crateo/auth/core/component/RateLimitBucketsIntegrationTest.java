@@ -121,7 +121,8 @@ class RateLimitBucketsIntegrationTest {
     private static AuthProperties properties() {
         AuthProperties properties = mock(AuthProperties.class);
         when(properties.rateLimit()).thenReturn(
-                new AuthProperties.RateLimit(CAPACITY, REFILL_PERIOD, CAPACITY, REFILL_PERIOD, REDIS_TIMEOUT));
+                new AuthProperties.RateLimit(CAPACITY, REFILL_PERIOD, CAPACITY, REFILL_PERIOD, REDIS_TIMEOUT, CAPACITY,
+                        REFILL_PERIOD));
         return properties;
     }
 }

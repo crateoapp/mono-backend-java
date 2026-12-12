@@ -4,6 +4,9 @@ import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_ACL;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.EMAIL;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.FIRST_NAME;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.LAST_NAME;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.AUDIENCE;
 import static com.crateo.platform.security.testsupport.SecurityTestConstants.ISSUER;
 
@@ -23,6 +26,7 @@ import java.time.Instant;
 import java.util.Date;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 
 /**
  * Signs access tokens the way AuthModule will: RS256 with a {@code kid}, and the Crateo claims. Also serves as the
@@ -57,8 +61,8 @@ public final class TestTokens {
     }
 
     /**
-     * Returns the claims of a valid token for {@code userId} at {@code businessId} as owner everywhere, issued now
-     * and expiring in 15 minutes.
+     * Returns the claims of a valid token for {@code userId} at {@code businessId} as owner everywhere, with the
+     * fixture names and email, issued now and expiring in 15 minutes.
      *
      * @param userId     the {@code sub}
      * @param businessId the {@code bid}
@@ -74,7 +78,10 @@ public final class TestTokens {
                 .expirationTime(Date.from(now.plus(LIFETIME)))
                 .claim(CLAIM_BUSINESS_ID, businessId.toString())
                 .claim(CLAIM_ACL, Map.of(ALL_LOCATIONS, Role.OWNER.name()))
-                .claim(CLAIM_AUTH_VERSION, AUTH_VERSION);
+                .claim(CLAIM_AUTH_VERSION, AUTH_VERSION)
+                .claim(StandardClaimNames.GIVEN_NAME, FIRST_NAME)
+                .claim(StandardClaimNames.FAMILY_NAME, LAST_NAME)
+                .claim(StandardClaimNames.EMAIL, EMAIL);
     }
 
     /**

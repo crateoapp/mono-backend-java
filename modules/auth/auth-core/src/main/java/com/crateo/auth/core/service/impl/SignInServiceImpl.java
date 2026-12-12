@@ -210,7 +210,7 @@ public class SignInServiceImpl implements SignInService {
         }
         Map.Entry<UUID, Map<String, Role>> only = access.entrySet().iterator().next();
         SessionAccess session = new SessionAccess(user.id(), TenantId.of(only.getKey()), only.getValue(),
-                user.authVersion());
+                user.authVersion(), user.identity());
         IssuedTokens tokens = sessionService.start(session);
         audit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, user.id(), only.getKey(), clientIp);
         return new SignedIn(tokens);

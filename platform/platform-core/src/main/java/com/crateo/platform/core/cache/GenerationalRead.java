@@ -38,7 +38,8 @@ public sealed interface GenerationalRead<T> {
     record Hit<T>(@NotNull T value) implements GenerationalRead<T> {
 
         /**
-         * Checks {@code value}. Built with {@code new}, so Bean Validation never runs here; this check does.
+         * Checks {@code value}. Bean Validation doesn't run when a record is built, so this check makes sure no
+         * invalid {@code Hit} exists.
          *
          * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is null
          */
@@ -56,7 +57,8 @@ public sealed interface GenerationalRead<T> {
     record Miss<T>(@PositiveOrZero long generation) implements GenerationalRead<T> {
 
         /**
-         * Checks {@code generation}. Built with {@code new}, so Bean Validation never runs here; this check does.
+         * Checks {@code generation}. Bean Validation doesn't run when a record is built, so this check makes sure no
+         * invalid {@code Miss} exists.
          *
          * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code generation} is negative
          */

@@ -8,12 +8,15 @@ import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.SessionAccess;
+import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.auth.core.service.AccessTokenService;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import org.apache.commons.lang3.StringUtils;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.stereotype.Service;
 
@@ -50,6 +53,7 @@ public class AccessTokenServiceImpl implements AccessTokenService {
     public IssuedToken issue(SessionAccess access) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(ttl);
+        UserIdentity identity = access.identity();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .audience(List.of(audience))
@@ -60,6 +64,14 @@ public class AccessTokenServiceImpl implements AccessTokenService {
                 .claim(CLAIM_BUSINESS_ID, access.tenantId().toString())
                 .claim(CLAIM_ACL, access.acl())
                 .claim(CLAIM_AUTH_VERSION, access.authVersion())
+                .claim(StandardClaimNames.GIVEN_NAME, identity.firstName())
+                .claim(StandardClaimNames.FAMILY_NAME, identity.lastName())
+                .claim(StandardClaimNames.EMAIL, identity.email())
+                .claims(all -> {
+                    if (StringUtils.isNotBlank(identity.otherNames())) {
+                        all.put(StandardClaimNames.MIDDLE_NAME, identity.otherNames());
+                    }
+                })
                 .build();
         return new IssuedToken(jwtSigner.sign(claims), expiresAt);
     }

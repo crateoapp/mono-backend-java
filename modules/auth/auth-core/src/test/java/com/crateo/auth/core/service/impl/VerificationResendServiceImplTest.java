@@ -1,12 +1,11 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
-import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
+import static com.crateo.auth.core.AuthTestFixtures.appUser;
 import static com.crateo.auth.core.constant.SignUpConstants.OPEN_STATUSES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -69,8 +68,8 @@ class VerificationResendServiceImplTest {
             accountExistsEmailSender);
 
     private final UUID userId = Ids.newId();
-    private final AppUserModel unverified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
-    private final AppUserModel verified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, NOW);
+    private final AppUserModel unverified = appUser(userId, null);
+    private final AppUserModel verified = appUser(userId, NOW);
 
     /**
      * Verifies a sign-in with a free slot and a finished sign-up sends a new link, in the system scope, answers sent

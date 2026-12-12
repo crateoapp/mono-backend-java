@@ -28,3 +28,9 @@ databaseChangeLog:
   - include:
       file: changes/007-create-sign-up.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/008-create-invitation.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/009-create-invitation-role.yaml
+      relativeToChangelogFile: true

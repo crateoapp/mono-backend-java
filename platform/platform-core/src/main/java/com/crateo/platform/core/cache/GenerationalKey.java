@@ -20,7 +20,8 @@ import jakarta.validation.constraints.Pattern;
 public record GenerationalKey(@NotBlank @Pattern(regexp = GENERATIONAL_KEY_REGEX) String value) {
 
     /**
-     * Checks {@code value}. A record is built with {@code new}, so Bean Validation never runs here; these checks do.
+     * Checks {@code value}. Bean Validation doesn't run when a record is built, so these checks make sure no invalid
+     * {@code GenerationalKey} exists.
      *
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code value} is blank, not of the form
      *                         {@code crateo:<module>:cache:<key>}, has a glob character, or ends in a {@code gen}

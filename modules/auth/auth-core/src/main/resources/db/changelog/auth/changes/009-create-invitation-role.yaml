@@ -1,0 +1,56 @@
+# Creates invitation_role: a role an invite gives at one location, or at every location. As in membership_role,
+# every location is stored as the all-zero UUID rather than NULL, so accepting copies the rows unchanged.
+databaseChangeLog:
+  - changeSet:
+      id: auth-009-create-invitation-role
+      author: crateo
+      comment: >-
+        Rollback drops the table and every invite's roles in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: invitation_role
+      changes:
+        - createTable:
+            tableName: invitation_role
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: invitation_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_invitation_role_invitation
+                    references: invitation(id)
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: location_id
+                  type: BINARY(16)
+                  remarks: the all-zero UUID means every location
+                  constraints:
+                    nullable: false
+              - column:
+                  name: role
+                  type: VARCHAR(64)
+                  remarks: OWNER, MANAGER, SALES, PROCUREMENT or ACCOUNTANT
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: invitation_role
+            constraintName: ux_invitation_role_location
+            columnNames: invitation_id, location_id
+      rollback:
+        - dropTable:
+            tableName: invitation_role

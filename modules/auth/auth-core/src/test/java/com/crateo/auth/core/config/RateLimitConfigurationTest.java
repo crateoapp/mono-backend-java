@@ -93,7 +93,7 @@ class RateLimitConfigurationTest {
     private RedisClient build() {
         AuthProperties properties = mock(AuthProperties.class);
         when(properties.rateLimit()).thenReturn(
-                new AuthProperties.RateLimit(CAPACITY, PERIOD, CAPACITY, PERIOD, REDIS_TIMEOUT));
+                new AuthProperties.RateLimit(CAPACITY, PERIOD, CAPACITY, PERIOD, REDIS_TIMEOUT, CAPACITY, PERIOD));
         return rateLimitConfiguration.authRateLimitRedisClient(details, new DataRedisProperties(), properties);
     }
 }

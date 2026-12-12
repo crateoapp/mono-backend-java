@@ -15,11 +15,13 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.core.convert.converter.Converter;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
@@ -27,8 +29,9 @@ import org.springframework.stereotype.Component;
 
 /**
  * Turns an access token whose signature, issuer, audience and lifetime have already been checked into a
- * {@code CrateoAuthentication}: reads {@code sub}, {@code bid}, {@code acl} and {@code av}, then refuses the token if
- * AuthModule has revoked it. A missing or malformed claim is a bad token ({@code 401}), never a server error.
+ * {@code CrateoAuthentication}: reads {@code sub}, {@code bid}, {@code acl}, {@code av} and the user's names and email,
+ * then refuses the token if AuthModule has revoked it. A missing or malformed claim is a bad token ({@code 401}),
+ * never a server error.
  *
  * <p>A class, not a record: it is a service, and a record would expose its {@code AuthVersionCheck} through an accessor
  * and give it meaningless {@code equals} and {@code toString}. Registered only in a servlet web application, like
@@ -77,7 +80,10 @@ public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthentication
     private static CrateoPrincipal principalOf(Jwt jwt) {
         try {
             return new CrateoPrincipal(uuidClaim(jwt, JwtClaimNames.SUB),
-                    TenantId.of(uuidClaim(jwt, CLAIM_BUSINESS_ID)), acl(jwt), authVersion(jwt));
+                    TenantId.of(uuidClaim(jwt, CLAIM_BUSINESS_ID)), acl(jwt), authVersion(jwt),
+                    stringClaim(jwt, StandardClaimNames.GIVEN_NAME), stringClaim(jwt, StandardClaimNames.FAMILY_NAME),
+                    optionalStringClaim(jwt, StandardClaimNames.MIDDLE_NAME),
+                    stringClaim(jwt, StandardClaimNames.EMAIL));
         } catch (IllegalArgumentException | CrateoException e) {
             log.atWarn().setMessage("Rejected a signed token with invalid claims: {}").addArgument(e::getMessage).log();
             throw new InvalidBearerTokenException(MSG_INVALID_CLAIMS, e);
@@ -98,6 +104,37 @@ public class CrateoJwtConverter implements Converter<Jwt, AbstractAuthentication
             throw new IllegalArgumentException(String.format(MSG_MISSING_CLAIM, name));
         }
         return value;
+    }
+
+    /**
+     * Reads claim {@code name} as text, which must be present.
+     *
+     * @param jwt  the access token
+     * @param name the claim name
+     * @return the text
+     * @throws IllegalArgumentException when the claim is absent or not text
+     */
+    private static String stringClaim(Jwt jwt, String name) {
+        if (requireClaim(jwt, name) instanceof String text) {
+            return text;
+        }
+        throw new IllegalArgumentException(String.format(MSG_MALFORMED_CLAIM, name));
+    }
+
+    /**
+     * Reads claim {@code name} as text, or {@code null} when the token leaves it out.
+     *
+     * @param jwt  the access token
+     * @param name the claim name
+     * @return the text, or {@code null}
+     * @throws IllegalArgumentException when the claim is present but not text
+     */
+    private static @Nullable String optionalStringClaim(Jwt jwt, String name) {
+        return switch (jwt.getClaims().get(name)) {
+            case null -> null;
+            case String text -> text;
+            default -> throw new IllegalArgumentException(String.format(MSG_MALFORMED_CLAIM, name));
+        };
     }
 
     /**

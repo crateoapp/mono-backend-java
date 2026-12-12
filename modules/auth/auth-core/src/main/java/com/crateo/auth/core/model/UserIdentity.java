@@ -1,6 +1,5 @@
 package com.crateo.auth.core.model;
 
-import static com.crateo.auth.core.constant.UserConstants.FIELD_LAST_NAME;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_OTHER_NAMES;
 import static com.crateo.auth.core.constant.UserConstants.MAX_LAST_NAME_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.MAX_OTHER_NAMES_LENGTH;
@@ -8,8 +7,9 @@ import static com.crateo.auth.core.constant.UserConstants.USER_IDENTITY_TO_STRIN
 import static com.crateo.platform.contracts.Constants.EMAIL_PATTERN;
 import static com.crateo.platform.contracts.Constants.EMAIL_REGEX;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
+import static com.crateo.platform.contracts.Constants.FIELD_FIRST_NAME;
+import static com.crateo.platform.contracts.Constants.FIELD_LAST_NAME;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_FIRST_NAME;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 
 import com.crateo.auth.core.util.Emails;
@@ -38,7 +38,8 @@ public record UserIdentity(
 ) {
 
     /**
-     * Checks every part: built with {@code new}, so Bean Validation never runs on it.
+     * Checks every part. Bean Validation doesn't run when a record is built, so these checks make sure no invalid
+     * {@code UserIdentity} exists.
      *
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when a name or
      *                                                             the email is blank, too long or misshapen

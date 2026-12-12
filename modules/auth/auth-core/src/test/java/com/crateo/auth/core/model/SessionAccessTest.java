@@ -2,6 +2,8 @@ package com.crateo.auth.core.model;
 
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
+import static com.crateo.auth.core.constant.UserConstants.FIELD_IDENTITY;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
@@ -23,7 +25,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code SessionAccess}: the checks on every component and the unmodifiable copy of {@code acl}.
+ * Unit tests for {@code SessionAccess}: the checks on every component, including {@code identity}, and the
+ * unmodifiable copy of {@code acl}.
  */
 class SessionAccessTest {
 
@@ -41,13 +44,14 @@ class SessionAccessTest {
     void keepsComponentsAndCopiesAcl() {
         Map<String, Role> source = new HashMap<>(acl);
 
-        SessionAccess access = new SessionAccess(userId, tenantId, source, AUTH_VERSION);
+        SessionAccess access = new SessionAccess(userId, tenantId, source, AUTH_VERSION, identity());
         source.put(Ids.newId().toString(), Role.SALES);
         Map<String, Role> kept = access.acl();
 
         assertThat(access.userId()).isEqualTo(userId);
         assertThat(access.tenantId()).isEqualTo(tenantId);
         assertThat(access.authVersion()).isEqualTo(AUTH_VERSION);
+        assertThat(access.identity()).isEqualTo(identity());
         assertThat(kept).isEqualTo(acl);
         assertThatExceptionOfType(UnsupportedOperationException.class)
                 .isThrownBy(() -> kept.put(ALL_LOCATIONS, Role.SALES));
@@ -58,7 +62,7 @@ class SessionAccessTest {
      */
     @Test
     void rejectsNullUser() {
-        assertValidationFailure(() -> new SessionAccess(null, tenantId, acl, AUTH_VERSION),
+        assertValidationFailure(() -> new SessionAccess(null, tenantId, acl, AUTH_VERSION, identity()),
                 String.format(MSG_REQUIRED, FIELD_USER_ID));
     }
 
@@ -67,7 +71,7 @@ class SessionAccessTest {
      */
     @Test
     void rejectsNullTenant() {
-        assertValidationFailure(() -> new SessionAccess(userId, null, acl, AUTH_VERSION),
+        assertValidationFailure(() -> new SessionAccess(userId, null, acl, AUTH_VERSION, identity()),
                 String.format(MSG_REQUIRED, FIELD_BUSINESS_ID));
     }
 
@@ -76,7 +80,7 @@ class SessionAccessTest {
      */
     @Test
     void rejectsNullAcl() {
-        assertValidationFailure(() -> new SessionAccess(userId, tenantId, null, AUTH_VERSION),
+        assertValidationFailure(() -> new SessionAccess(userId, tenantId, null, AUTH_VERSION, identity()),
                 String.format(MSG_REQUIRED, FIELD_ACL));
     }
 
@@ -87,7 +91,7 @@ class SessionAccessTest {
     void rejectsEmptyAcl() {
         Map<String, Role> none = Map.of();
 
-        assertValidationFailure(() -> new SessionAccess(userId, tenantId, none, AUTH_VERSION),
+        assertValidationFailure(() -> new SessionAccess(userId, tenantId, none, AUTH_VERSION, identity()),
                 String.format(MSG_AT_LEAST, FIELD_ACL, MIN_ACL_ENTRIES, EMPTY));
     }
 
@@ -96,7 +100,16 @@ class SessionAccessTest {
      */
     @Test
     void rejectsNegativeAuthVersion() {
-        assertValidationFailure(() -> new SessionAccess(userId, tenantId, acl, NEGATIVE_AUTH_VERSION),
+        assertValidationFailure(() -> new SessionAccess(userId, tenantId, acl, NEGATIVE_AUTH_VERSION, identity()),
                 String.format(MSG_AT_LEAST, FIELD_AUTH_VERSION, MIN_AUTH_VERSION, NEGATIVE_AUTH_VERSION));
+    }
+
+    /**
+     * Verifies a {@code null} {@code identity} is rejected with {@code MSG_REQUIRED}.
+     */
+    @Test
+    void rejectsNullIdentity() {
+        assertValidationFailure(() -> new SessionAccess(userId, tenantId, acl, AUTH_VERSION, null),
+                String.format(MSG_REQUIRED, FIELD_IDENTITY));
     }
 }

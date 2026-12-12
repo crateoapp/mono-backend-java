@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 
@@ -31,6 +32,10 @@ public final class SecurityFixtures {
     public static final TenantId TENANT = TenantId.of(BUSINESS_ID);
     public static final Map<String, Role> OWNER_EVERYWHERE = Map.of(ALL_LOCATIONS, Role.OWNER);
     public static final long AUTH_VERSION = 3L;
+    public static final String FIRST_NAME = "Ada";
+    public static final String LAST_NAME = "Okafor";
+    public static final String OTHER_NAMES = "Chiamaka";
+    public static final String EMAIL = "ada@example.com";
     public static final String TOKEN_VALUE = "token";
     public static final String ALG_HEADER = "alg";
     public static final String RS256 = "RS256";
@@ -42,12 +47,22 @@ public final class SecurityFixtures {
     }
 
     /**
-     * Returns a valid principal: owner everywhere, at {@code AUTH_VERSION}.
+     * Returns a valid principal: owner everywhere, at {@code AUTH_VERSION}, with no other names.
      *
      * @return the principal
      */
     public static CrateoPrincipal principal() {
-        return new CrateoPrincipal(USER_ID, TENANT, OWNER_EVERYWHERE, AUTH_VERSION);
+        return principal(OWNER_EVERYWHERE);
+    }
+
+    /**
+     * Returns a valid principal holding the roles in {@code acl}, at {@code AUTH_VERSION}, with no other names.
+     *
+     * @param acl the role per location key ({@code *} or a location ID)
+     * @return the principal
+     */
+    public static CrateoPrincipal principal(Map<String, Role> acl) {
+        return new CrateoPrincipal(USER_ID, TENANT, acl, AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL);
     }
 
     /**
@@ -61,6 +76,9 @@ public final class SecurityFixtures {
         claims.put(CLAIM_BUSINESS_ID, BUSINESS_ID.toString());
         claims.put(CLAIM_ACL, Map.of(ALL_LOCATIONS, Role.OWNER.name()));
         claims.put(CLAIM_AUTH_VERSION, AUTH_VERSION);
+        claims.put(StandardClaimNames.GIVEN_NAME, FIRST_NAME);
+        claims.put(StandardClaimNames.FAMILY_NAME, LAST_NAME);
+        claims.put(StandardClaimNames.EMAIL, EMAIL);
         return claims;
     }
 
@@ -90,7 +108,7 @@ public final class SecurityFixtures {
      * @return the authentication
      */
     public static CrateoAuthentication authentication(Map<String, Role> acl) {
-        return new CrateoAuthentication(jwt(validClaims()), new CrateoPrincipal(USER_ID, TENANT, acl, AUTH_VERSION));
+        return new CrateoAuthentication(jwt(validClaims()), principal(acl));
     }
 
     /**

@@ -1,0 +1,81 @@
+# Creates invitation: one row per invite to join a business (PRD M1). Inviting the same email again marks the pending
+# row REPLACED, so its link stops being accepted. The link's token and expiry live in VerificationModule.
+databaseChangeLog:
+  - changeSet:
+      id: auth-008-create-invitation
+      author: crateo
+      comment: >-
+        Rollback drops the table and every invite in it; they cannot be restored from the rollback, and links already
+        sent can no longer be accepted.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: invitation
+      changes:
+        - createTable:
+            tableName: invitation
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7; also the idempotency key of the call that sends the link
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(254)
+                  remarks: trimmed and lower-cased before it is stored or looked up
+                  constraints:
+                    nullable: false
+              - column:
+                  name: invited_by
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_invitation_invited_by
+                    references: app_user(id)
+              - column:
+                  name: status
+                  type: VARCHAR(64)
+                  remarks: PENDING, ACCEPTED or REPLACED
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        # Inviting again finds the business's pending invite for the email.
+        - createIndex:
+            tableName: invitation
+            indexName: ix_invitation_business_email_status
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: email
+              - column:
+                  name: status
+      rollback:
+        - dropTable:
+            tableName: invitation

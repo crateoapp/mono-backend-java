@@ -1,6 +1,7 @@
 package com.crateo.auth.api;
 
 import static com.crateo.auth.api.AuthApiConstants.AUTH_ERROR_MODULE;
+import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_CONFLICT;
 import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_SERVICE_UNAVAILABLE;
 import static com.crateo.platform.contracts.error.ErrorConstants.HTTP_UNAUTHORIZED;
 
@@ -23,7 +24,13 @@ public enum AuthErrorCode implements ErrorCode {
     INVALID_BUSINESS_SELECTION(HTTP_UNAUTHORIZED),
 
     /** Too many sign-ins are being checked at once; the client should retry shortly. */
-    SIGN_IN_BUSY(HTTP_SERVICE_UNAVAILABLE);
+    SIGN_IN_BUSY(HTTP_SERVICE_UNAVAILABLE),
+
+    /** An invite named the email of someone already an active member of the business. */
+    ALREADY_MEMBER(HTTP_CONFLICT),
+
+    /** An invite named the email of a deactivated member of the business, who must be reactivated instead. */
+    MEMBER_DEACTIVATED(HTTP_CONFLICT);
 
     private final int httpStatus;
 

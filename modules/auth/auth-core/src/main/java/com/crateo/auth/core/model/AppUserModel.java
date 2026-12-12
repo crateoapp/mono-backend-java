@@ -13,14 +13,17 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * What sign-in and the verification resend read of a user: the ID, the password hash, the authorization version, the
- * first name the verification email greets, and when the email was verified. Built by the query of
+ * identity an access token carries, and when the email was verified. Built by the query of
  * {@code AppUserRepo.findByEmail}, so the user is never loaded as a managed {@code AppUser} entity. Read-only: a
  * change to the user goes through the entity or an update query.
  *
  * @param id              the user
  * @param passwordHash    the stored Argon2id hash
  * @param authVersion     the user's authorization version ({@code av})
- * @param firstName       the user's first name
+ * @param firstName       the user's first name, which the verification email greets
+ * @param lastName        the user's last name
+ * @param otherNames      the user's middle names, if any
+ * @param email           the user's normalised email
  * @param emailVerifiedAt when the email was verified; {@code null} while it is not
  */
 public record AppUserModel(
@@ -28,8 +31,20 @@ public record AppUserModel(
         @NotBlank String passwordHash,
         @Min(MIN_AUTH_VERSION) long authVersion,
         @NotBlank String firstName,
+        @NotBlank String lastName,
+        @Nullable String otherNames,
+        @NotBlank String email,
         @Nullable Instant emailVerifiedAt
 ) {
+
+    /**
+     * Returns the user's names and email as a checked {@code UserIdentity}.
+     *
+     * @return the identity
+     */
+    public UserIdentity identity() {
+        return new UserIdentity(firstName, lastName, otherNames, email);
+    }
 
     /**
      * Tells whether the user has verified their email, which sign-in requires.
@@ -41,7 +56,7 @@ public record AppUserModel(
     }
 
     /**
-     * Returns the model without {@code passwordHash} or {@code firstName}, so logging it never leaks the hash or
+     * Returns the model without {@code passwordHash}, the names or the email, so logging it never leaks the hash or
      * personal data.
      *
      * @return the ID and authorization version, with the hash masked

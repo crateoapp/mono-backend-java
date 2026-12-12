@@ -22,11 +22,14 @@ import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_ITERA
 import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_MAX_CONCURRENT;
 import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_MEMORY_KIB;
 import static com.crateo.auth.core.constant.PasswordConstants.MIN_PASSWORD_PARALLELISM;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_INVITE_CAPACITY;
+import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_INVITE_REFILL_PERIOD;
 import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_IP_CAPACITY;
 import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_IP_REFILL_PERIOD;
 import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_LOCKOUT;
 import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_MAX_FAILURES;
 import static com.crateo.auth.core.constant.RateLimitConstants.DEFAULT_RATE_LIMIT_REDIS_TIMEOUT;
+import static com.crateo.auth.core.constant.RateLimitConstants.MIN_INVITE_CAPACITY;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_IP_CAPACITY;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_MAX_FAILURES;
 import static com.crateo.auth.core.constant.RateLimitConstants.MIN_RATE_LIMIT_PERIOD_SECONDS;
@@ -307,7 +310,7 @@ public record AuthProperties(
     }
 
     /**
-     * Sign-in and refresh limits per IP, and the lockout per email.
+     * Limits per IP, the lockout per email, and the invite limit per business.
      *
      * @param ipCapacity      requests one IP may make in a burst, per scope
      * @param ipRefillPeriod  time for an empty IP bucket to refill completely
@@ -315,6 +318,8 @@ public record AuthProperties(
      * @param lockout         time for a locked email to regain all {@code maxFailures} attempts; one comes back every
      *                        {@code lockout / maxFailures}
      * @param redisTimeout    how long one check waits for Redis before the request goes ahead without it
+     * @param inviteCapacity  invites one business may send in a burst
+     * @param inviteRefill    time for a business's empty invite bucket to refill completely
      */
     public record RateLimit(
             @DefaultValue(DEFAULT_IP_CAPACITY) @Min(MIN_IP_CAPACITY) int ipCapacity,
@@ -324,7 +329,10 @@ public record AuthProperties(
             @DefaultValue(DEFAULT_LOCKOUT) @NotNull @DurationMin(seconds = MIN_RATE_LIMIT_PERIOD_SECONDS)
             Duration lockout,
             @DefaultValue(DEFAULT_RATE_LIMIT_REDIS_TIMEOUT) @NotNull
-            @DurationMin(millis = MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS) Duration redisTimeout
+            @DurationMin(millis = MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS) Duration redisTimeout,
+            @DefaultValue(DEFAULT_INVITE_CAPACITY) @Min(MIN_INVITE_CAPACITY) int inviteCapacity,
+            @DefaultValue(DEFAULT_INVITE_REFILL_PERIOD) @NotNull
+            @DurationMin(seconds = MIN_RATE_LIMIT_PERIOD_SECONDS) Duration inviteRefill
     ) {
     }
 

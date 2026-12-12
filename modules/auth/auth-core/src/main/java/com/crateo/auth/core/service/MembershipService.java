@@ -41,9 +41,9 @@ public interface MembershipService {
 
     /**
      * Returns what an access token for {@code userId} in {@code tenantId} carries: the user's current authorization
-     * version, read from MySQL, then the business's role per location, from {@code activeAccess}. The version is read
-     * first, so if access changes in between, the token carries the older version and is refused by the revocation
-     * check rather than accepted with old roles.
+     * version, names and email, read from MySQL, then the business's role per location, from {@code activeAccess}.
+     * The version is read first, so if access changes in between, the token carries the older version and is refused
+     * by the revocation check rather than accepted with old roles.
      *
      * @param userId   the user
      * @param tenantId the business
