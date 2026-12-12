@@ -3,9 +3,9 @@ package com.crateo.verification.core.service;
 import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
-import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
-import com.crateo.verification.api.dto.result.StartPasswordResetResult;
+import com.crateo.verification.api.dto.result.StartChallengeResult;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -38,7 +38,7 @@ public interface ChallengeEmailService {
      *                                      a different command
      * @throws IllegalStateException        when the caller holds a {@code TenantContext} scope for a business
      */
-    StartEmailVerificationResult startEmailVerification(
+    StartChallengeResult startEmailVerification(
             @NotNull @Valid StartEmailVerificationCommand command,
             @NotNull EmailTemplate template
     );
@@ -56,5 +56,19 @@ public interface ChallengeEmailService {
      *                                      a different command
      * @throws IllegalStateException        when the caller holds a {@code TenantContext} scope for a business
      */
-    StartPasswordResetResult startPasswordReset(@NotNull @Valid StartPasswordResetCommand command);
+    StartChallengeResult startPasswordReset(@NotNull @Valid StartPasswordResetCommand command);
+
+    /**
+     * Does what {@code startEmailVerification} does, with the same rules, for an invite: stores the challenge through
+     * {@code VerificationChallengeService.issueInvite}, then on a first call queues the {@code INVITE} email with the
+     * inviter's and business's names and the link {@code crateo.verification.invite.url} plus {@code #token=<token>}.
+     *
+     * @param command the invite and where to send the link
+     * @return the stored challenge and when its link expires
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the key was already used for
+     *                                      a different command
+     * @throws IllegalStateException        when the caller holds a {@code TenantContext} scope for a business
+     */
+    StartChallengeResult startInvite(@NotNull @Valid StartInviteCommand command);
 }

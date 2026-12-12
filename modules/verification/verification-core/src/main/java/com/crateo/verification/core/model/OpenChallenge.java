@@ -9,8 +9,8 @@ import java.util.UUID;
  * {@code VerificationChallengeRepo.findOpen}.
  *
  * @param id        the challenge, for the conditional update that uses it
- * @param userId    the user the challenge proves something about
+ * @param subjectId who the challenge is for: a user, or an invite
  * @param expiresAt when the challenge stops working
  */
-public record OpenChallenge(@NotNull UUID id, @NotNull UUID userId, @NotNull Instant expiresAt) {
+public record OpenChallenge(@NotNull UUID id, @NotNull UUID subjectId, @NotNull Instant expiresAt) {
 }

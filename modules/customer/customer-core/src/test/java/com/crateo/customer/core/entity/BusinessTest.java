@@ -1,6 +1,6 @@
 package com.crateo.customer.core.entity;
 
-import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.customer.core.CustomerTestFixtures.BUSINESS_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.NOW;
 import static com.crateo.customer.core.CustomerTestFixtures.assertValidationFailure;

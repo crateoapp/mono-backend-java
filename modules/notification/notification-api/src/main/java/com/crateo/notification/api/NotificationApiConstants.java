@@ -21,6 +21,12 @@ public final class NotificationApiConstants {
     public static final String PARAM_SIGN_IN_URL = "signInUrl";
     /** The absolute link that lets the recipient set a new password. */
     public static final String PARAM_RESET_URL = "resetUrl";
+    /** The first name of the user who sent an invite. */
+    public static final String PARAM_INVITER_NAME = "inviterName";
+    /** The name of the business the recipient is invited to. */
+    public static final String PARAM_BUSINESS_NAME = "businessName";
+    /** The absolute link that lets the recipient accept an invite. */
+    public static final String PARAM_INVITE_URL = "inviteUrl";
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TEMPLATE = "template";

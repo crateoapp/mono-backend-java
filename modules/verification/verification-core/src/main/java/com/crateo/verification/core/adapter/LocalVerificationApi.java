@@ -7,13 +7,15 @@ import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
-import com.crateo.verification.api.dto.result.StartPasswordResetResult;
+import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.core.service.ChallengeEmailService;
@@ -54,23 +56,33 @@ public class LocalVerificationApi implements VerificationApi {
     }
 
     @Override
-    public StartEmailVerificationResult startEmailVerification(StartEmailVerificationCommand command) {
+    public StartChallengeResult startEmailVerification(StartEmailVerificationCommand command) {
         return challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION);
     }
 
     @Override
-    public StartEmailVerificationResult startAccountExistsVerification(StartEmailVerificationCommand command) {
+    public StartChallengeResult startAccountExistsVerification(StartEmailVerificationCommand command) {
         return challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS);
     }
 
     @Override
-    public StartPasswordResetResult startPasswordReset(StartPasswordResetCommand command) {
+    public StartChallengeResult startPasswordReset(StartPasswordResetCommand command) {
         return challengeEmailService.startPasswordReset(command);
     }
 
     @Override
     public UsePasswordResetResult usePasswordReset(UsePasswordResetCommand command) {
         return TenantContext.callAsSystem(() -> verificationChallengeService.usePasswordReset(command));
+    }
+
+    @Override
+    public StartChallengeResult startInvite(StartInviteCommand command) {
+        return challengeEmailService.startInvite(command);
+    }
+
+    @Override
+    public UseInviteResult useInvite(UseInviteCommand command) {
+        return TenantContext.callAsSystem(() -> verificationChallengeService.useInvite(command));
     }
 
     @Override

@@ -1,6 +1,6 @@
 package com.crateo.customer.core.entity;
 
-import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_CURRENCY;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_NAME;
 import static com.crateo.customer.core.constant.BusinessConstants.CURRENCY_CODE_LENGTH;

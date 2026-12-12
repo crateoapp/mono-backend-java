@@ -23,6 +23,8 @@ public final class VerificationApiConstants {
     public static final String FIELD_PURPOSE = "purpose";
     public static final String FIELD_FIRST_NAME = "firstName";
     public static final String FIELD_CHALLENGE_ID = "challengeId";
+    public static final String FIELD_INVITE_ID = "inviteId";
+    public static final String FIELD_INVITER_NAME = "inviterName";
 
     /* ---------- Messages ---------- */
     public static final String MSG_TOKEN_CHECK_INCONSISTENT =
@@ -40,6 +42,11 @@ public final class VerificationApiConstants {
             "StartPasswordResetCommand[idempotencyKey=%s, userId=%s]";
     /** {@code UsePasswordResetCommand.toString}: never the token. */
     public static final String USE_PASSWORD_RESET_COMMAND_TO_STRING = "UsePasswordResetCommand[token=****]";
+    /** {@code StartInviteCommand.toString}: never the email address or the names. */
+    public static final String START_INVITE_COMMAND_TO_STRING_FORMAT =
+            "StartInviteCommand[idempotencyKey=%s, inviteId=%s]";
+    /** {@code UseInviteCommand.toString}: never the token. */
+    public static final String USE_INVITE_COMMAND_TO_STRING = "UseInviteCommand[token=****]";
     /** {@code TokenCheckQuery.toString}: never the token. */
     public static final String TOKEN_CHECK_QUERY_TO_STRING_FORMAT = "TokenCheckQuery[purpose=%s, token=****]";
 

@@ -231,3 +231,8 @@ crateo:
       # production web app's page in each environment.
       url: ${CRATEO_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
       ttl: 15m
+    invite:
+      # The web app's page that reads the token from the fragment and accepts the invite: it asks a new user for their
+      # name and password, and an existing one to sign in. Set it to the production web app's page in each environment.
+      url: ${CRATEO_INVITE_URL:http://localhost:5173/accept-invite}
+      ttl: 7d

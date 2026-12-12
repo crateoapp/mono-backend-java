@@ -1,0 +1,33 @@
+# Renames verification_challenge.user_id to subject_id, with its index: an invite token belongs to an invite, not a
+# user, since the invitee may have no account yet. A one-step rename, not expand/contract: nothing live depends on
+# the table yet (user decision, 2026-12-12). A rolling deploy over instances still running the old code would break.
+# Metadata only (ALGORITHM=INPLACE, LOCK=NONE): MySQL refuses the statement rather than lock or copy the table.
+databaseChangeLog:
+  - changeSet:
+      id: verification-002-rename-challenge-user-id-to-subject-id
+      author: crateo
+      comment: >-
+        Rollback renames the column and index back; no data is lost either way.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - columnExists:
+            tableName: verification_challenge
+            columnName: user_id
+      changes:
+        - sql:
+            sql: >-
+              ALTER TABLE verification_challenge
+              CHANGE COLUMN user_id subject_id BINARY(16) NOT NULL
+              COMMENT 'who the token is for: AuthModule''s user ID, or its invite ID for INVITE
+              (no foreign key across schemas)',
+              RENAME INDEX ix_verification_challenge_user_id_purpose TO ix_verification_challenge_subject_id_purpose,
+              ALGORITHM=INPLACE, LOCK=NONE
+      rollback:
+        - sql:
+            sql: >-
+              ALTER TABLE verification_challenge
+              CHANGE COLUMN subject_id user_id BINARY(16) NOT NULL
+              COMMENT 'the user the token is for (AuthModule''s user ID; no foreign key across schemas)',
+              RENAME INDEX ix_verification_challenge_subject_id_purpose TO ix_verification_challenge_user_id_purpose,
+              ALGORITHM=INPLACE, LOCK=NONE

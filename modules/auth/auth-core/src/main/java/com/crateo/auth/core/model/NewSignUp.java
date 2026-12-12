@@ -1,10 +1,10 @@
 package com.crateo.auth.core.model;
 
-import static com.crateo.auth.core.constant.SignUpConstants.FIELD_BUSINESS_NAME;
+import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_NAME;
 import static com.crateo.auth.core.constant.SignUpConstants.NEW_SIGN_UP_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_IDENTITY;
 import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
-import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 
 import com.crateo.platform.contracts.Guards;
 import jakarta.validation.Valid;

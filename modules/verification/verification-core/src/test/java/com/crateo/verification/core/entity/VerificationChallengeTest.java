@@ -2,7 +2,6 @@ package com.crateo.verification.core.entity;
 
 import static com.crateo.platform.contracts.Constants.FIELD_EXPIRES_AT;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
-import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
@@ -10,6 +9,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
+import static com.crateo.verification.core.constant.ChallengeConstants.FIELD_SUBJECT_ID;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
 import static com.crateo.verification.core.VerificationTestFixtures.TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.assertValidationFailure;
@@ -33,18 +33,19 @@ class VerificationChallengeTest {
     private static final byte CHANGED_BYTE = 1;
 
     private final UUID id = Ids.newId();
-    private final UUID userId = Ids.newId();
+    private final UUID subjectId = Ids.newId();
 
     /**
      * Verifies a new challenge keeps every value, is neither used nor replaced, and is new to JPA.
      */
     @Test
     void createsOpenChallenge() {
-        VerificationChallenge challenge = new VerificationChallenge(id, NOW, userId, EXPIRES_AT, TOKEN_HASH, PURPOSE);
+        VerificationChallenge challenge =
+                new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, TOKEN_HASH, PURPOSE);
 
         assertThat(challenge.getId()).isEqualTo(id);
         assertThat(challenge.getPurpose()).isEqualTo(PURPOSE);
-        assertThat(challenge.getUserId()).isEqualTo(userId);
+        assertThat(challenge.getSubjectId()).isEqualTo(subjectId);
         assertThat(challenge.getTokenHash()).isEqualTo(TOKEN_HASH);
         assertThat(challenge.getExpiresAt()).isEqualTo(EXPIRES_AT);
         assertThat(challenge.getCreatedAt()).isEqualTo(NOW);
@@ -60,7 +61,7 @@ class VerificationChallengeTest {
     @Test
     void copiesTokenHash() {
         byte[] given = TOKEN_HASH.clone();
-        VerificationChallenge challenge = new VerificationChallenge(id, NOW, userId, EXPIRES_AT, given, PURPOSE);
+        VerificationChallenge challenge = new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, given, PURPOSE);
 
         given[0] ^= CHANGED_BYTE;
         challenge.getTokenHash()[0] ^= CHANGED_BYTE;
@@ -74,17 +75,17 @@ class VerificationChallengeTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void rejectsNullArguments() {
-        assertValidationFailure(() -> new VerificationChallenge(null, NOW, userId, EXPIRES_AT, TOKEN_HASH, PURPOSE),
+        assertValidationFailure(() -> new VerificationChallenge(null, NOW, subjectId, EXPIRES_AT, TOKEN_HASH, PURPOSE),
                 String.format(MSG_REQUIRED, FIELD_ID));
-        assertValidationFailure(() -> new VerificationChallenge(id, null, userId, EXPIRES_AT, TOKEN_HASH, PURPOSE),
+        assertValidationFailure(() -> new VerificationChallenge(id, null, subjectId, EXPIRES_AT, TOKEN_HASH, PURPOSE),
                 String.format(MSG_REQUIRED, FIELD_NOW));
         assertValidationFailure(() -> new VerificationChallenge(id, NOW, null, EXPIRES_AT, TOKEN_HASH, PURPOSE),
-                String.format(MSG_REQUIRED, FIELD_USER_ID));
-        assertValidationFailure(() -> new VerificationChallenge(id, NOW, userId, null, TOKEN_HASH, PURPOSE),
+                String.format(MSG_REQUIRED, FIELD_SUBJECT_ID));
+        assertValidationFailure(() -> new VerificationChallenge(id, NOW, subjectId, null, TOKEN_HASH, PURPOSE),
                 String.format(MSG_REQUIRED, FIELD_EXPIRES_AT));
-        assertValidationFailure(() -> new VerificationChallenge(id, NOW, userId, EXPIRES_AT, null, PURPOSE),
+        assertValidationFailure(() -> new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, null, PURPOSE),
                 String.format(MSG_REQUIRED, FIELD_TOKEN_HASH));
-        assertValidationFailure(() -> new VerificationChallenge(id, NOW, userId, EXPIRES_AT, TOKEN_HASH, null),
+        assertValidationFailure(() -> new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, TOKEN_HASH, null),
                 String.format(MSG_REQUIRED, FIELD_PURPOSE));
     }
 
@@ -98,9 +99,9 @@ class VerificationChallengeTest {
         byte[] shortHash = Arrays.copyOf(TOKEN_HASH, shortLength);
         byte[] longHash = Arrays.copyOf(TOKEN_HASH, longLength);
 
-        assertValidationFailure(() -> new VerificationChallenge(id, NOW, userId, EXPIRES_AT, shortHash, PURPOSE),
+        assertValidationFailure(() -> new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, shortHash, PURPOSE),
                 String.format(MSG_BETWEEN, FIELD_TOKEN_HASH, SHA_256_BYTES, SHA_256_BYTES, shortLength));
-        assertValidationFailure(() -> new VerificationChallenge(id, NOW, userId, EXPIRES_AT, longHash, PURPOSE),
+        assertValidationFailure(() -> new VerificationChallenge(id, NOW, subjectId, EXPIRES_AT, longHash, PURPOSE),
                 String.format(MSG_BETWEEN, FIELD_TOKEN_HASH, SHA_256_BYTES, SHA_256_BYTES, longLength));
     }
 }

@@ -5,6 +5,7 @@ import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
 import static com.crateo.verification.core.VerificationTestFixtures.PROPERTIES;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
+import static com.crateo.verification.core.VerificationTestFixtures.inviteCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
 import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_MODE_PROPERTY;
@@ -19,6 +20,7 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.core.component.VerificationTokens;
 import com.crateo.verification.core.repo.VerificationChallengeRepo;
@@ -98,6 +100,10 @@ class LocalVerificationApiContextTest {
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.usePasswordReset(null))
                     .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.startInvite(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.useInvite(null))
+                    .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.verifyEmail(null))
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.checkToken(null))
@@ -118,6 +124,7 @@ class LocalVerificationApiContextTest {
         UUID challengeId = Ids.newId();
         StartEmailVerificationCommand command = startCommand(Ids.newId());
         StartPasswordResetCommand resetCommand = resetCommand(Ids.newId());
+        StartInviteCommand inviteCommand = inviteCommand(Ids.newId());
         byte[] shortHash = Arrays.copyOf(TOKEN_HASH, SHA_256_BYTES - 1);
         byte[] longHash = Arrays.copyOf(TOKEN_HASH, SHA_256_BYTES + 1);
         new ApplicationContextRunner()
@@ -143,9 +150,17 @@ class LocalVerificationApiContextTest {
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.issuePasswordReset(challengeId, resetCommand, shortHash))
                             .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issueInvite(null, inviteCommand, TOKEN_HASH))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issueInvite(challengeId, null, TOKEN_HASH))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issueInvite(challengeId, inviteCommand, shortHash))
+                            .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.verifyEmail(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.usePasswordReset(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.useInvite(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.check(null))
                             .isInstanceOf(ConstraintViolationException.class);
@@ -175,6 +190,8 @@ class LocalVerificationApiContextTest {
                     assertThatThrownBy(() -> proxiedService.startEmailVerification(command, null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.startPasswordReset(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.startInvite(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     verifyNoInteractions(verificationTokens, verificationChallengeService);
                 });

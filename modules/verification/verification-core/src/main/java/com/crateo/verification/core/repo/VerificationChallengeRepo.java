@@ -18,7 +18,7 @@ public interface VerificationChallengeRepo extends JpaRepository<VerificationCha
 
     @Query("""
             SELECT NEW com.crateo.verification.core.model.OpenChallenge
-                (c.id, c.userId, c.expiresAt)
+                (c.id, c.subjectId, c.expiresAt)
             FROM
                 VerificationChallenge c
             WHERE
@@ -41,12 +41,12 @@ public interface VerificationChallengeRepo extends JpaRepository<VerificationCha
             SET
                 c.revokedAt = :now
             WHERE
-                c.userId = :userId
+                c.subjectId = :subjectId
                 AND c.purpose = :purpose
                 AND c.consumedAt IS NULL
                 AND c.revokedAt IS NULL
         """)
-    int revokeOpen(@Param("now") Instant now, @Param("userId") UUID userId, @Param("purpose") String purpose);
+    int revokeOpen(@Param("now") Instant now, @Param("subjectId") UUID subjectId, @Param("purpose") String purpose);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

@@ -26,6 +26,15 @@ public final class Constants {
     /** Compiled {@code EMAIL_REGEX}, for {@code Guards.requireMatches}. */
     public static final Pattern EMAIL_PATTERN = Pattern.compile(EMAIL_REGEX);
 
+    /* ---------- Businesses ---------- */
+
+    /**
+     * Longest business name allowed, the size of CustomerModule's {@code business.name}. Here, not in
+     * {@code customer-api}, because modules that may not call CustomerModule (VerificationModule's invite email) carry
+     * the name too.
+     */
+    public static final int MAX_BUSINESS_NAME_LENGTH = 200;
+
     /* ---------- Tenancy ---------- */
 
     /**
@@ -51,6 +60,7 @@ public final class Constants {
     public static final String FIELD_NAME = "name";
     public static final String FIELD_MODULE = "module";
     public static final String FIELD_EMAIL = "email";
+    public static final String FIELD_BUSINESS_NAME = "businessName";
     public static final String FIELD_TOKEN_HASH = "tokenHash";
     public static final String FIELD_EXPIRES_AT = "expiresAt";
 

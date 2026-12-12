@@ -8,7 +8,7 @@ import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_REQUEST_TO_S
 import static com.crateo.auth.core.constant.UserConstants.MAX_LAST_NAME_LENGTH;
 import static com.crateo.auth.core.constant.UserConstants.MAX_OTHER_NAMES_LENGTH;
 import static com.crateo.customer.api.CustomerApiConstants.BUSINESS_NAME_REGEX;
-import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 

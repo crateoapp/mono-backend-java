@@ -12,6 +12,9 @@ public final class ChallengeConstants {
     public static final String TABLE_VERIFICATION_CHALLENGE = "verification_challenge";
     public static final String COLUMN_PURPOSE = "purpose";
     public static final String COLUMN_CONSUMED_AT = "consumed_at";
+    /** Who the token is for: a user, or an invite for {@code INVITE}. */
+    public static final String COLUMN_SUBJECT_ID = "subject_id";
+    public static final String FIELD_SUBJECT_ID = "subjectId";
 
     /* ---------- Tokens ---------- */
     /** Random bytes per token: 256 bits, so guessing one is not feasible. Base64url makes them 43 characters. */
@@ -26,6 +29,8 @@ public final class ChallengeConstants {
     public static final String DEFAULT_EMAIL_VERIFICATION_TTL = "24h";
     /** Short, since the link alone lets its holder take over the account. */
     public static final String DEFAULT_PASSWORD_RESET_TTL = "15m";
+    /** PRD M1: invites expire after 7 days. */
+    public static final String DEFAULT_INVITE_TTL = "7d";
     public static final long MIN_TOKEN_TTL_MINUTES = 5L;
 
     /* ---------- Idempotent operations ---------- */
@@ -33,6 +38,8 @@ public final class ChallengeConstants {
     public static final String OPERATION_START_EMAIL_VERIFICATION = "verification.start-email-verification";
     /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issuePasswordReset}. */
     public static final String OPERATION_START_PASSWORD_RESET = "verification.start-password-reset";
+    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issueInvite}. */
+    public static final String OPERATION_START_INVITE = "verification.start-invite";
     /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.verifyEmail}. */
     public static final String OPERATION_VERIFY_EMAIL = "verification.verify-email";
 

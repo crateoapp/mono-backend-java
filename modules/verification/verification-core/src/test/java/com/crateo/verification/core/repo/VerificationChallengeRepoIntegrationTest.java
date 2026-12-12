@@ -28,10 +28,11 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code VerificationChallengeRepo} against the real verification schema; starting the database also validates
- * the {@code VerificationChallenge} mapping against changeSet {@code verification-001-create-verification-challenge}.
- * Covers the open-challenge lookup, the conditional use (including two concurrent uses of one challenge), replacing a
- * user's open challenges, the unique token hash, and the batched delete of long-expired rows.
+ * Runs {@code VerificationChallengeRepo} against the real verification schema; starting the database applies every
+ * changeSet, including the {@code user_id} to {@code subject_id} rename, and validates the
+ * {@code VerificationChallenge} mapping against the result. Covers the open-challenge lookup, the conditional use
+ * (including two concurrent uses of one challenge), replacing a subject's open challenges, the unique token hash, and
+ * the batched delete of long-expired rows.
  */
 @Tag(INTEGRATION)
 class VerificationChallengeRepoIntegrationTest {
@@ -51,7 +52,7 @@ class VerificationChallengeRepoIntegrationTest {
     private final ModuleDatabase moduleDatabase = VerificationDatabase.get();
     private final VerificationChallengeRepo verificationChallengeRepo =
             moduleDatabase.repository(VerificationChallengeRepo.class);
-    private final UUID userId = Ids.newId();
+    private final UUID subjectId = Ids.newId();
 
     /**
      * Empties {@code verification_challenge}, so each test starts from a known state.
@@ -67,12 +68,12 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void saveRoundTrips() {
         byte[] tokenHash = newTokenHash();
-        UUID id = issued(userId, NOW, tokenHash);
+        UUID id = issued(subjectId, NOW, tokenHash);
 
         VerificationChallenge found = read(id);
 
         assertThat(found.getPurpose()).isEqualTo(VerificationPurpose.EMAIL_VERIFICATION);
-        assertThat(found.getUserId()).isEqualTo(userId);
+        assertThat(found.getSubjectId()).isEqualTo(subjectId);
         assertThat(found.getTokenHash()).isEqualTo(tokenHash);
         assertThat(found.getExpiresAt()).isEqualTo(NOW.plus(TTL));
         assertThat(found.getCreatedAt()).isEqualTo(NOW);
@@ -87,9 +88,9 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void findOpenReturnsTheOpenChallenge() {
         byte[] tokenHash = newTokenHash();
-        UUID id = issued(userId, NOW, tokenHash);
+        UUID id = issued(subjectId, NOW, tokenHash);
 
-        assertThat(findOpen(NOW, PURPOSE, tokenHash)).contains(new OpenChallenge(id, userId, NOW.plus(TTL)));
+        assertThat(findOpen(NOW, PURPOSE, tokenHash)).contains(new OpenChallenge(id, subjectId, NOW.plus(TTL)));
     }
 
     /**
@@ -99,7 +100,7 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void findOpenSkipsUnknownOtherPurposeAndExpired() {
         byte[] tokenHash = newTokenHash();
-        issued(userId, NOW, tokenHash);
+        issued(subjectId, NOW, tokenHash);
         Instant expiry = NOW.plus(TTL);
 
         assertThat(findOpen(NOW, PURPOSE, newTokenHash())).isEmpty();
@@ -114,7 +115,7 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void findOpenSkipsUsedAndReplaced() {
         byte[] usedHash = newTokenHash();
-        UUID used = issued(userId, NOW, usedHash);
+        UUID used = issued(subjectId, NOW, usedHash);
         consume(NOW, used);
         UUID otherUser = Ids.newId();
         byte[] replacedHash = newTokenHash();
@@ -130,7 +131,7 @@ class VerificationChallengeRepoIntegrationTest {
      */
     @Test
     void consumeUsesAChallengeOnce() {
-        UUID id = issued(userId, NOW, newTokenHash());
+        UUID id = issued(subjectId, NOW, newTokenHash());
 
         int first = consume(NOW, id);
         int second = consume(NOW, id);
@@ -145,7 +146,7 @@ class VerificationChallengeRepoIntegrationTest {
      */
     @Test
     void consumeRefusesExpiredAndReplaced() {
-        UUID expired = issued(userId, NOW, newTokenHash());
+        UUID expired = issued(subjectId, NOW, newTokenHash());
         UUID otherUser = Ids.newId();
         UUID replaced = issued(otherUser, NOW, newTokenHash());
         moduleDatabase.inTransaction(() -> verificationChallengeRepo.revokeOpen(NOW, otherUser, PURPOSE));
@@ -165,7 +166,7 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void concurrentConsumeSucceedsOnce() throws Exception {
         byte[] tokenHash = newTokenHash();
-        UUID id = issued(userId, NOW, tokenHash);
+        UUID id = issued(subjectId, NOW, tokenHash);
         CyclicBarrier bothFound = new CyclicBarrier(CONCURRENT_CALLS);
         ExecutorService threads = Executors.newFixedThreadPool(CONCURRENT_CALLS);
         try {
@@ -185,13 +186,14 @@ class VerificationChallengeRepoIntegrationTest {
      */
     @Test
     void revokeOpenReplacesOnlyTheUsersOpenChallenges() {
-        UUID older = issued(userId, NOW.minus(MINUTE), newTokenHash());
-        UUID newer = issued(userId, NOW, newTokenHash());
-        UUID used = issued(userId, NOW, newTokenHash());
+        UUID older = issued(subjectId, NOW.minus(MINUTE), newTokenHash());
+        UUID newer = issued(subjectId, NOW, newTokenHash());
+        UUID used = issued(subjectId, NOW, newTokenHash());
         consume(NOW, used);
         UUID otherUsers = issued(Ids.newId(), NOW, newTokenHash());
 
-        int replaced = moduleDatabase.inTransaction(() -> verificationChallengeRepo.revokeOpen(NOW, userId, PURPOSE));
+        int replaced = moduleDatabase.inTransaction(() ->
+                verificationChallengeRepo.revokeOpen(NOW, subjectId, PURPOSE));
         int otherPurpose = moduleDatabase.inTransaction(() ->
                 verificationChallengeRepo.revokeOpen(NOW, Ids.newId(), OTHER_PURPOSE));
 
@@ -210,7 +212,7 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void tokenHashIsUnique() {
         byte[] tokenHash = newTokenHash();
-        issued(userId, NOW, tokenHash);
+        issued(subjectId, NOW, tokenHash);
 
         assertThatThrownBy(() -> issued(Ids.newId(), NOW, tokenHash))
                 .hasRootCauseInstanceOf(SQLIntegrityConstraintViolationException.class);
@@ -223,11 +225,11 @@ class VerificationChallengeRepoIntegrationTest {
     @Test
     void deleteExpiredDeletesOldestExpiredFirst() {
         Instant cutoff = NOW;
-        UUID oldest = issued(userId, NOW.minus(TTL).minus(TWO_DAYS), newTokenHash());
-        UUID older = issued(userId, NOW.minus(TTL).minus(DAY), newTokenHash());
+        UUID oldest = issued(subjectId, NOW.minus(TTL).minus(TWO_DAYS), newTokenHash());
+        UUID older = issued(subjectId, NOW.minus(TTL).minus(DAY), newTokenHash());
         consume(NOW.minus(TWO_DAYS), older);
-        UUID atCutoff = issued(userId, NOW.minus(TTL), newTokenHash());
-        UUID live = issued(userId, NOW, newTokenHash());
+        UUID atCutoff = issued(subjectId, NOW.minus(TTL), newTokenHash());
+        UUID live = issued(subjectId, NOW, newTokenHash());
 
         int firstBatch = moduleDatabase.inTransaction(() -> verificationChallengeRepo.deleteExpired(cutoff, ONE_ROW));
         boolean oldestGone = exists(oldest);

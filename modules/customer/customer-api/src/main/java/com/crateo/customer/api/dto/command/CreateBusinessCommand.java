@@ -2,7 +2,7 @@ package com.crateo.customer.api.dto.command;
 
 import static com.crateo.customer.api.CustomerApiConstants.BUSINESS_NAME_PATTERN;
 import static com.crateo.customer.api.CustomerApiConstants.BUSINESS_NAME_REGEX;
-import static com.crateo.customer.api.CustomerApiConstants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
