@@ -78,7 +78,6 @@ public final class SecurityConstants {
     public static final String FIELD_TIMEOUT = "timeout";
     public static final String FIELD_PERMISSION = "permission";
     public static final String FIELD_ROLE = "role";
-    public static final String FIELD_LOCATION_IDS = "locationIds";
     public static final String FIELD_ISSUER = "issuer";
     public static final String FIELD_AUDIENCE = "audience";
     public static final String FIELD_CLOCK_SKEW = "clockSkew";

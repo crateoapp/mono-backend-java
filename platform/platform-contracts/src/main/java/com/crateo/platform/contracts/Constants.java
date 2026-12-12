@@ -56,6 +56,7 @@ public final class Constants {
     public static final String FIELD_BUSINESS_ID = "businessId";
     public static final String FIELD_USER_ID = "userId";
     public static final String FIELD_LOCATION_ID = "locationId";
+    public static final String FIELD_LOCATION_IDS = "locationIds";
     public static final String FIELD_CREATED_BY = "createdBy";
     public static final String FIELD_NAME = "name";
     public static final String FIELD_MODULE = "module";

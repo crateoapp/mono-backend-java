@@ -1,4 +1,4 @@
-package com.crateo.customer.api.dto.result;
+package com.crateo.customer.api.dto.query;
 
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 
@@ -8,18 +8,18 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
- * The result of {@code CustomerApi.createBusiness}.
+ * Asks for a business's details.
  *
- * @param businessId the created business's ID
+ * @param businessId the business
  */
-public record CreateBusinessResult(@NotNull UUID businessId) {
+public record BusinessQuery(@NotNull UUID businessId) {
 
     /**
      * Validates the record.
      *
      * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code businessId} is null
      */
-    public CreateBusinessResult {
+    public BusinessQuery {
         Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
     }
 }

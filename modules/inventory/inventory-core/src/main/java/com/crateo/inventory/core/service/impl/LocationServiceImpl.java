@@ -5,7 +5,9 @@ import static com.crateo.inventory.core.constant.LocationConstants.DEFAULT_LOCAT
 import static com.crateo.inventory.core.constant.LocationConstants.OPERATION_CREATE_DEFAULT_LOCATION;
 
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
+import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
+import com.crateo.inventory.api.dto.result.FindActiveLocationsResult;
 import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.inventory.core.entity.Location;
 import com.crateo.inventory.core.enums.LocationType;
@@ -62,5 +64,11 @@ public class LocationServiceImpl implements LocationService {
                             DEFAULT_LOCATION_NAME, command.businessId(), command.createdBy());
                     return new CreateDefaultLocationResult(locationId);
                 });
+    }
+
+    @Override
+    @InventoryTransactional(readOnly = true)
+    public FindActiveLocationsResult findActive(ActiveLocationsQuery query) {
+        return new FindActiveLocationsResult(locationRepo.findActiveIds(query.locationIds()));
     }
 }

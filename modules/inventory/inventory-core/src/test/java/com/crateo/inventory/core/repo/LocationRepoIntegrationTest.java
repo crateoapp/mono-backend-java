@@ -13,7 +13,9 @@ import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.PropertyValueException;
 import org.junit.jupiter.api.BeforeEach;
@@ -21,9 +23,9 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code LocationRepo} against the real inventory schema: the round trip, tenant isolation, and the
- * per-business unique name. Starting the database also validates the {@code Location} mapping against changeSet
- * {@code inventory-001-create-location}.
+ * Runs {@code LocationRepo} against the real inventory schema: the round trip, tenant isolation, the per-business
+ * unique name, and the active-ID lookup. Starting the database also validates the {@code Location} mapping against
+ * changeSet {@code inventory-001-create-location}.
  */
 @Tag(INTEGRATION)
 class LocationRepoIntegrationTest {
@@ -32,6 +34,9 @@ class LocationRepoIntegrationTest {
     private static final String DEFAULT_NAME_OTHER_CASE = "main WAREHOUSE";
     private static final long NEW_VERSION = 0L;
     private static final long TWO_LOCATIONS = 2L;
+    private static final String SECOND_LOCATION_NAME = "Ikeja shop";
+    private static final String DEACTIVATE_JPQL = "UPDATE Location l SET l.active = FALSE WHERE l.id = :id";
+    private static final String PARAM_ID = "id";
 
     private final ModuleDatabase moduleDatabase = InventoryDatabase.get();
     private final LocationRepo locationRepo = moduleDatabase.repository(LocationRepo.class);
@@ -131,6 +136,26 @@ class LocationRepoIntegrationTest {
     }
 
     /**
+     * Verifies {@code findActiveIds} in a business's scope returns only that business's active locations among the
+     * asked-for IDs, leaving out an inactive one, another business's, and an unknown ID.
+     */
+    @Test
+    void findActiveIdsReturnsOnlyThisBusinessActiveLocations() {
+        UUID activeId = Ids.newId();
+        UUID inactiveId = Ids.newId();
+        UUID otherId = Ids.newId();
+        save(businessId, location(activeId, businessId, DEFAULT_LOCATION_NAME));
+        save(businessId, location(inactiveId, businessId, SECOND_LOCATION_NAME));
+        save(otherBusinessId, location(otherId, otherBusinessId, DEFAULT_LOCATION_NAME));
+        deactivate(inactiveId);
+
+        Set<UUID> found = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> locationRepo.findActiveIds(Set.of(activeId, inactiveId, otherId, Ids.newId())));
+
+        assertThat(found).containsExactly(activeId);
+    }
+
+    /**
      * Builds a warehouse of {@code business} named {@code name}, created by this test's user at {@code NOW}.
      *
      * @param id       the location's ID
@@ -151,5 +176,14 @@ class LocationRepoIntegrationTest {
      */
     private Location save(UUID scope, Location location) {
         return moduleDatabase.inTransaction(TenantId.of(scope), () -> locationRepo.saveAndFlush(location));
+    }
+
+    /**
+     * Marks location {@code locationId} inactive; no entity method does this yet.
+     *
+     * @param locationId the location
+     */
+    private void deactivate(UUID locationId) {
+        moduleDatabase.execute(DEACTIVATE_JPQL, Map.of(PARAM_ID, locationId));
     }
 }

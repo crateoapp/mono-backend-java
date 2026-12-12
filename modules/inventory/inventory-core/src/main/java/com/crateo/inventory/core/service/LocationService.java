@@ -1,7 +1,9 @@
 package com.crateo.inventory.core.service;
 
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
+import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
+import com.crateo.inventory.api.dto.result.FindActiveLocationsResult;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -10,7 +12,7 @@ import org.jspecify.annotations.NonNull;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Creates locations, a business's warehouses and branches.
+ * Creates and reads locations, a business's warehouses and branches.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -34,4 +36,17 @@ public interface LocationService {
      */
     @NonNull
     CreateDefaultLocationResult createDefault(@NotNull @Valid CreateDefaultLocationCommand command);
+
+    /**
+     * Returns which of {@code query.locationIds()} are active locations of the current tenant, in a read-only
+     * {@code @InventoryTransactional} transaction. The caller must already run in
+     * {@code TenantContext.callAs(query.businessId())}.
+     *
+     * @param query the business and the IDs to check
+     * @return the matching IDs, possibly none
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     * @throws IllegalStateException        when no tenant scope is active
+     */
+    @NonNull
+    FindActiveLocationsResult findActive(@NotNull @Valid ActiveLocationsQuery query);
 }

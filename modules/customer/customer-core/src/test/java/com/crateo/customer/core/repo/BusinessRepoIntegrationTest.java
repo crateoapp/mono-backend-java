@@ -6,6 +6,7 @@ import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_CURREN
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.crateo.customer.api.dto.result.BusinessResult;
 import com.crateo.customer.core.entity.Business;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
@@ -67,6 +68,31 @@ class BusinessRepoIntegrationTest {
         moduleDatabase.persist(new Business(Ids.newId(), NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
 
         Optional<Business> found = moduleDatabase.inTransaction(() -> businessRepo.findById(Ids.newId()));
+
+        assertThat(found).isEmpty();
+    }
+
+    /**
+     * Verifies {@code findResultById} projects a known business's ID and stored name.
+     */
+    @Test
+    void findResultByIdProjectsIdAndName() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new Business(id, NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
+
+        Optional<BusinessResult> found = moduleDatabase.inTransaction(() -> businessRepo.findResultById(id));
+
+        assertThat(found).contains(new BusinessResult(id, BUSINESS_NAME));
+    }
+
+    /**
+     * Verifies {@code findResultById} is empty for a business that was never created.
+     */
+    @Test
+    void findResultByIdIsEmptyForUnknownBusiness() {
+        moduleDatabase.persist(new Business(Ids.newId(), NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
+
+        Optional<BusinessResult> found = moduleDatabase.inTransaction(() -> businessRepo.findResultById(Ids.newId()));
 
         assertThat(found).isEmpty();
     }

@@ -18,6 +18,10 @@ public final class BusinessConstants {
     public static final String COLUMN_NAME = "name";
     public static final String COLUMN_CURRENCY = "currency";
 
+    /* ---------- Messages ---------- */
+    /** Detail of the {@code COMMON_NOT_FOUND} error for an unknown business ID. */
+    public static final String DETAIL_BUSINESS_NOT_FOUND = "Business %s was not found";
+
     /* ---------- Idempotent operations ---------- */
     /** {@code CommandIdempotency} operation of {@code BusinessService.create}. */
     public static final String OPERATION_CREATE_BUSINESS = "customer.create-business";

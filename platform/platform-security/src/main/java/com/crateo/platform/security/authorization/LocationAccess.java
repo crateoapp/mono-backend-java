@@ -1,6 +1,6 @@
 package com.crateo.platform.security.authorization;
 
-import static com.crateo.platform.security.SecurityConstants.FIELD_LOCATION_IDS;
+import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_IDS;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
