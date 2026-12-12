@@ -39,5 +39,20 @@ public enum AuditOutcome {
     TOKEN_REUSED,
 
     /** A sign-up named an email that already has an account; nothing was created, and the caller wasn't told. */
-    EMAIL_TAKEN
+    EMAIL_TAKEN,
+
+    /** The password was right, but the email is not verified yet: no session was opened. */
+    EMAIL_UNVERIFIED,
+
+    /** The verification link was unknown, expired, already used or replaced by a newer one. */
+    VERIFICATION_TOKEN_INVALID,
+
+    /** A new verification link was asked for within the email's cooldown; nothing was sent. */
+    RESEND_COOLDOWN,
+
+    /**
+     * A new verification link was asked for an email with no account or one already verified, or while the sign-up
+     * is still sending the first link; nothing was sent.
+     */
+    RESEND_NOT_NEEDED
 }

@@ -29,6 +29,10 @@ public final class RateLimitConstants {
     public static final String IP_BUCKET_KEY_FORMAT = "crateo:auth:rl:%s:ip:%s";
     /** Failure bucket per email, keyed by the email's SHA-256 so no address sits in Redis. */
     public static final String FAILURES_KEY_FORMAT = "crateo:auth:rl:fail:%s";
+    /** Verification-email cooldown per email, keyed by the email's SHA-256 so no address sits in Redis. */
+    public static final String RESEND_KEY_FORMAT = "crateo:auth:rl:resend:%s";
+    /** Verification emails per cooldown: one. */
+    public static final int RESEND_CAPACITY = 1;
     /** Tokens one request or one sign-in attempt takes from its bucket. */
     public static final long ONE_TOKEN = 1L;
     /** {@code RedisClient}'s method that closes it, called when the context shuts down. */

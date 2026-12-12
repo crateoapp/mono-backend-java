@@ -15,6 +15,8 @@ import static com.crateo.auth.core.constant.AuthWebConstants.SELECTION_RESPONSE_
 import static com.crateo.auth.core.constant.AuthWebConstants.SELECT_BUSINESS_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.AuthWebConstants.TOKEN_RESPONSE_TO_STRING_FORMAT;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.VERIFY_EMAIL_REQUEST_TO_STRING;
 import static com.crateo.auth.core.constant.TokenConstants.ISSUED_TOKEN_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.SIGNING_KEY_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.TokenConstants.TOKEN_TYPE_BEARER;
@@ -22,9 +24,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.dto.request.RefreshReq;
+import com.crateo.auth.core.dto.request.ResendVerificationReq;
 import com.crateo.auth.core.dto.request.SelectBusinessReq;
 import com.crateo.auth.core.dto.request.SignInReq;
 import com.crateo.auth.core.dto.request.SignUpReq;
+import com.crateo.auth.core.dto.request.VerifyEmailReq;
 import com.crateo.auth.core.dto.response.SelectionRes;
 import com.crateo.auth.core.dto.response.TokenRes;
 import com.crateo.auth.core.model.IssuedToken;
@@ -80,6 +84,17 @@ class LogSafeToStringTest {
         assertThat(new SelectBusinessReq(SECRET_TOKEN, businessId).toString())
                 .isEqualTo(String.format(SELECT_BUSINESS_REQUEST_TO_STRING_FORMAT, businessId))
                 .doesNotContain(SECRET_TOKEN);
+    }
+
+    /**
+     * Verifies {@code VerifyEmailReq} hides its token and {@code ResendVerificationReq} masks the email.
+     */
+    @Test
+    void verificationRequestsHideTokenAndEmail() {
+        assertThat(new VerifyEmailReq(SECRET_TOKEN)).hasToString(VERIFY_EMAIL_REQUEST_TO_STRING);
+        assertThat(new ResendVerificationReq(EMAIL).toString())
+                .isEqualTo(String.format(RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
+                .doesNotContain(EMAIL);
     }
 
     /**

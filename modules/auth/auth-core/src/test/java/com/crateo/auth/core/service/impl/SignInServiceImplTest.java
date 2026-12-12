@@ -4,6 +4,7 @@ import static com.crateo.auth.core.AuthTestFixtures.ACCESS_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
@@ -35,6 +36,7 @@ import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.IssuedTokens;
 import com.crateo.auth.core.model.SessionAccess;
 import com.crateo.auth.core.model.SignInResult;
+import com.crateo.auth.core.model.SignInResult.EmailVerificationRequired;
 import com.crateo.auth.core.model.SignInResult.SelectionRequired;
 import com.crateo.auth.core.model.SignInResult.SignedIn;
 import com.crateo.auth.core.repo.AppUserRepo;
@@ -44,12 +46,15 @@ import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.auth.core.service.SessionService;
+import com.crateo.auth.core.service.VerificationResendService;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.tenant.TenantContext;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -68,6 +73,7 @@ class SignInServiceImplTest {
     private static final String REFRESH_TOKEN = "refresh-token";
     private static final String RATE_LIMITED = "Too many requests";
     private static final Map<String, Role> OWNER_ACL = Map.of(ALL_LOCATIONS, Role.OWNER);
+    private static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
 
     private final AppUserRepo appUserRepo = mock(AppUserRepo.class);
     private final MembershipService membershipService = mock(MembershipService.class);
@@ -76,13 +82,15 @@ class SignInServiceImplTest {
     private final SessionService sessionService = mock(SessionService.class);
     private final SelectionTokenService selectionTokenService = mock(SelectionTokenService.class);
     private final SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
-    private final SignInServiceImpl signInService = new SignInServiceImpl(appUserRepo, membershipService,
-            passwordEncoderService, rateLimitService, sessionService, selectionTokenService, securityAuditService);
+    private final VerificationResendService verificationResendService = mock(VerificationResendService.class);
+    private final SignInServiceImpl signInService = new SignInServiceImpl(appUserRepo, sessionService,
+            rateLimitService, membershipService, securityAuditService, selectionTokenService, passwordEncoderService,
+            verificationResendService);
 
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
     private final TenantId tenantId = TenantId.of(businessId);
-    private final AppUserModel user = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION);
+    private final AppUserModel user = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, NOW);
     private final IssuedTokens tokens = new IssuedTokens(tenantId, new IssuedToken(ACCESS_TOKEN, NOW.plus(ACCESS_TTL)),
             new IssuedToken(REFRESH_TOKEN, NOW.plus(REFRESH_TTL)));
 
@@ -202,6 +210,43 @@ class SignInServiceImplTest {
         assertThat(result).isEqualTo(new SignedIn(tokens));
         verify(rateLimitService).clearFailures(NORMALIZED_EMAIL);
         verifyAudit(AuditAction.SIGN_IN, AuditOutcome.SUCCESS, userId, businessId);
+    }
+
+    /**
+     * Verifies a user whose email is unverified gets no session, even with a business: the email's failures are
+     * cleared, the sign-in is audited as {@code EMAIL_UNVERIFIED}, and the answer is what the resend service gives,
+     * asked in the system scope.
+     */
+    @Test
+    void signInOfUnverifiedUserRequiresVerification() {
+        AppUserModel unverified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
+        when(appUserRepo.findByEmail(NORMALIZED_EMAIL)).thenReturn(Optional.of(unverified));
+        when(passwordEncoderService.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
+        EmailVerificationRequired pending = new EmailVerificationRequired(true, NOW.plus(RESEND_COOLDOWN));
+        when(verificationResendService.resendAfterSignIn(unverified, NORMALIZED_EMAIL, CLIENT_IP)).thenAnswer(call -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return pending;
+        });
+
+        SignInResult result = signInService.signIn(EMAIL, PASSWORD, CLIENT_IP);
+
+        assertThat(result).isSameAs(pending);
+        verify(rateLimitService).clearFailures(NORMALIZED_EMAIL);
+        verifyAudit(AuditAction.SIGN_IN, AuditOutcome.EMAIL_UNVERIFIED, userId, null);
+        verifyNoInteractions(membershipService, sessionService, selectionTokenService);
+    }
+
+    /**
+     * Verifies a wrong password of an unverified user is refused as for anyone, without sending a verification link.
+     */
+    @Test
+    void wrongPasswordOfUnverifiedUserSendsNoLink() {
+        AppUserModel unverified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
+        when(appUserRepo.findByEmail(NORMALIZED_EMAIL)).thenReturn(Optional.of(unverified));
+        when(passwordEncoderService.matches(PASSWORD, PASSWORD_HASH)).thenReturn(false);
+
+        assertInvalidCredentials();
+        verifyNoInteractions(verificationResendService);
     }
 
     /**

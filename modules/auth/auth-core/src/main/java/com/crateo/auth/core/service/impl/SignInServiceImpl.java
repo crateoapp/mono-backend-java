@@ -22,6 +22,7 @@ import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.auth.core.service.SessionService;
 import com.crateo.auth.core.service.SignInService;
+import com.crateo.auth.core.service.VerificationResendService;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.security.Role;
@@ -47,22 +48,30 @@ public class SignInServiceImpl implements SignInService {
     private final SessionService sessionService;
     private final SelectionTokenService selectionTokenService;
     private final SecurityAuditService securityAuditService;
+    private final VerificationResendService verificationResendService;
 
     /**
      * Creates the service.
      *
-     * @param appUserRepo            the user rows
-     * @param membershipService      reads each user's active businesses and roles
-     * @param passwordEncoderService checks passwords
-     * @param rateLimitService       limits sign-ins per client IP and per email
-     * @param sessionService         starts sessions
-     * @param selectionTokenService  issues and checks business-selection tokens
-     * @param securityAuditService   the security audit log
+     * @param appUserRepo               the user rows
+     * @param sessionService            starts sessions
+     * @param rateLimitService          limits sign-ins per client IP and per email
+     * @param membershipService         reads each user's active businesses and roles
+     * @param securityAuditService      the security audit log
+     * @param selectionTokenService     issues and checks business-selection tokens
+     * @param passwordEncoderService    checks passwords
+     * @param verificationResendService sends an unverified user a new verification link
      */
-    public SignInServiceImpl(AppUserRepo appUserRepo, MembershipService membershipService,
-                             PasswordEncoderService passwordEncoderService, RateLimitService rateLimitService,
-                             SessionService sessionService, SelectionTokenService selectionTokenService,
-                             SecurityAuditService securityAuditService) {
+    public SignInServiceImpl(
+            AppUserRepo appUserRepo,
+            SessionService sessionService,
+            RateLimitService rateLimitService,
+            MembershipService membershipService,
+            SecurityAuditService securityAuditService,
+            SelectionTokenService selectionTokenService,
+            PasswordEncoderService passwordEncoderService,
+            VerificationResendService verificationResendService
+    ) {
         this.appUserRepo = appUserRepo;
         this.membershipService = membershipService;
         this.passwordEncoderService = passwordEncoderService;
@@ -70,6 +79,7 @@ public class SignInServiceImpl implements SignInService {
         this.sessionService = sessionService;
         this.selectionTokenService = selectionTokenService;
         this.securityAuditService = securityAuditService;
+        this.verificationResendService = verificationResendService;
     }
 
     @Override
@@ -80,6 +90,10 @@ public class SignInServiceImpl implements SignInService {
             reserveAttempt(normalized, clientIp);
             AppUserModel user = authenticate(normalized, password, clientIp);
             rateLimitService.clearFailures(normalized);
+            if (!user.emailVerified()) {
+                audit(AuditAction.SIGN_IN, AuditOutcome.EMAIL_UNVERIFIED, user.id(), null, clientIp);
+                return verificationResendService.resendAfterSignIn(user, normalized, clientIp);
+            }
             return openSession(user, clientIp);
         });
     }

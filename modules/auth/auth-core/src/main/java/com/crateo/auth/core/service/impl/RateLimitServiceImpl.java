@@ -4,10 +4,13 @@ import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_A
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
+import static com.crateo.auth.core.constant.RateLimitConstants.RESEND_CAPACITY;
+import static com.crateo.auth.core.constant.RateLimitConstants.RESEND_KEY_FORMAT;
 
 import com.crateo.auth.core.component.RateLimitBuckets;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.enums.RateLimitScope;
+import com.crateo.auth.core.model.ResendSlot;
 import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.util.ClientIps;
 import com.crateo.platform.contracts.error.CommonErrorCode;
@@ -15,9 +18,11 @@ import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.util.Sha256;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.BucketExceptions.BucketExecutionException;
+import io.github.bucket4j.ConsumptionProbe;
 import io.lettuce.core.RedisException;
 import java.time.Duration;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -34,9 +39,11 @@ public class RateLimitServiceImpl implements RateLimitService {
     private final RateLimitBuckets rateLimitBuckets;
     private final BucketConfiguration ipLimit;
     private final BucketConfiguration failureLimit;
+    private final BucketConfiguration resendLimit;
+    private final Duration resendCooldown;
 
     /**
-     * Creates the limiter from {@code crateo.auth.rate-limit}.
+     * Creates the limiter from {@code crateo.auth.rate-limit} and {@code crateo.auth.email-verification}.
      *
      * @param rateLimitBuckets the shared buckets in Redis
      * @param properties       the auth settings
@@ -46,6 +53,8 @@ public class RateLimitServiceImpl implements RateLimitService {
         this.rateLimitBuckets = rateLimitBuckets;
         this.ipLimit = limit(limits.ipCapacity(), limits.ipRefillPeriod());
         this.failureLimit = limit(limits.maxFailures(), limits.lockout());
+        this.resendCooldown = properties.emailVerification().resendCooldown();
+        this.resendLimit = limit(RESEND_CAPACITY, resendCooldown);
     }
 
     @Override
@@ -78,6 +87,27 @@ public class RateLimitServiceImpl implements RateLimitService {
         unlessRedisFails(() -> rateLimitBuckets.remove(key));
     }
 
+    @Override
+    public ResendSlot reserveResend(String email) {
+        String key = resendKey(email);
+        ResendSlot taken = new ResendSlot(true, resendCooldown);
+        return callUnlessRedisFails(() -> {
+            ConsumptionProbe probe = rateLimitBuckets.bucket(key, resendLimit).tryConsumeAndReturnRemaining(ONE_TOKEN);
+            return probe.isConsumed()
+                    ? taken
+                    : new ResendSlot(false, Duration.ofNanos(probe.getNanosToWaitForRefill()));
+        }, taken);
+    }
+
+    @Override
+    public void restartResendCooldown(String email) {
+        String key = resendKey(email);
+        unlessRedisFails(() -> {
+            rateLimitBuckets.remove(key);
+            rateLimitBuckets.bucket(key, resendLimit).tryConsume(ONE_TOKEN);
+        });
+    }
+
     /**
      * Builds a bucket that holds {@code capacity} tokens and refills them all, smoothly, over {@code period}.
      *
@@ -92,23 +122,38 @@ public class RateLimitServiceImpl implements RateLimitService {
     }
 
     /**
-     * Runs one Redis check, and treats a Redis failure as allowed. A {@code LinkageError} (Bucket4j calling a Lettuce
-     * method the runtime version no longer has) is treated the same way but logged as an error: it is a build
-     * problem that keeps rate limiting off until fixed, and must not turn every sign-in into a {@code 500}.
+     * Runs one Redis check, and answers {@code fallback} when Redis fails: the answer that lets the request go
+     * ahead. A {@code LinkageError} (Bucket4j calling a Lettuce method the runtime version no longer has) is treated
+     * the same way but logged as an error: it is a build problem that keeps rate limiting off until fixed, and must
+     * not turn every sign-in into a {@code 500}.
+     *
+     * @param check    the check
+     * @param fallback the answer when Redis failed
+     * @param <T>      the answer's type
+     * @return the check's answer, or {@code fallback} when Redis failed
+     */
+    private static <T> T callUnlessRedisFails(Supplier<T> check, T fallback) {
+        try {
+            return check.get();
+        } catch (RedisException | BucketExecutionException e) {
+            log.warn("Rate limit check skipped, Redis is unavailable: {}", e.toString());
+            return fallback;
+        } catch (LinkageError e) {
+            log.error("Rate limit check skipped, Bucket4j and Lettuce versions are incompatible: {}", e.toString());
+            return fallback;
+        }
+    }
+
+    /**
+     * Runs one Redis check through {@code callUnlessRedisFails}, and treats a Redis failure as allowed. Returns a
+     * primitive {@code boolean}, so callers' conditions never test a boxed {@code Boolean}; the boxed answer is never
+     * null, since {@code check} gives a primitive and the fallback is {@code TRUE}.
      *
      * @param check the check; {@code true} means the request may go ahead
      * @return the check's answer, or {@code true} when Redis failed
      */
     private static boolean allowedUnlessRedisFails(BooleanSupplier check) {
-        try {
-            return check.getAsBoolean();
-        } catch (RedisException | BucketExecutionException e) {
-            log.warn("Rate limit check skipped, Redis is unavailable: {}", e.toString());
-            return true;
-        } catch (LinkageError e) {
-            log.error("Rate limit check skipped, Bucket4j and Lettuce versions are incompatible: {}", e.toString());
-            return true;
-        }
+        return callUnlessRedisFails(check::getAsBoolean, Boolean.TRUE);
     }
 
     /**
@@ -132,6 +177,16 @@ public class RateLimitServiceImpl implements RateLimitService {
      */
     private static String failuresKey(String email) {
         return String.format(FAILURES_KEY_FORMAT, Sha256.hex(email));
+    }
+
+    /**
+     * Returns the verification-email cooldown key of {@code email}, keyed by its SHA-256 so no address sits in Redis.
+     *
+     * @param email the normalised address
+     * @return the key
+     */
+    private static String resendKey(String email) {
+        return String.format(RESEND_KEY_FORMAT, Sha256.hex(email));
     }
 
     /**

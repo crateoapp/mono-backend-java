@@ -34,12 +34,15 @@ public interface SignInService {
      * Signs in with {@code email} and {@code password}. Guards: the arguments, then the client IP's request budget,
      * then the email's format, then one of the email's sign-in attempts is taken (refused and audited as
      * {@code LOCKED_OUT} when none is left). Then checks the password: a failure keeps the attempt taken, a busy
-     * server gives it back, a success clears the email's failures. Then reads the user's active businesses.
+     * server gives it back, a success clears the email's failures. Then, for a user whose email is not verified,
+     * opens no session: audits {@code EMAIL_UNVERIFIED} and has {@code VerificationResendService.resendAfterSignIn}
+     * send a new link unless the email's cooldown is running. Otherwise reads the user's active businesses.
      *
      * @param email    the address as typed; trimmed and lower-cased before use
      * @param password the password
      * @param clientIp the caller's IP address
-     * @return {@code SignedIn} for a user with one active business, or {@code SelectionRequired} with the businesses
+     * @return {@code SignedIn} for a user with one active business, {@code SelectionRequired} with the businesses, or
+     * {@code EmailVerificationRequired} for an unverified email
      * @throws ConstraintViolationException when an argument is blank or {@code password} is longer than
      *                                      {@code MAX_PASSWORD_LENGTH}
      * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when the email is malformed,

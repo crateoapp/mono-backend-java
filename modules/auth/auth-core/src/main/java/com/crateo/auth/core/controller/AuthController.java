@@ -10,7 +10,9 @@ import com.crateo.auth.core.dto.request.SignInReq;
 import com.crateo.auth.core.dto.response.SelectionRes;
 import com.crateo.auth.core.dto.response.SignInRes;
 import com.crateo.auth.core.dto.response.TokenRes;
+import com.crateo.auth.core.dto.response.VerificationRes;
 import com.crateo.auth.core.model.IssuedTokens;
+import com.crateo.auth.core.model.SignInResult.EmailVerificationRequired;
 import com.crateo.auth.core.model.SignInResult.SelectionRequired;
 import com.crateo.auth.core.model.SignInResult.SignedIn;
 import com.crateo.auth.core.model.SignInResult;
@@ -61,7 +63,8 @@ public class AuthController {
     }
 
     /**
-     * Signs in with email and password: the tokens of the user's only business, or the businesses to choose from.
+     * Signs in with email and password: the tokens of the user's only business, the businesses to choose from, or,
+     * for an unverified email, no tokens and whether a new verification link was sent.
      *
      * @param request the request, for the client IP
      * @param body    the email and password
@@ -79,6 +82,8 @@ public class AuthController {
             case SignedIn(IssuedTokens tokens) -> withTokens(tokens, isWeb(client), SignInRes::signedIn);
             case SelectionRequired selection -> noStore()
                     .body(ApiResult.of(SignInRes.selectionRequired(SelectionRes.of(selection))));
+            case EmailVerificationRequired pending -> noStore()
+                    .body(ApiResult.of(SignInRes.verificationRequired(VerificationRes.of(pending))));
         };
     }
 

@@ -8,6 +8,8 @@ import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COO
 import static com.crateo.auth.core.constant.AuthWebConstants.DEFAULT_REFRESH_COOKIE_SECURE;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_CRON;
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_ZONE;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.DEFAULT_RESEND_COOLDOWN;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.MIN_RESEND_COOLDOWN_SECONDS;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_ITERATIONS;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_CONCURRENT;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_WAIT;
@@ -87,14 +89,15 @@ import org.springframework.validation.annotation.Validated;
  * The auth module's settings, bound from {@code crateo.auth} and validated at startup, so a bad value stops the app
  * instead of weakening sign-in.
  *
- * @param tokens        token lifetimes, issuer and audiences
- * @param keys          the RSA keys that sign tokens
- * @param password      Argon2id parameters and the cap on concurrent hashing
- * @param rateLimit     sign-in and refresh limits per IP, and the lockout per email
- * @param refreshCookie the cookie that carries the web app's refresh token
- * @param cleanup       the nightly job that deletes expired refresh tokens and clears old client IPs
- * @param accessCache   the Redis cache of each user's access
- * @param signUpSaga    how a sign-up's saga runs after commit, is retried, and is recovered by its job
+ * @param tokens            token lifetimes, issuer and audiences
+ * @param keys              the RSA keys that sign tokens
+ * @param password          Argon2id parameters and the cap on concurrent hashing
+ * @param rateLimit         sign-in and refresh limits per IP, and the lockout per email
+ * @param refreshCookie     the cookie that carries the web app's refresh token
+ * @param cleanup           the nightly job that deletes expired refresh tokens and clears old client IPs
+ * @param accessCache       the Redis cache of each user's access
+ * @param signUpSaga        how a sign-up's saga runs after commit, is retried, and is recovered by its job
+ * @param emailVerification how often a new verification link may be sent
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -106,8 +109,23 @@ public record AuthProperties(
         @DefaultValue @Valid @NotNull RefreshCookie refreshCookie,
         @DefaultValue @Valid @NotNull Cleanup cleanup,
         @DefaultValue @Valid @NotNull AccessCache accessCache,
-        @DefaultValue @Valid @NotNull SignUpSaga signUpSaga
+        @DefaultValue @Valid @NotNull SignUpSaga signUpSaga,
+        @DefaultValue @Valid @NotNull EmailVerification emailVerification
 ) {
+
+    /**
+     * Verification links sent after sign-up: the first by the sign-up's saga, later ones when asked for or after an
+     * unverified user signs in.
+     *
+     * @param resendCooldown the least time between two verification emails to one address; the sign-up's first email
+     *                       restarts it, and every resend (the form, or an unverified sign-in) waits for it, so nothing
+     *                       can flood an inbox
+     */
+    public record EmailVerification(
+            @DefaultValue(DEFAULT_RESEND_COOLDOWN) @NotNull @DurationMin(seconds = MIN_RESEND_COOLDOWN_SECONDS)
+            Duration resendCooldown
+    ) {
+    }
 
     /**
      * How a sign-up's saga runs: on {@code executor} right after the sign-up commits, then by {@code recovery} for any

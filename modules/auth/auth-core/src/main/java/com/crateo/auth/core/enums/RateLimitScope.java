@@ -12,5 +12,11 @@ public enum RateLimitScope {
     REFRESH,
 
     /** Owner sign-up. */
-    SIGN_UP
+    SIGN_UP,
+
+    /** Using an email-verification link. */
+    EMAIL_VERIFY,
+
+    /** Asking for a new email-verification link. */
+    EMAIL_RESEND
 }

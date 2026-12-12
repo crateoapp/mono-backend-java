@@ -108,7 +108,7 @@ class SignUpServicesValidationTest {
                 .withBean(SignUpRecordService.class, () -> new SignUpRecordServiceImpl(mock(), signUpRepo,
                         appUserRepo, mock(), mock(), mock()))
                 .withBean(SignUpSagaService.class, () -> new SignUpSagaServiceImpl(mock(), mock(), signUpRepo,
-                        appUserRepo, mock(), mock(), mock(), mock(), mock()));
+                        appUserRepo, mock(), mock(), mock(), mock(), mock(), mock()));
     }
 
     /**

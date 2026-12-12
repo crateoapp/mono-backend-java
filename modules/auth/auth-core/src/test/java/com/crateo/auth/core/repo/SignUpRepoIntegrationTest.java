@@ -203,6 +203,36 @@ class SignUpRepoIntegrationTest {
     }
 
     /**
+     * Verifies {@code existsOpenByUserId} is true only for a user whose sign-up is still open: not once it is
+     * completed or failed, and not for a user with no sign-up.
+     */
+    @Test
+    void existsOpenByUserIdMatchesOnlyOpenSignUp() {
+        UUID open = read(signUpDueAt(NOW)).getUserId();
+        UUID completedSignUp = signUpDueAt(NOW);
+        setStatus(completedSignUp, SignUpStatus.COMPLETED);
+        UUID failedSignUp = signUpDueAt(NOW);
+        setStatus(failedSignUp, SignUpStatus.FAILED);
+        UUID completed = read(completedSignUp).getUserId();
+        UUID failed = read(failedSignUp).getUserId();
+
+        assertThat(existsOpen(open)).isTrue();
+        assertThat(existsOpen(completed)).isFalse();
+        assertThat(existsOpen(failed)).isFalse();
+        assertThat(existsOpen(Ids.newId())).isFalse();
+    }
+
+    /**
+     * Checks whether user {@code userId} has an open sign-up.
+     *
+     * @param userId the user
+     * @return {@code true} when the user's sign-up is open
+     */
+    private boolean existsOpen(UUID userId) {
+        return moduleDatabase.inTransaction(() -> signUpRepo.existsOpenByUserId(userId, OPEN_STATUSES));
+    }
+
+    /**
      * Writes a user and its sign-up, then makes the sign-up due at {@code dueAt}.
      *
      * @param dueAt when the sign-up is due
