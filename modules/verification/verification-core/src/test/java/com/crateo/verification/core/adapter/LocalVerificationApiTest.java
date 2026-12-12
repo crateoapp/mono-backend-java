@@ -25,7 +25,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.InviteCheckResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
@@ -52,6 +54,7 @@ class LocalVerificationApiTest {
     private final UsePasswordResetCommand useResetCommand = new UsePasswordResetCommand(TOKEN);
     private final UseInviteCommand useInviteCommand = new UseInviteCommand(TOKEN);
     private final TokenCheckQuery query = new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN);
+    private final InviteCheckQuery inviteQuery = new InviteCheckQuery(TOKEN);
     private final TenantId business = TenantId.of(Ids.newId());
 
     /**
@@ -184,6 +187,20 @@ class LocalVerificationApiTest {
     }
 
     /**
+     * Verifies {@code checkInvite} checks the token in the system scope and returns the service's result.
+     */
+    @Test
+    void checksInviteInTheSystemScope() {
+        InviteCheckResult checked = InviteCheckResult.accepted(Ids.newId(), NOW.plus(INVITE_TTL));
+        when(verificationChallengeService.checkInvite(inviteQuery)).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return checked;
+        });
+
+        assertThat(localVerificationApi.checkInvite(inviteQuery)).isSameAs(checked);
+    }
+
+    /**
      * Verifies a caller already in the system scope, e.g. a job, is joined rather than refused.
      */
     @Test
@@ -207,6 +224,8 @@ class LocalVerificationApiTest {
                 localVerificationApi.usePasswordReset(useResetCommand)))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.useInvite(useInviteCommand)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.checkInvite(inviteQuery)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(verificationChallengeService);
     }
