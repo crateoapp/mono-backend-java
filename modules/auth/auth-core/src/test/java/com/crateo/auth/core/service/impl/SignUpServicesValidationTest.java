@@ -104,7 +104,7 @@ class SignUpServicesValidationTest {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(SignUpService.class, () -> new SignUpServiceImpl(rateLimitService,
-                        mock(SignUpRecordService.class), mock(), passwordEncoderService))
+                        mock(SignUpRecordService.class), mock(), passwordEncoderService, mock()))
                 .withBean(SignUpRecordService.class, () -> new SignUpRecordServiceImpl(mock(), signUpRepo,
                         appUserRepo, mock(), mock(), mock()))
                 .withBean(SignUpSagaService.class, () -> new SignUpSagaServiceImpl(mock(), mock(), signUpRepo,

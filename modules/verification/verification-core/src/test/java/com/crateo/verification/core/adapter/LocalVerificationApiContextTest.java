@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.crateo.notification.api.NotificationApi;
+import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.verification.api.VerificationApi;
@@ -89,6 +90,8 @@ class LocalVerificationApiContextTest {
 
             assertThatThrownBy(() -> verificationApi.startEmailVerification(null))
                     .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.startAccountExistsVerification(null))
+                    .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.verifyEmail(null))
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.checkToken(null))
@@ -135,12 +138,13 @@ class LocalVerificationApiContextTest {
     }
 
     /**
-     * Verifies {@code EmailVerificationServiceImpl.start} rejects a {@code null} command through method validation,
-     * before a token is generated.
+     * Verifies {@code EmailVerificationServiceImpl.start} rejects a {@code null} command or template through method
+     * validation, before a token is generated.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
-    void emailServiceRejectsNullCommand() {
+    void emailServiceRejectsNullArguments() {
+        StartEmailVerificationCommand command = startCommand(Ids.newId());
         VerificationTokens verificationTokens = mock(VerificationTokens.class);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -149,7 +153,9 @@ class LocalVerificationApiContextTest {
                 .run(context -> {
                     EmailVerificationService proxiedService = context.getBean(EmailVerificationService.class);
 
-                    assertThatThrownBy(() -> proxiedService.start(null))
+                    assertThatThrownBy(() -> proxiedService.start(null, EmailTemplate.EMAIL_VERIFICATION))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.start(command, null))
                             .isInstanceOf(ConstraintViolationException.class);
                     verifyNoInteractions(verificationTokens, verificationChallengeService);
                 });

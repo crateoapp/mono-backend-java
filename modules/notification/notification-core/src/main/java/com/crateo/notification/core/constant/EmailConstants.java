@@ -31,6 +31,11 @@ public final class EmailConstants {
     public static final String TEXT_TEMPLATE_PATTERN = "*.txt";
     public static final String TEMPLATE_EMAIL_VERIFICATION = "email-verification";
     public static final String SUBJECT_EMAIL_VERIFICATION = "Verify your email address for Crateo";
+    public static final String TEMPLATE_EMAIL_VERIFICATION_ACCOUNT_EXISTS = "email-verification-account-exists";
+    public static final String SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS =
+            "You already have a Crateo account: verify your email";
+    public static final String TEMPLATE_ACCOUNT_EXISTS = "account-exists";
+    public static final String SUBJECT_ACCOUNT_EXISTS = "You already have a Crateo account";
 
     /* ---------- Idempotent operations ---------- */
     /** {@code CommandIdempotency} operation of {@code EmailDeliveryService.queue}. */

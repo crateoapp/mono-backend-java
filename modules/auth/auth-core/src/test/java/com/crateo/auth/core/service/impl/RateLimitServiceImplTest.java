@@ -2,6 +2,7 @@ package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
@@ -241,7 +242,7 @@ class RateLimitServiceImplTest {
         when(properties.rateLimit()).thenReturn(
                 new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT));
         when(properties.emailVerification()).thenReturn(new AuthProperties.EmailVerification(RESEND_COOLDOWN,
-                boundProperties(Map.of()).emailVerification().executor()));
+                boundProperties(Map.of()).emailVerification().executor(), SIGN_IN_URL));
         return properties;
     }
 }

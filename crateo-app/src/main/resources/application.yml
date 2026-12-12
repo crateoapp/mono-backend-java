@@ -201,6 +201,10 @@ crateo:
         # Short, since the job runs every minute: an instance that dies holding the lock blocks the job until then.
         lock:
           ttl: 5m
+    email-verification:
+      # The web app's sign-in page, linked from the "you already have an account" email. Set it to the production web
+      # app's page in each environment.
+      sign-in-url: ${CRATEO_SIGN_IN_URL:http://localhost:5173/sign-in}
 
   # NotificationModule: emails are stored in email_delivery, sent after commit on a bounded pool, and retried with
   # backoff by the EMAIL_RETRY job (every minute; Redis lock crateo:platform:job:EMAIL_RETRY).

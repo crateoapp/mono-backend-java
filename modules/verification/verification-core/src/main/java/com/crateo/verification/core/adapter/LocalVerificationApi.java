@@ -3,6 +3,7 @@ package com.crateo.verification.core.adapter;
 import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_MODE_PROPERTY;
 
+import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
@@ -20,7 +21,8 @@ import org.springframework.validation.annotation.Validated;
 /**
  * The in-process {@code VerificationApi}, active while {@code crateo.modules.verification.mode} is {@code local} (the
  * default). Tokens belong to users, not businesses, so it runs the challenge work in the system scope.
- * {@code startEmailVerification} leaves that to {@code EmailVerificationService}, which keeps the scope to its own
+ * {@code startEmailVerification} and {@code startAccountExistsVerification}, which differ only in the email's template,
+ * leave that to {@code EmailVerificationService}, which keeps the scope to its own
  * database work and calls NotificationModule outside it, as a remote caller would.
  *
  * <p>{@code @Validated}: the constraints declared on {@code VerificationApi} are checked through the Spring proxy.
@@ -49,7 +51,12 @@ public class LocalVerificationApi implements VerificationApi {
 
     @Override
     public StartEmailVerificationResult startEmailVerification(StartEmailVerificationCommand command) {
-        return emailVerificationService.start(command);
+        return emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION);
+    }
+
+    @Override
+    public StartEmailVerificationResult startAccountExistsVerification(StartEmailVerificationCommand command) {
+        return emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS);
     }
 
     @Override

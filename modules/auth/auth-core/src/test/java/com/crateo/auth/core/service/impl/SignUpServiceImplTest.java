@@ -10,6 +10,7 @@ import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -27,6 +28,7 @@ import com.crateo.auth.core.service.PasswordEncoderService;
 import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SignUpRecordService;
+import com.crateo.auth.core.service.VerificationResendService;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
@@ -59,8 +61,9 @@ class SignUpServiceImplTest {
     private final SignUpRecordService signUpRecordService = mock(SignUpRecordService.class);
     private final SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
     private final PasswordEncoderService passwordEncoderService = mock(PasswordEncoderService.class);
+    private final VerificationResendService verificationResendService = mock(VerificationResendService.class);
     private final SignUpServiceImpl signUpService = new SignUpServiceImpl(rateLimitService, signUpRecordService,
-            securityAuditService, passwordEncoderService);
+            securityAuditService, passwordEncoderService, verificationResendService);
 
     private final UUID userId = Ids.newId();
 
@@ -105,6 +108,7 @@ class SignUpServiceImplTest {
         assertThat(written()).isEqualTo(new NewSignUp(BUSINESS_NAME,
                 new UserIdentity(FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL), PASSWORD_HASH));
         verifyAudit(AuditOutcome.SUCCESS, userId);
+        verifyNoInteractions(verificationResendService);
         assertThat(TenantContext.isSystem()).isFalse();
     }
 
@@ -126,22 +130,28 @@ class SignUpServiceImplTest {
     }
 
     /**
-     * Verifies an email that already has an account writes nothing, returns as for a new account, and is audited as
-     * {@code EMAIL_TAKEN} with no user.
+     * Verifies an email that already has an account writes nothing, returns as for a new account, is audited as
+     * {@code EMAIL_TAKEN} with no user, and has its owner emailed about it, with the normalised email, in the system
+     * scope.
      */
     @Test
     void auditsEmailTakenWhenAccountExists() {
         when(passwordEncoderService.hash(NEW_PASSWORD)).thenReturn(PASSWORD_HASH);
         when(signUpRecordService.open(any())).thenReturn(Optional.empty());
+        doAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return null;
+        }).when(verificationResendService).sendAfterSignUp(EMAIL, CLIENT_IP);
 
-        signUpService.signUp(request(EMAIL, null), CLIENT_IP);
+        signUpService.signUp(paddedRequest(OTHER_NAMES), CLIENT_IP);
 
         verifyAudit(AuditOutcome.EMAIL_TAKEN, null);
+        verify(verificationResendService).sendAfterSignUp(EMAIL, CLIENT_IP);
     }
 
     /**
      * Verifies a sign-up that lost the email to one running at the same moment (the unique email refused it) returns
-     * as for a new account and is audited as {@code EMAIL_TAKEN}.
+     * as for a new account, is audited as {@code EMAIL_TAKEN}, and has the account's owner emailed about it.
      */
     @Test
     void auditsEmailTakenWhenAConcurrentSignUpWins() {
@@ -151,6 +161,7 @@ class SignUpServiceImplTest {
         signUpService.signUp(request(EMAIL, null), CLIENT_IP);
 
         verifyAudit(AuditOutcome.EMAIL_TAKEN, null);
+        verify(verificationResendService).sendAfterSignUp(EMAIL, CLIENT_IP);
     }
 
     /**

@@ -9,6 +9,7 @@ import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -48,9 +49,39 @@ public class VerificationEmailSender {
      */
     @Async(AUTH_RESEND_EXECUTOR)
     public void send(@NotNull UUID userId, @NotBlank String email, @NotBlank String firstName) {
+        start(verificationApi::startEmailVerification, userId, email, firstName);
+    }
+
+    /**
+     * Like {@code send}, but the email also tells the user someone just tried to sign up with their address, which
+     * already has an account, before asking them to verify it.
+     *
+     * @param userId    the unverified user
+     * @param email     the normalised address
+     * @param firstName the first name the email greets
+     */
+    @Async(AUTH_RESEND_EXECUTOR)
+    public void sendAccountExists(@NotNull UUID userId, @NotBlank String email, @NotBlank String firstName) {
+        start(verificationApi::startAccountExistsVerification, userId, email, firstName);
+    }
+
+    /**
+     * Calls {@code port} with a new command for {@code userId}, under a new idempotency key, and logs a failure
+     * instead of throwing it.
+     *
+     * @param port      the {@code VerificationApi} method that issues the link and queues its email
+     * @param userId    the unverified user
+     * @param email     the normalised address
+     * @param firstName the first name the email greets
+     */
+    private static void start(
+            Consumer<StartEmailVerificationCommand> port,
+            UUID userId,
+            String email,
+            String firstName
+    ) {
         try {
-            verificationApi.startEmailVerification(new StartEmailVerificationCommand(IdempotencyKey.of(Ids.newId()),
-                    userId, email, firstName));
+            port.accept(new StartEmailVerificationCommand(IdempotencyKey.of(Ids.newId()), userId, email, firstName));
         } catch (RuntimeException e) {
             log.warn("Could not send a new verification link to user {}", userId, e);
         }

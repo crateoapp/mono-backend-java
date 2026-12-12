@@ -12,6 +12,7 @@ import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.SignUpRecordService;
 import com.crateo.auth.core.service.SignUpService;
+import com.crateo.auth.core.service.VerificationResendService;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.util.Optional;
@@ -35,25 +36,29 @@ public class SignUpServiceImpl implements SignUpService {
     private final SignUpRecordService signUpRecordService;
     private final SecurityAuditService securityAuditService;
     private final PasswordEncoderService passwordEncoderService;
+    private final VerificationResendService verificationResendService;
 
     /**
      * Creates the service.
      *
-     * @param rateLimitService       limits sign-ups per client IP
-     * @param signUpRecordService    writes the user and the sign-up
-     * @param securityAuditService   the security audit log
-     * @param passwordEncoderService hashes passwords
+     * @param rateLimitService          limits sign-ups per client IP
+     * @param signUpRecordService       writes the user and the sign-up
+     * @param securityAuditService      the security audit log
+     * @param passwordEncoderService    hashes passwords
+     * @param verificationResendService emails the owner of an email that already has an account
      */
     public SignUpServiceImpl(
             RateLimitService rateLimitService,
             SignUpRecordService signUpRecordService,
             SecurityAuditService securityAuditService,
-            PasswordEncoderService passwordEncoderService
+            PasswordEncoderService passwordEncoderService,
+            VerificationResendService verificationResendService
     ) {
         this.rateLimitService = rateLimitService;
         this.signUpRecordService = signUpRecordService;
         this.securityAuditService = securityAuditService;
         this.passwordEncoderService = passwordEncoderService;
+        this.verificationResendService = verificationResendService;
     }
 
     @Override
@@ -68,9 +73,10 @@ public class SignUpServiceImpl implements SignUpService {
 
     /**
      * Writes {@code newSignUp} and audits the outcome: {@code SUCCESS} with the new user, or {@code EMAIL_TAKEN} when
-     * the email already had an account. A {@code DataIntegrityViolationException} can only come from the unique email
-     * (every other key is a new UUIDv7), so it means a sign-up running at the same moment took the email first.
-     * Runs in the caller's system scope.
+     * the email already had an account, whose owner is then sent an email about it
+     * ({@code VerificationResendService.sendAfterSignUp}). A {@code DataIntegrityViolationException} can only come
+     * from the unique email (every other key is a new UUIDv7), so it means a sign-up running at the same moment took
+     * the email first. Runs in the caller's system scope.
      *
      * @param newSignUp the business name, identity and password hash
      * @param clientIp  the caller's IP address
@@ -87,6 +93,7 @@ public class SignUpServiceImpl implements SignUpService {
                 () -> {
                     log.info("Refused a sign-up: the email already has an account");
                     audit(AuditOutcome.EMAIL_TAKEN, null, clientIp);
+                    verificationResendService.sendAfterSignUp(newSignUp.identity().email(), clientIp);
                 });
     }
 

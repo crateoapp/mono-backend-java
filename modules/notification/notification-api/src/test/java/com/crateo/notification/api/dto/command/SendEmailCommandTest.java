@@ -4,6 +4,7 @@ import static com.crateo.notification.api.NotificationApiConstants.FIELD_PARAMS;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_RECIPIENT;
 import static com.crateo.notification.api.NotificationApiConstants.FIELD_TEMPLATE;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
 import static com.crateo.notification.api.NotificationApiConstants.SEND_EMAIL_COMMAND_TO_STRING_FORMAT;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
@@ -96,6 +97,25 @@ class SendEmailCommandTest {
     @Test
     void emailVerificationNeedsFirstNameAndLink() {
         assertThat(TEMPLATE.requiredParams()).containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL);
+    }
+
+    /**
+     * Verifies {@code EMAIL_VERIFICATION_ACCOUNT_EXISTS} needs the same first name and verification link as
+     * {@code EMAIL_VERIFICATION}.
+     */
+    @Test
+    void accountExistsVerificationNeedsFirstNameAndLink() {
+        assertThat(EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS.requiredParams())
+                .containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL);
+    }
+
+    /**
+     * Verifies {@code ACCOUNT_EXISTS} needs the first name and the sign-in link.
+     */
+    @Test
+    void accountExistsNeedsFirstNameAndSignInLink() {
+        assertThat(EmailTemplate.ACCOUNT_EXISTS.requiredParams())
+                .containsExactlyInAnyOrder(PARAM_FIRST_NAME, PARAM_SIGN_IN_URL);
     }
 
     /**

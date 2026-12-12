@@ -1,8 +1,12 @@
 package com.crateo.notification.core.component;
 
 import static com.crateo.notification.core.constant.EmailConstants.HTML_TEMPLATE_SUFFIX;
+import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION;
+import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS;
+import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_EMAIL_VERIFICATION;
+import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_EMAIL_VERIFICATION_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.TEXT_TEMPLATE_SUFFIX;
 
 import com.crateo.notification.api.enums.EmailTemplate;
@@ -51,6 +55,9 @@ public class EmailRenderer {
     public RenderedEmail render(@NotNull EmailTemplate template, @NotNull Map<String, String> params) {
         return switch (template) {
             case EMAIL_VERIFICATION -> render(TEMPLATE_EMAIL_VERIFICATION, SUBJECT_EMAIL_VERIFICATION, params);
+            case EMAIL_VERIFICATION_ACCOUNT_EXISTS -> render(TEMPLATE_EMAIL_VERIFICATION_ACCOUNT_EXISTS,
+                    SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS, params);
+            case ACCOUNT_EXISTS -> render(TEMPLATE_ACCOUNT_EXISTS, SUBJECT_ACCOUNT_EXISTS, params);
         };
     }
 

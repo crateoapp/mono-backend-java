@@ -17,6 +17,8 @@ public final class NotificationApiConstants {
     public static final String PARAM_FIRST_NAME = "firstName";
     /** The absolute link that verifies the recipient's email address. */
     public static final String PARAM_VERIFICATION_URL = "verificationUrl";
+    /** The absolute link to the web app's sign-in page. */
+    public static final String PARAM_SIGN_IN_URL = "signInUrl";
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TEMPLATE = "template";

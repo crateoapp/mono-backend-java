@@ -43,6 +43,21 @@ public interface VerificationApi {
     StartEmailVerificationResult startEmailVerification(@NotNull @Valid StartEmailVerificationCommand command);
 
     /**
+     * Does everything {@code startEmailVerification} does, with the same rules, but the email also tells the user that
+     * someone just tried to sign up with their address, which already has an account, before asking them to verify
+     * it. For a sign-up with the email of an account not yet verified.
+     *
+     * @param command who to verify and where to send the link
+     * @return the stored challenge and when its link expires
+     * @throws ConstraintViolationException when {@code command} is null or invalid
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when the
+     *                                                             key was already used for a different command
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
+     */
+    @NonNull
+    StartEmailVerificationResult startAccountExistsVerification(@NotNull @Valid StartEmailVerificationCommand command);
+
+    /**
      * Uses an email-verification token: accepted once, while it has not expired and no newer token replaced it. The
      * check and the use are one conditional update, so two concurrent calls with the same token never both succeed.
      *

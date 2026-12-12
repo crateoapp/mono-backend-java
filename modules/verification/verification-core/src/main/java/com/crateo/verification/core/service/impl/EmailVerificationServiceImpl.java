@@ -58,7 +58,7 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
     }
 
     @Override
-    public StartEmailVerificationResult start(StartEmailVerificationCommand command) {
+    public StartEmailVerificationResult start(StartEmailVerificationCommand command, EmailTemplate template) {
         UUID challengeId = Ids.newId();
         String token = verificationTokens.generate();
         StartEmailVerificationResult result = TenantContext.callAsSystem(() ->
@@ -70,9 +70,9 @@ public class EmailVerificationServiceImpl implements EmailVerificationService {
         }
         String link = String.format(VERIFICATION_URL_FORMAT, linkBaseUrl, token);
         Map<String, String> params = Map.of(PARAM_FIRST_NAME, command.firstName(), PARAM_VERIFICATION_URL, link);
-        notificationApi.sendEmail(new SendEmailCommand(new IdempotencyKey(challengeId.toString()),
-                EmailTemplate.EMAIL_VERIFICATION, command.email(), params));
-        log.info("Queued the verification email of challenge {} for user {}", challengeId, command.userId());
+        notificationApi.sendEmail(new SendEmailCommand(new IdempotencyKey(challengeId.toString()), template,
+                command.email(), params));
+        log.info("Queued the {} email of challenge {} for user {}", template, challengeId, command.userId());
         return result;
     }
 }

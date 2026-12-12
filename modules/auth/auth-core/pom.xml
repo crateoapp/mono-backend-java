@@ -39,6 +39,10 @@
         </dependency>
         <dependency>
             <groupId>com.crateo</groupId>
+            <artifactId>notification-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
             <artifactId>verification-api</artifactId>
         </dependency>
         <!-- Sign-in rate limits and lockout: token buckets shared by every instance through Redis -->

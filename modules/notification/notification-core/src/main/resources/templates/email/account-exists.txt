@@ -1,0 +1,8 @@
+Hi [(${firstName})],
+
+Someone just tried to create a Crateo account, or asked for a verification link, with this email address. You
+already have a Crateo account with it, and your email is verified. You can sign in here:
+
+[(${signInUrl})]
+
+If this wasn't you, you can ignore this email: your account is unchanged.

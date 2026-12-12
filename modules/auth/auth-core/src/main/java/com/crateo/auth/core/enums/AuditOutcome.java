@@ -47,12 +47,18 @@ public enum AuditOutcome {
     /** The verification link was unknown, expired, already used or replaced by a newer one. */
     VERIFICATION_TOKEN_INVALID,
 
-    /** A new verification link was asked for within the email's cooldown; nothing was sent. */
+    /** An email about the account's address was due within the email's cooldown; nothing was sent. */
     RESEND_COOLDOWN,
 
     /**
-     * A new verification link was asked for an email with no account or one already verified, or while the sign-up
-     * is still sending the first link; nothing was sent.
+     * A new verification link was asked for an email with no account, or while the sign-up is still sending the first
+     * link; nothing was sent.
      */
-    RESEND_NOT_NEEDED
+    RESEND_NOT_NEEDED,
+
+    /**
+     * Someone signed up with, or asked to verify, an address already verified: its owner was sent the
+     * {@code ACCOUNT_EXISTS} email linking to sign-in.
+     */
+    ACCOUNT_EXISTS_SENT
 }

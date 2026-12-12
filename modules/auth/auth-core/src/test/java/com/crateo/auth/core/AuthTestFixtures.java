@@ -46,6 +46,8 @@ public final class AuthTestFixtures {
     public static final Duration REFRESH_TTL = Duration.ofDays(30);
     public static final Duration SELECTION_TTL = Duration.ofMinutes(5);
     public static final Duration REUSE_GRACE = Duration.ofSeconds(10);
+    public static final String SIGN_IN_URL = "https://app.crateo.test/sign-in";
+    public static final String SIGN_IN_URL_SETTING = "email-verification.sign-in-url";
 
     /**
      * One PEM armor line, filled with {@code PEM_BEGIN} or {@code PEM_END} at runtime. Never write the whole armor as
