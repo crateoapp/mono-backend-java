@@ -30,6 +30,7 @@ import com.crateo.auth.core.enums.SignUpStatus;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.SignUpRepo;
 import com.crateo.auth.core.service.MembershipService;
+import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SignUpRecordService;
 import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
@@ -68,6 +69,7 @@ class SignUpSagaServiceImplTest {
     private final AppUserRepo appUserRepo = mock(AppUserRepo.class);
     private final CustomerApi customerApi = mock(CustomerApi.class);
     private final VerificationApi verificationApi = mock(VerificationApi.class);
+    private final RateLimitService rateLimitService = mock(RateLimitService.class);
     private final MembershipService membershipService = mock(MembershipService.class);
     private final InventoryCommandApi inventoryCommandApi = mock(InventoryCommandApi.class);
     private final SignUpRecordService signUpRecordService = mock(SignUpRecordService.class);
@@ -88,7 +90,7 @@ class SignUpSagaServiceImplTest {
     void setUp() {
         when(properties.signUpSaga()).thenReturn(settings);
         signUpSagaService = new SignUpSagaServiceImpl(CLOCK, properties, signUpRepo, appUserRepo, customerApi,
-                verificationApi, membershipService, inventoryCommandApi, signUpRecordService);
+                verificationApi, rateLimitService, membershipService, inventoryCommandApi, signUpRecordService);
         when(signUpRepo.claim(signUpId, NOW, NOW.plus(settings.lease()), OPEN_STATUSES)).thenReturn(ONE_ROW);
         when(signUpRecordService.advance(any(), any(), any())).thenAnswer(invocation -> {
             assertThat(TenantContext.isSystem()).isTrue();
@@ -128,15 +130,15 @@ class SignUpSagaServiceImplTest {
 
     /**
      * Verifies a new sign-up runs every step in order, each keyed by the sign-up's ID: the business, the default
-     * location, the Owner membership (then the owner's cached access is dropped), and the verification email, with
-     * no scope held while another module is called.
+     * location, the Owner membership (then the owner's cached access is dropped), and the verification email (then
+     * the email's resend cooldown is restarted), with no scope held while another module is called.
      */
     @Test
     void runsEveryStepInOrder() {
         SignUp signUp = claimed(SignUpStatus.USER_CREATED, FIRST_ATTEMPT);
         expectNoScopeOnOtherModules();
         InOrder inOrder = inOrder(customerApi, inventoryCommandApi, signUpRecordService, membershipService,
-                verificationApi);
+                verificationApi, rateLimitService);
 
         signUpSagaService.resume(signUpId);
 
@@ -151,6 +153,7 @@ class SignUpSagaServiceImplTest {
         inOrder.verify(membershipService).evictAccess(userId);
         inOrder.verify(verificationApi).startEmailVerification(
                 new StartEmailVerificationCommand(idempotencyKey, userId, EMAIL, FIRST_NAME));
+        inOrder.verify(rateLimitService).restartResendCooldown(EMAIL);
         inOrder.verify(signUpRecordService).advance(signUp, SignUpStatus.MEMBERSHIP_CREATED, SignUpStatus.COMPLETED);
         verifyNoRetryRecorded();
     }
@@ -239,7 +242,23 @@ class SignUpSagaServiceImplTest {
     }
 
     /**
-     * Verifies a user who is gone when the verification email is due fails the step, which is retried.
+     * Verifies a failure to queue the first email fails the step before the cooldown is restarted, so the retry is
+     * not held back by a cooldown for an email that never went out.
+     */
+    @Test
+    void restartsNoCooldownWhenEmailFails() {
+        claimed(SignUpStatus.MEMBERSHIP_CREATED, FIRST_ATTEMPT);
+        when(verificationApi.startEmailVerification(any())).thenThrow(new IllegalStateException(STEP_FAILED));
+
+        signUpSagaService.resume(signUpId);
+
+        verifyNoInteractions(rateLimitService);
+        verify(signUpRepo).markRetry(any(), any(), anyInt(), any(), any());
+    }
+
+    /**
+     * Verifies a user who is gone when the verification email is due fails the step, which is retried, and no
+     * cooldown is restarted for an email that never went out.
      */
     @Test
     void retriesWhenUserIsGone() {
@@ -248,7 +267,7 @@ class SignUpSagaServiceImplTest {
 
         signUpSagaService.resume(signUpId);
 
-        verifyNoInteractions(verificationApi);
+        verifyNoInteractions(verificationApi, rateLimitService);
         verify(signUpRepo).markRetry(any(), any(), anyInt(), any(), any());
     }
 

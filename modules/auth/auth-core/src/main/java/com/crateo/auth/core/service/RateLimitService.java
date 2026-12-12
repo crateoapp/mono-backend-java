@@ -1,6 +1,7 @@
 package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.enums.RateLimitScope;
+import com.crateo.auth.core.model.ResendSlot;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.constraints.NotBlank;
@@ -62,4 +63,26 @@ public interface RateLimitService {
      * @throws ConstraintViolationException when {@code email} is blank
      */
     void clearFailures(@NotBlank String email);
+
+    /**
+     * Takes {@code email}'s verification-email slot: one per {@code crateo.auth.email-verification.resend-cooldown},
+     * taken atomically across every instance, so concurrent requests can't send two emails. When Redis fails, the
+     * slot counts as taken, as every other check here lets the request go ahead.
+     *
+     * @param email the normalised address
+     * @return whether the slot was taken, and how long until the next one frees up
+     * @throws ConstraintViolationException when {@code email} is blank
+     */
+    ResendSlot reserveResend(@NotBlank String email);
+
+    /**
+     * Starts {@code email}'s verification-email cooldown afresh, whatever is left of the current one, so the next
+     * resend waits a full cooldown from now. Called by the sign-up saga after it sends the first email: a resend asked
+     * for while the sign-up was open took a slot without sending, and must not shorten the wait after the first email.
+     * Forgets the email's slot, then takes it; skipped when Redis fails.
+     *
+     * @param email the normalised address
+     * @throws ConstraintViolationException when {@code email} is blank
+     */
+    void restartResendCooldown(@NotBlank String email);
 }

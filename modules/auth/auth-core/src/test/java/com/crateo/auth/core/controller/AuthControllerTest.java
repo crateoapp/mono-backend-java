@@ -20,8 +20,11 @@ import com.crateo.auth.core.dto.request.SignInReq;
 import com.crateo.auth.core.dto.response.SelectionRes;
 import com.crateo.auth.core.dto.response.SignInRes;
 import com.crateo.auth.core.dto.response.TokenRes;
+import com.crateo.auth.core.dto.response.VerificationRes;
+import com.crateo.auth.core.enums.SignInStatus;
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.IssuedTokens;
+import com.crateo.auth.core.model.SignInResult.EmailVerificationRequired;
 import com.crateo.auth.core.model.SignInResult.SelectionRequired;
 import com.crateo.auth.core.model.SignInResult.SignedIn;
 import com.crateo.auth.core.service.SessionService;
@@ -119,6 +122,24 @@ class AuthControllerTest {
         assertOkNoStore(response);
         assertThat(response.getBody())
                 .isEqualTo(ApiResult.of(SignInRes.selectionRequired(SelectionRes.of(selection))));
+    }
+
+    /**
+     * Verifies a sign-in with an unverified email returns whether a link went out and when the next may be asked
+     * for, never cached and with no cookie.
+     */
+    @Test
+    void signInReturnsVerificationRequired() {
+        EmailVerificationRequired pending = new EmailVerificationRequired(true, NOW);
+        when(signInService.signIn(EMAIL, PASSWORD, CLIENT_IP)).thenReturn(pending);
+
+        ResponseEntity<ApiResult<SignInRes>> response =
+                authController.signIn(request, new SignInReq(EMAIL, PASSWORD), CLIENT_WEB);
+
+        assertOkNoStore(response);
+        assertThat(response.getBody()).isEqualTo(ApiResult.of(new SignInRes(SignInStatus.EMAIL_VERIFICATION_REQUIRED,
+                null, null, new VerificationRes(true, NOW))));
+        assertThat(response.getHeaders().containsHeader(HttpHeaders.SET_COOKIE)).isFalse();
     }
 
     /**

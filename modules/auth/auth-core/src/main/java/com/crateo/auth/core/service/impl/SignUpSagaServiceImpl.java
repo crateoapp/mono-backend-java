@@ -12,6 +12,7 @@ import com.crateo.auth.core.enums.SignUpStatus;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.SignUpRepo;
 import com.crateo.auth.core.service.MembershipService;
+import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SignUpRecordService;
 import com.crateo.auth.core.service.SignUpSagaService;
 import com.crateo.customer.api.CustomerApi;
@@ -46,6 +47,7 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
     private final AppUserRepo appUserRepo;
     private final CustomerApi customerApi;
     private final VerificationApi verificationApi;
+    private final RateLimitService rateLimitService;
     private final MembershipService membershipService;
     private final InventoryCommandApi inventoryCommandApi;
     private final SignUpRecordService signUpRecordService;
@@ -60,6 +62,7 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
      * @param appUserRepo         reads the new user for the verification email
      * @param customerApi         creates the business
      * @param verificationApi     emails the verification link
+     * @param rateLimitService    restarts the email's resend cooldown when the first link is sent
      * @param membershipService   drops the new owner's cached access
      * @param inventoryCommandApi creates the default location
      * @param signUpRecordService creates the Owner membership and records each step
@@ -71,6 +74,7 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
             AppUserRepo appUserRepo,
             CustomerApi customerApi,
             VerificationApi verificationApi,
+            RateLimitService rateLimitService,
             MembershipService membershipService,
             InventoryCommandApi inventoryCommandApi,
             SignUpRecordService signUpRecordService
@@ -80,6 +84,7 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
         this.appUserRepo = appUserRepo;
         this.customerApi = customerApi;
         this.verificationApi = verificationApi;
+        this.rateLimitService = rateLimitService;
         this.membershipService = membershipService;
         this.inventoryCommandApi = inventoryCommandApi;
         this.signUpRecordService = signUpRecordService;
@@ -183,7 +188,9 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
     }
 
     /**
-     * Has VerificationModule email the owner the verification link, then records {@code COMPLETED}.
+     * Has VerificationModule email the owner the verification link, then restarts the email's resend cooldown, so the
+     * first resend waits a full cooldown after this email even when one was asked for while the sign-up was open;
+     * then records {@code COMPLETED}. A repeat of this step sends nothing again, and only restarts the cooldown.
      *
      * @param signUp the claimed sign-up
      * @return {@code COMPLETED}
@@ -194,6 +201,7 @@ public class SignUpSagaServiceImpl implements SignUpSagaService {
         AppUser appUser = TenantContext.callAsSystem(() -> appUserRepo.findById(signUp.getUserId())).orElseThrow();
         verificationApi.startEmailVerification(new StartEmailVerificationCommand(IdempotencyKey.of(signUp.getId()),
                 appUser.getId(), appUser.getEmail(), appUser.getFirstName()));
+        rateLimitService.restartResendCooldown(appUser.getEmail());
         return TenantContext.callAsSystem(() ->
                 signUpRecordService.advance(signUp, SignUpStatus.MEMBERSHIP_CREATED, SignUpStatus.COMPLETED));
     }

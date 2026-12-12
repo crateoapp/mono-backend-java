@@ -7,11 +7,14 @@ import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_A
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
+import static com.crateo.auth.core.constant.RateLimitConstants.RESEND_KEY_FORMAT;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -19,18 +22,21 @@ import static org.mockito.Mockito.when;
 import com.crateo.auth.core.component.RateLimitBuckets;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.enums.RateLimitScope;
+import com.crateo.auth.core.model.ResendSlot;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.core.util.Sha256;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.BucketExceptions.BucketExecutionException;
+import io.github.bucket4j.ConsumptionProbe;
 import io.github.bucket4j.distributed.BucketProxy;
 import io.lettuce.core.RedisException;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 
 /**
  * Unit tests for {@code RateLimitServiceImpl} over stubbed buckets: the per-IP and per-email keys, refusal when a
- * bucket is empty, refund and reset, and failing open when Redis or Bucket4j fails.
+ * bucket is empty, refund and reset, the verification-email cooldown, and failing open when Redis or Bucket4j fails.
  */
 class RateLimitServiceImplTest {
 
@@ -43,6 +49,10 @@ class RateLimitServiceImplTest {
     private static final RateLimitScope SCOPE = RateLimitScope.SIGN_IN;
     private static final String IP_KEY = String.format(IP_BUCKET_KEY_FORMAT, SCOPE.name(), CLIENT_IP);
     private static final String FAILURES_KEY = String.format(FAILURES_KEY_FORMAT, Sha256.hex(EMAIL));
+    private static final String RESEND_KEY = String.format(RESEND_KEY_FORMAT, Sha256.hex(EMAIL));
+    private static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
+    private static final Duration COOLDOWN_LEFT = Duration.ofSeconds(42);
+    private static final long NO_TOKENS_LEFT = 0L;
 
     private final RateLimitBuckets rateLimitBuckets = mock(RateLimitBuckets.class);
     private final BucketProxy bucketProxy = mock(BucketProxy.class);
@@ -143,6 +153,71 @@ class RateLimitServiceImplTest {
     }
 
     /**
+     * Verifies a free resend slot is taken, keyed by the email's hash, and the next one is a full cooldown away.
+     */
+    @Test
+    void resendSlotTakenWhenFree() {
+        stubResendProbe(ConsumptionProbe.consumed(NO_TOKENS_LEFT, RESEND_COOLDOWN.toNanos()));
+
+        assertThat(rateLimitService.reserveResend(EMAIL)).isEqualTo(new ResendSlot(true, RESEND_COOLDOWN));
+    }
+
+    /**
+     * Verifies a resend slot already taken is refused, with what is left of the cooldown.
+     */
+    @Test
+    void resendSlotRefusedWithWaitLeft() {
+        stubResendProbe(ConsumptionProbe.rejected(NO_TOKENS_LEFT, COOLDOWN_LEFT.toNanos(), COOLDOWN_LEFT.toNanos()));
+
+        assertThat(rateLimitService.reserveResend(EMAIL)).isEqualTo(new ResendSlot(false, COOLDOWN_LEFT));
+    }
+
+    /**
+     * Verifies the resend slot counts as taken when Redis fails, as every other check lets the request go ahead.
+     */
+    @Test
+    void resendSlotTakenWhenRedisFails() {
+        when(rateLimitBuckets.bucket(eq(RESEND_KEY), any(BucketConfiguration.class)))
+                .thenThrow(new RedisException(REDIS_DOWN));
+
+        assertThat(rateLimitService.reserveResend(EMAIL)).isEqualTo(new ResendSlot(true, RESEND_COOLDOWN));
+    }
+
+    /**
+     * Verifies restarting the cooldown forgets the email's slot before taking it again, so the cooldown runs from now.
+     */
+    @Test
+    void restartForgetsThenTakesSlot() {
+        when(rateLimitBuckets.bucket(eq(RESEND_KEY), any(BucketConfiguration.class))).thenReturn(bucketProxy);
+        InOrder inOrder = inOrder(rateLimitBuckets, bucketProxy);
+
+        rateLimitService.restartResendCooldown(EMAIL);
+
+        inOrder.verify(rateLimitBuckets).remove(RESEND_KEY);
+        inOrder.verify(bucketProxy).tryConsume(ONE_TOKEN);
+    }
+
+    /**
+     * Verifies restarting the cooldown is skipped, not thrown, when Redis fails.
+     */
+    @Test
+    void restartSkippedWhenRedisFails() {
+        doThrow(new RedisException(REDIS_DOWN)).when(rateLimitBuckets).remove(RESEND_KEY);
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.restartResendCooldown(EMAIL));
+    }
+
+    /**
+     * Makes the email's resend bucket answer {@code probe} to a one-token consume.
+     *
+     * @param probe the bucket's answer
+     */
+    private void stubResendProbe(ConsumptionProbe probe) {
+        when(rateLimitBuckets.bucket(eq(RESEND_KEY), any(BucketConfiguration.class))).thenReturn(bucketProxy);
+        when(bucketProxy.tryConsumeAndReturnRemaining(ONE_TOKEN)).thenReturn(probe);
+    }
+
+    /**
      * Makes the bucket for {@code key} answer {@code allowed} to a one-token consume.
      *
      * @param key     the bucket key
@@ -162,6 +237,7 @@ class RateLimitServiceImplTest {
         AuthProperties properties = mock(AuthProperties.class);
         when(properties.rateLimit()).thenReturn(
                 new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT));
+        when(properties.emailVerification()).thenReturn(new AuthProperties.EmailVerification(RESEND_COOLDOWN));
         return properties;
     }
 }

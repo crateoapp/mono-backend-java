@@ -1,9 +1,11 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -11,6 +13,8 @@ import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.test.persistence.ModuleDatabase;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +29,8 @@ class AppUserRepoIntegrationTest {
 
     private static final String OTHER_EMAIL = "someone.else@example.com";
     private static final long NEW_USER_AUTH_VERSION = 0L;
+    private static final int ONE_ROW = 1;
+    private static final Duration STEP = Duration.ofSeconds(1);
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final AppUserRepo appUserRepo = moduleDatabase.repository(AppUserRepo.class);
@@ -48,7 +54,7 @@ class AppUserRepoIntegrationTest {
 
         Optional<AppUserModel> found = moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
 
-        assertThat(found).contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION));
+        assertThat(found).contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, null));
     }
 
     /**
@@ -90,6 +96,39 @@ class AppUserRepoIntegrationTest {
 
         assertThat(found).contains(NEW_USER_AUTH_VERSION);
         assertThat(unknown).isEmpty();
+    }
+
+    /**
+     * {@code markEmailVerified} dates the email, bumps the update time and version once, and changes nothing on a
+     * second call; {@code findByEmail} then projects the verification time.
+     */
+    @Test
+    void markEmailVerifiedDatesEmailOnce() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        Instant later = NOW.plus(STEP);
+
+        int first = moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(id, later));
+        int second = moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(id, later.plus(STEP)));
+
+        assertThat(first).isEqualTo(ONE_ROW);
+        assertThat(second).isEqualTo(NO_ROWS_CHANGED);
+        AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(later);
+        assertThat(user.getUpdatedAt()).isEqualTo(later);
+        assertThat(user.getVersion()).isOne();
+        assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL)))
+                .contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, later));
+    }
+
+    /**
+     * {@code markEmailVerified} changes nothing for an unknown user.
+     */
+    @Test
+    void markEmailVerifiedIgnoresUnknownUser() {
+        int changed = moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(Ids.newId(), NOW));
+
+        assertThat(changed).isEqualTo(NO_ROWS_CHANGED);
     }
 
     /**

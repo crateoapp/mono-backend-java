@@ -18,5 +18,11 @@ public enum AuditAction {
     SIGN_OUT,
 
     /** Signing up as the owner of a new business. */
-    SIGN_UP
+    SIGN_UP,
+
+    /** Using an email-verification link. */
+    VERIFY_EMAIL,
+
+    /** Sending a new email-verification link: asked for, or after an unverified user's sign-in. */
+    RESEND_VERIFICATION
 }

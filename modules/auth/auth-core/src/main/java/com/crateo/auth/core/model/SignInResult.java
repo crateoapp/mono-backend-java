@@ -1,5 +1,6 @@
 package com.crateo.auth.core.model;
 
+import static com.crateo.auth.core.constant.EmailVerificationConstants.FIELD_RESEND_AVAILABLE_AT;
 import static com.crateo.auth.core.constant.SignInConstants.FIELD_BUSINESS_IDS;
 import static com.crateo.auth.core.constant.SignInConstants.FIELD_SELECTION;
 import static com.crateo.auth.core.constant.SignInConstants.FIELD_TOKENS;
@@ -8,11 +9,13 @@ import com.crateo.platform.contracts.Guards;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * How a correct sign-in ended: signed in to the user's only business, or a business to choose first.
+ * How a correct sign-in ended: signed in to the user's only business, a business to choose first, or the email to
+ * verify first.
  */
 public sealed interface SignInResult {
 
@@ -54,6 +57,27 @@ public sealed interface SignInResult {
             Guards.requireNonNull(selection, FIELD_SELECTION);
             Guards.requireNonNull(businessIds, FIELD_BUSINESS_IDS);
             businessIds = List.copyOf(businessIds);
+        }
+    }
+
+    /**
+     * The password was right but the email is not verified yet: no session is opened. A new verification link is
+     * sent unless one went out within the email's cooldown.
+     *
+     * @param emailSent         {@code true} when a verification email is on its way because of this sign-in, or
+     *                          because the sign-up is still sending its first one
+     * @param resendAvailableAt when the next verification email may be asked for
+     */
+    record EmailVerificationRequired(boolean emailSent, @NotNull Instant resendAvailableAt) implements SignInResult {
+
+        /**
+         * Checks {@code resendAvailableAt}. A record is built with {@code new}, so Bean Validation never runs here.
+         *
+         * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
+         *                                                             {@code resendAvailableAt} is null
+         */
+        public EmailVerificationRequired {
+            Guards.requireNonNull(resendAvailableAt, FIELD_RESEND_AVAILABLE_AT);
         }
     }
 }

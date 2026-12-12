@@ -31,6 +31,17 @@ public interface SignUpRepo extends JpaRepository<SignUp, UUID> {
         """)
     List<UUID> findDueIds(@Param("open") Collection<String> open, @Param("now") Instant now, Limit limit);
 
+    @Query("""
+            SELECT
+                CASE WHEN COUNT(s) > 0 THEN TRUE ELSE FALSE END
+            FROM
+                SignUp s
+            WHERE
+                s.userId = :userId
+                AND s.status IN :open
+        """)
+    boolean existsOpenByUserId(@Param("userId") UUID userId, @Param("open") Collection<String> open);
+
     @AuthTransactional
     @Modifying
     @Query("""
