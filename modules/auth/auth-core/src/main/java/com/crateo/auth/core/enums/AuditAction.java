@@ -23,6 +23,9 @@ public enum AuditAction {
     /** Using an email-verification link. */
     VERIFY_EMAIL,
 
-    /** Sending a new email-verification link: asked for, or after an unverified user's sign-in. */
+    /**
+     * Sending an email about the account's address: a new verification link (asked for, after an unverified user's
+     * sign-in, or on a sign-up with the address again) or, for a verified address, the {@code ACCOUNT_EXISTS} email.
+     */
     RESEND_VERIFICATION
 }

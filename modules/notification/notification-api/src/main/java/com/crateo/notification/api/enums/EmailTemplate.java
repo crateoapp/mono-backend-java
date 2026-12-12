@@ -1,6 +1,7 @@
 package com.crateo.notification.api.enums;
 
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
+import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
 
 import java.util.Set;
@@ -12,7 +13,16 @@ import java.util.Set;
 public enum EmailTemplate {
 
     /** Asks a new user to verify their email address before their first sign-in. */
-    EMAIL_VERIFICATION(Set.of(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL));
+    EMAIL_VERIFICATION(Set.of(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL)),
+
+    /**
+     * Tells a user someone tried to sign up with their email, which already has an account not yet verified, and asks
+     * them to verify it so they can sign in.
+     */
+    EMAIL_VERIFICATION_ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_VERIFICATION_URL)),
+
+    /** Tells a verified user someone tried to sign up with their email, or asked to verify it, and links to sign-in. */
+    ACCOUNT_EXISTS(Set.of(PARAM_FIRST_NAME, PARAM_SIGN_IN_URL));
 
     private final Set<String> requiredParams;
 

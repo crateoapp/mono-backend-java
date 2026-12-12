@@ -50,6 +50,7 @@ class EmailVerificationServiceImplTest {
 
     private static final int CHALLENGE_ID_ARGUMENT = 0;
     private static final String DATABASE_DOWN = "database down";
+    private static final EmailTemplate TEMPLATE = EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS;
 
     private final NotificationApi notificationApi = mock(NotificationApi.class);
     private final VerificationTokens verificationTokens = mock(VerificationTokens.class);
@@ -69,9 +70,10 @@ class EmailVerificationServiceImplTest {
     }
 
     /**
-     * Verifies a first call stores the challenge with the token's hash in the system scope, then queues the
-     * {@code EMAIL_VERIFICATION} email outside that scope, keyed by the stored challenge, to the user's address, with
-     * their first name and the link: the page's URL with the token in the fragment.
+     * Verifies a first call stores the challenge with the token's hash in the system scope, then queues the email
+     * outside that scope, with the given template rather than a fixed one (here
+     * {@code EMAIL_VERIFICATION_ACCOUNT_EXISTS}), keyed by the stored challenge, to the user's address, with their
+     * first name and the link: the page's URL with the token in the fragment.
      */
     @Test
     void firstCallStoresChallengeThenQueuesEmail() {
@@ -87,13 +89,13 @@ class EmailVerificationServiceImplTest {
             return new SendEmailResult(Ids.newId());
         });
 
-        StartEmailVerificationResult result = emailVerificationServiceImpl.start(command);
+        StartEmailVerificationResult result = emailVerificationServiceImpl.start(command, TEMPLATE);
 
         ArgumentCaptor<SendEmailCommand> sent = ArgumentCaptor.forClass(SendEmailCommand.class);
         verify(notificationApi).sendEmail(sent.capture());
         SendEmailCommand email = sent.getValue();
         assertThat(email.idempotencyKey()).isEqualTo(IdempotencyKey.of(result.challengeId()));
-        assertThat(email.template()).isEqualTo(EmailTemplate.EMAIL_VERIFICATION);
+        assertThat(email.template()).isEqualTo(TEMPLATE);
         assertThat(email.recipient()).isEqualTo(EMAIL);
         assertThat(email.params()).isEqualTo(Map.of(PARAM_FIRST_NAME, FIRST_NAME,
                 PARAM_VERIFICATION_URL, String.format(VERIFICATION_URL_FORMAT, LINK_URL, TOKEN)));
@@ -111,7 +113,7 @@ class EmailVerificationServiceImplTest {
         when(verificationChallengeService.issueEmailVerification(any(), eq(command), aryEq(TOKEN_HASH)))
                 .thenReturn(stored);
 
-        StartEmailVerificationResult result = emailVerificationServiceImpl.start(command);
+        StartEmailVerificationResult result = emailVerificationServiceImpl.start(command, TEMPLATE);
 
         assertThat(result).isSameAs(stored);
         verifyNoInteractions(notificationApi);
@@ -126,7 +128,7 @@ class EmailVerificationServiceImplTest {
         when(verificationChallengeService.issueEmailVerification(any(), eq(command), aryEq(TOKEN_HASH)))
                 .thenThrow(new QueryTimeoutException(DATABASE_DOWN));
 
-        assertThatThrownBy(() -> emailVerificationServiceImpl.start(command))
+        assertThatThrownBy(() -> emailVerificationServiceImpl.start(command, TEMPLATE))
                 .isInstanceOf(QueryTimeoutException.class);
         verifyNoInteractions(notificationApi);
     }
@@ -139,7 +141,8 @@ class EmailVerificationServiceImplTest {
         TenantId business = TenantId.of(Ids.newId());
         when(verificationTokens.generate()).thenReturn(TOKEN);
 
-        assertThatThrownBy(() -> TenantContext.runAs(business, () -> emailVerificationServiceImpl.start(command)))
+        assertThatThrownBy(() -> TenantContext.runAs(business, () -> emailVerificationServiceImpl.start(command,
+                TEMPLATE)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(verificationChallengeService, notificationApi);
     }

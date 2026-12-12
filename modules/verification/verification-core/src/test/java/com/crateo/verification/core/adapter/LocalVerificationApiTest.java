@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.crateo.notification.api.enums.EmailTemplate;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.contracts.tenant.TenantId;
@@ -58,12 +59,29 @@ class LocalVerificationApiTest {
     void startHandsOverWithoutAScope() {
         StartEmailVerificationCommand command = startCommand(Ids.newId());
         StartEmailVerificationResult started = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
-        when(emailVerificationService.start(command)).thenAnswer(invocation -> {
+        when(emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION)).thenAnswer(invocation -> {
             assertThat(TenantContext.isSystem()).isFalse();
             return started;
         });
 
         assertThat(localVerificationApi.startEmailVerification(command)).isSameAs(started);
+    }
+
+    /**
+     * Verifies {@code startAccountExistsVerification} hands the command to the service with the
+     * {@code EMAIL_VERIFICATION_ACCOUNT_EXISTS} template, outside any scope, and returns the service's result.
+     */
+    @Test
+    void startAccountExistsUsesAccountExistsTemplate() {
+        StartEmailVerificationCommand command = startCommand(Ids.newId());
+        StartEmailVerificationResult started = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
+        when(emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS))
+                .thenAnswer(invocation -> {
+                    assertThat(TenantContext.isSystem()).isFalse();
+                    return started;
+                });
+
+        assertThat(localVerificationApi.startAccountExistsVerification(command)).isSameAs(started);
     }
 
     /**

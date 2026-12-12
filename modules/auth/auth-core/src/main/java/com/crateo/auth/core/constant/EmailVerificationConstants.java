@@ -10,6 +10,8 @@ public final class EmailVerificationConstants {
     /** The least time between two verification emails to one address, the sign-up's first one included. */
     public static final String DEFAULT_RESEND_COOLDOWN = "60s";
     public static final long MIN_RESEND_COOLDOWN_SECONDS = 10L;
+    /** The sign-in page an account-exists email links to: an absolute http(s) URL. */
+    public static final String SIGN_IN_URL_REGEX = "https?://\\S+";
 
     /* ---------- Resend pool ---------- */
     /** Bean name of the pool that sends new verification links, named by {@code @Async}. */

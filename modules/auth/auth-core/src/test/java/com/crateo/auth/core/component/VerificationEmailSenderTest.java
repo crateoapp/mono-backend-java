@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -17,18 +18,22 @@ import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.scheduling.annotation.Async;
 
 /**
  * Unit tests for {@code VerificationEmailSender}, called directly (without the async proxy): the command it sends,
- * a new key per send, the pool it names, and a failure that is logged rather than thrown.
+ * a new key per send, which port method each variant calls, the pool it names, and a failure that is logged rather
+ * than thrown.
  */
 class VerificationEmailSenderTest {
 
     private static final String UNAVAILABLE = "Verification is unavailable";
     private static final int TWO_SENDS = 2;
     private static final String SEND = "send";
+    private static final String SEND_ACCOUNT_EXISTS = "sendAccountExists";
 
     private final VerificationApi verificationApi = mock(VerificationApi.class);
     private final VerificationEmailSender verificationEmailSender = new VerificationEmailSender(verificationApi);
@@ -57,25 +62,47 @@ class VerificationEmailSenderTest {
     }
 
     /**
-     * Verifies {@code send} runs on the resend pool, apart from the sign-up pool.
-     *
-     * @throws NoSuchMethodException if {@code send} is renamed
+     * Verifies {@code sendAccountExists} asks VerificationModule for the account-exists variant of the link, under a
+     * new key, and never for the plain one.
      */
     @Test
-    void runsOnResendPool() throws NoSuchMethodException {
-        Async async = VerificationEmailSender.class.getMethod(SEND, UUID.class, String.class, String.class)
+    void sendAccountExistsUsesAccountExistsPort() {
+        verificationEmailSender.sendAccountExists(userId, EMAIL, FIRST_NAME);
+
+        ArgumentCaptor<StartEmailVerificationCommand> sent =
+                ArgumentCaptor.forClass(StartEmailVerificationCommand.class);
+        verify(verificationApi).startAccountExistsVerification(sent.capture());
+        assertThat(sent.getValue().userId()).isEqualTo(userId);
+        assertThat(sent.getValue().email()).isEqualTo(EMAIL);
+        assertThat(sent.getValue().firstName()).isEqualTo(FIRST_NAME);
+        verify(verificationApi, never()).startEmailVerification(any());
+    }
+
+    /**
+     * Verifies {@code send} and {@code sendAccountExists} run on the resend pool, apart from the sign-up pool.
+     *
+     * @param method the method's name
+     * @throws NoSuchMethodException if the method is renamed
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {SEND, SEND_ACCOUNT_EXISTS})
+    void runsOnResendPool(String method) throws NoSuchMethodException {
+        Async async = VerificationEmailSender.class.getMethod(method, UUID.class, String.class, String.class)
                 .getAnnotation(Async.class);
 
         assertThat(async.value()).isEqualTo(AUTH_RESEND_EXECUTOR);
     }
 
     /**
-     * Verifies a failure to send is not thrown, since nobody waits for the result.
+     * Verifies a failure to send either link is not thrown, since nobody waits for the result.
      */
     @Test
     void swallowsFailure() {
         when(verificationApi.startEmailVerification(any())).thenThrow(new IllegalStateException(UNAVAILABLE));
+        when(verificationApi.startAccountExistsVerification(any())).thenThrow(new IllegalStateException(UNAVAILABLE));
 
         assertThatCode(() -> verificationEmailSender.send(userId, EMAIL, FIRST_NAME)).doesNotThrowAnyException();
+        assertThatCode(() -> verificationEmailSender.sendAccountExists(userId, EMAIL, FIRST_NAME))
+                .doesNotThrowAnyException();
     }
 }

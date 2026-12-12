@@ -10,6 +10,7 @@ import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_CRO
 import static com.crateo.auth.core.constant.CleanupConstants.DEFAULT_CLEANUP_ZONE;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.DEFAULT_RESEND_COOLDOWN;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.MIN_RESEND_COOLDOWN_SECONDS;
+import static com.crateo.auth.core.constant.EmailVerificationConstants.SIGN_IN_URL_REGEX;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_ITERATIONS;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_CONCURRENT;
 import static com.crateo.auth.core.constant.PasswordConstants.DEFAULT_PASSWORD_MAX_WAIT;
@@ -78,6 +79,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import java.time.Duration;
 import java.util.List;
 import org.hibernate.validator.constraints.time.DurationMin;
@@ -114,19 +116,22 @@ public record AuthProperties(
 ) {
 
     /**
-     * Verification links sent after sign-up: the first by the sign-up's saga, later ones when asked for or after an
-     * unverified user signs in.
+     * Emails about an account's address: verification links (the first by the sign-up's saga, later ones when asked
+     * for, after an unverified user signs in, or when someone signs up with the address again) and, for a verified
+     * address, an "account exists" email linking to sign-in.
      *
-     * @param resendCooldown the least time between two verification emails to one address; the sign-up's first email
-     *                       restarts it, and every resend (the form, or an unverified sign-in) waits for it, so nothing
+     * @param resendCooldown the least time between two such emails to one address; the sign-up's first email restarts
+     *                       it, and every later one (the form, a sign-in, a repeated sign-up) waits for it, so nothing
      *                       can flood an inbox
-     * @param executor       the pool that sends new links, apart from the sign-up pool so a burst of resends never
-     *                       delays a sign-up
+     * @param executor       the pool that sends them, apart from the sign-up pool so a burst never delays a sign-up
+     * @param signInUrl      the web app's sign-in page, linked from the "account exists" email; an absolute http(s)
+     *                       URL. No default: it must be set in {@code application.yml}, or startup fails
      */
     public record EmailVerification(
             @DefaultValue(DEFAULT_RESEND_COOLDOWN) @NotNull @DurationMin(seconds = MIN_RESEND_COOLDOWN_SECONDS)
             Duration resendCooldown,
-            @DefaultValue @Valid @NotNull Executor executor
+            @DefaultValue @Valid @NotNull Executor executor,
+            @NotBlank @Pattern(regexp = SIGN_IN_URL_REGEX) String signInUrl
     ) {
     }
 
