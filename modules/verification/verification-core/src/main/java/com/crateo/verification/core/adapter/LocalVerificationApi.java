@@ -12,7 +12,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.InviteCheckResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
@@ -93,5 +95,10 @@ public class LocalVerificationApi implements VerificationApi {
     @Override
     public TokenCheckResult checkToken(TokenCheckQuery query) {
         return TenantContext.callAsSystem(() -> verificationChallengeService.check(query));
+    }
+
+    @Override
+    public InviteCheckResult checkInvite(InviteCheckQuery query) {
+        return TenantContext.callAsSystem(() -> verificationChallengeService.checkInvite(query));
     }
 }

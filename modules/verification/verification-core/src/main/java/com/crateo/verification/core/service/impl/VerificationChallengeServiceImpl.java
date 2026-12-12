@@ -18,7 +18,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.InviteCheckResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
@@ -147,6 +149,15 @@ public class VerificationChallengeServiceImpl implements VerificationChallengeSe
                 .findOpen(clock.instant(), query.purpose().name(), Sha256.digest(query.token()))
                 .map(challenge -> TokenCheckResult.accepted(challenge.expiresAt()))
                 .orElseGet(TokenCheckResult::refused);
+    }
+
+    @Override
+    @VerificationTransactional(readOnly = true)
+    public InviteCheckResult checkInvite(InviteCheckQuery query) {
+        return verificationChallengeRepo
+                .findOpen(clock.instant(), VerificationPurpose.INVITE.name(), Sha256.digest(query.token()))
+                .map(challenge -> InviteCheckResult.accepted(challenge.subjectId(), challenge.expiresAt()))
+                .orElseGet(InviteCheckResult::refused);
     }
 
     /**

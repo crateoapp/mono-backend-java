@@ -29,6 +29,8 @@ public final class VerificationApiConstants {
     /* ---------- Messages ---------- */
     public static final String MSG_TOKEN_CHECK_INCONSISTENT =
             "expiresAt must be set exactly when the token is valid, but valid was %s";
+    public static final String MSG_INVITE_CHECK_INCONSISTENT =
+            "inviteId and expiresAt must be set exactly when the token is valid, but valid was %s";
 
     /* ---------- Masking ---------- */
     /** {@code StartEmailVerificationCommand.toString}: never the email address or the name. */
@@ -49,6 +51,8 @@ public final class VerificationApiConstants {
     public static final String USE_INVITE_COMMAND_TO_STRING = "UseInviteCommand[token=****]";
     /** {@code TokenCheckQuery.toString}: never the token. */
     public static final String TOKEN_CHECK_QUERY_TO_STRING_FORMAT = "TokenCheckQuery[purpose=%s, token=****]";
+    /** {@code InviteCheckQuery.toString}: never the token. */
+    public static final String INVITE_CHECK_QUERY_TO_STRING = "InviteCheckQuery[token=****]";
 
     /**
      * Not instantiable.

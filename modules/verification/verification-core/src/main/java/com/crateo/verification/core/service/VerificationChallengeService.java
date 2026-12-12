@@ -9,7 +9,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.InviteCheckResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
@@ -145,4 +147,13 @@ public interface VerificationChallengeService {
      * @throws ConstraintViolationException when {@code query} is null or invalid
      */
     TokenCheckResult check(@NotNull @Valid TokenCheckQuery query);
+
+    /**
+     * Does what {@code check} does for an invite token, also returning the invite it would accept.
+     *
+     * @param query the token
+     * @return valid with the invite and its expiry, or not valid for any reason
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     */
+    InviteCheckResult checkInvite(@NotNull @Valid InviteCheckQuery query);
 }

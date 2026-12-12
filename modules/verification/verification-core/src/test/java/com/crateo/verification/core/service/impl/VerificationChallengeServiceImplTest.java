@@ -40,7 +40,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
+import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
+import com.crateo.verification.api.dto.result.InviteCheckResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
@@ -394,6 +396,36 @@ class VerificationChallengeServiceImplTest {
                 new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN));
 
         assertThat(result).isEqualTo(TokenCheckResult.refused());
+    }
+
+    /**
+     * Verifies {@code checkInvite} accepts a token with an open invite challenge, reporting its invite and expiry, and
+     * changes nothing.
+     */
+    @Test
+    void checkInviteAcceptsAnOpenInviteChallenge() {
+        stubFindOpen(INVITE_PURPOSE, new OpenChallenge(challengeId, inviteId, NOW.plus(INVITE_TTL)));
+
+        InviteCheckResult result = verificationChallengeServiceImpl.checkInvite(new InviteCheckQuery(TOKEN));
+
+        assertThat(result).isEqualTo(InviteCheckResult.accepted(inviteId, NOW.plus(INVITE_TTL)));
+        verify(verificationChallengeRepo, never()).consume(any(), any());
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies {@code checkInvite} refuses a token with no open invite challenge, looked up only as an invite token,
+     * so another kind of token never reveals a subject.
+     */
+    @Test
+    void checkInviteRefusesATokenWithNoOpenInviteChallenge() {
+        stubFindOpen(INVITE_PURPOSE, null);
+
+        InviteCheckResult result = verificationChallengeServiceImpl.checkInvite(new InviteCheckQuery(TOKEN));
+
+        assertThat(result).isEqualTo(InviteCheckResult.refused());
+        verify(verificationChallengeRepo, never()).findOpen(any(), eq(PURPOSE), any());
+        verify(verificationChallengeRepo, never()).findOpen(any(), eq(RESET_PURPOSE), any());
     }
 
     /**

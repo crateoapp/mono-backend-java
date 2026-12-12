@@ -108,6 +108,8 @@ class LocalVerificationApiContextTest {
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.checkToken(null))
                     .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.checkInvite(null))
+                    .isInstanceOf(ConstraintViolationException.class);
             verifyNoInteractions(challengeEmailService, verificationChallengeService);
         });
     }
@@ -163,6 +165,8 @@ class LocalVerificationApiContextTest {
                     assertThatThrownBy(() -> proxiedService.useInvite(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.check(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.checkInvite(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     verifyNoInteractions(commandIdempotency, verificationChallengeRepo);
                 });
