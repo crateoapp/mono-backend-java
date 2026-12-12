@@ -1,8 +1,10 @@
 package com.crateo.verification.core.adapter;
 
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
+import static com.crateo.verification.core.VerificationTestFixtures.RESET_TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN;
 import static com.crateo.verification.core.VerificationTestFixtures.TTL;
+import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -16,29 +18,34 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
 import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
+import com.crateo.verification.api.dto.result.StartPasswordResetResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.api.enums.VerificationPurpose;
-import com.crateo.verification.core.service.EmailVerificationService;
+import com.crateo.verification.core.service.ChallengeEmailService;
 import com.crateo.verification.core.service.VerificationChallengeService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code LocalVerificationApi}: starting hands the command to {@code EmailVerificationService}, which
- * manages its own scope; verifying and checking run in the system scope, since a token belongs to a user rather than
- * a business, and refuse a caller that holds a business's scope.
+ * Unit tests for {@code LocalVerificationApi}: starting hands the command to {@code ChallengeEmailService}, which
+ * manages its own scope; verifying, using a reset token and checking run in the system scope, since a token belongs to
+ * a user rather than a business, and refuse a caller that holds a business's scope.
  */
 class LocalVerificationApiTest {
 
-    private final EmailVerificationService emailVerificationService = mock(EmailVerificationService.class);
+    private final ChallengeEmailService challengeEmailService = mock(ChallengeEmailService.class);
     private final VerificationChallengeService verificationChallengeService = mock(VerificationChallengeService.class);
     private final LocalVerificationApi localVerificationApi =
-            new LocalVerificationApi(emailVerificationService, verificationChallengeService);
+            new LocalVerificationApi(challengeEmailService, verificationChallengeService);
     private final VerifyEmailCommand verifyCommand = new VerifyEmailCommand(IdempotencyKey.of(Ids.newId()), TOKEN);
+    private final UsePasswordResetCommand useResetCommand = new UsePasswordResetCommand(TOKEN);
     private final TokenCheckQuery query = new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN);
     private final TenantId business = TenantId.of(Ids.newId());
 
@@ -59,10 +66,11 @@ class LocalVerificationApiTest {
     void startHandsOverWithoutAScope() {
         StartEmailVerificationCommand command = startCommand(Ids.newId());
         StartEmailVerificationResult started = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
-        when(emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION)).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isFalse();
-            return started;
-        });
+        when(challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION))
+                .thenAnswer(invocation -> {
+                    assertThat(TenantContext.isSystem()).isFalse();
+                    return started;
+                });
 
         assertThat(localVerificationApi.startEmailVerification(command)).isSameAs(started);
     }
@@ -75,13 +83,42 @@ class LocalVerificationApiTest {
     void startAccountExistsUsesAccountExistsTemplate() {
         StartEmailVerificationCommand command = startCommand(Ids.newId());
         StartEmailVerificationResult started = new StartEmailVerificationResult(Ids.newId(), NOW.plus(TTL));
-        when(emailVerificationService.start(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS))
+        when(challengeEmailService.startEmailVerification(command, EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS))
                 .thenAnswer(invocation -> {
                     assertThat(TenantContext.isSystem()).isFalse();
                     return started;
                 });
 
         assertThat(localVerificationApi.startAccountExistsVerification(command)).isSameAs(started);
+    }
+
+    /**
+     * Verifies {@code startPasswordReset} hands the command to the service outside any scope and returns its result.
+     */
+    @Test
+    void startPasswordResetHandsOverWithoutAScope() {
+        StartPasswordResetCommand command = resetCommand(Ids.newId());
+        StartPasswordResetResult started = new StartPasswordResetResult(Ids.newId(), NOW.plus(RESET_TTL));
+        when(challengeEmailService.startPasswordReset(command)).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isFalse();
+            return started;
+        });
+
+        assertThat(localVerificationApi.startPasswordReset(command)).isSameAs(started);
+    }
+
+    /**
+     * Verifies {@code usePasswordReset} uses the token in the system scope and returns the service's result.
+     */
+    @Test
+    void usesPasswordResetInTheSystemScope() {
+        UsePasswordResetResult used = new UsePasswordResetResult(Ids.newId());
+        when(verificationChallengeService.usePasswordReset(useResetCommand)).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return used;
+        });
+
+        assertThat(localVerificationApi.usePasswordReset(useResetCommand)).isSameAs(used);
     }
 
     /**
@@ -131,6 +168,9 @@ class LocalVerificationApiTest {
         assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.verifyEmail(verifyCommand)))
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.checkToken(query)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> TenantContext.runAs(business, () ->
+                localVerificationApi.usePasswordReset(useResetCommand)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(verificationChallengeService);
     }

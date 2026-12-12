@@ -5,6 +5,7 @@ import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
 import static com.crateo.verification.core.VerificationTestFixtures.PROPERTIES;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
+import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
 import static com.crateo.verification.core.constant.VerificationConstants.VERIFICATION_MODE_PROPERTY;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -18,11 +19,12 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.core.component.VerificationTokens;
 import com.crateo.verification.core.repo.VerificationChallengeRepo;
-import com.crateo.verification.core.service.EmailVerificationService;
+import com.crateo.verification.core.service.ChallengeEmailService;
 import com.crateo.verification.core.service.VerificationChallengeService;
-import com.crateo.verification.core.service.impl.EmailVerificationServiceImpl;
+import com.crateo.verification.core.service.impl.ChallengeEmailServiceImpl;
 import com.crateo.verification.core.service.impl.VerificationChallengeServiceImpl;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Arrays;
@@ -43,12 +45,12 @@ class LocalVerificationApiContextTest {
     private static final String MODE_REMOTE = "remote";
     private static final String PROPERTY_FORMAT = "%s=%s";
 
-    private final EmailVerificationService emailVerificationService = mock(EmailVerificationService.class);
+    private final ChallengeEmailService challengeEmailService = mock(ChallengeEmailService.class);
     private final VerificationChallengeService verificationChallengeService = mock(VerificationChallengeService.class);
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withUserConfiguration(LocalVerificationApi.class)
-            .withBean(EmailVerificationService.class, () -> emailVerificationService)
+            .withBean(ChallengeEmailService.class, () -> challengeEmailService)
             .withBean(VerificationChallengeService.class, () -> verificationChallengeService);
 
     /**
@@ -92,11 +94,15 @@ class LocalVerificationApiContextTest {
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.startAccountExistsVerification(null))
                     .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.startPasswordReset(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> verificationApi.usePasswordReset(null))
+                    .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.verifyEmail(null))
                     .isInstanceOf(ConstraintViolationException.class);
             assertThatThrownBy(() -> verificationApi.checkToken(null))
                     .isInstanceOf(ConstraintViolationException.class);
-            verifyNoInteractions(emailVerificationService, verificationChallengeService);
+            verifyNoInteractions(challengeEmailService, verificationChallengeService);
         });
     }
 
@@ -108,14 +114,16 @@ class LocalVerificationApiContextTest {
     @SuppressWarnings("DataFlowIssue")
     void challengeServiceRejectsInvalidArguments() {
         CommandIdempotency commandIdempotency = mock(CommandIdempotency.class);
+        VerificationChallengeRepo verificationChallengeRepo = mock(VerificationChallengeRepo.class);
         UUID challengeId = Ids.newId();
         StartEmailVerificationCommand command = startCommand(Ids.newId());
+        StartPasswordResetCommand resetCommand = resetCommand(Ids.newId());
         byte[] shortHash = Arrays.copyOf(TOKEN_HASH, SHA_256_BYTES - 1);
         byte[] longHash = Arrays.copyOf(TOKEN_HASH, SHA_256_BYTES + 1);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(VerificationChallengeServiceImpl.class, () -> new VerificationChallengeServiceImpl(CLOCK,
-                        PROPERTIES, mock(VerificationChallengeRepo.class), commandIdempotency))
+                        PROPERTIES, verificationChallengeRepo, commandIdempotency))
                 .run(context -> {
                     VerificationChallengeService proxiedService = context.getBean(VerificationChallengeService.class);
 
@@ -129,16 +137,24 @@ class LocalVerificationApiContextTest {
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.issueEmailVerification(challengeId, command, longHash))
                             .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issuePasswordReset(null, resetCommand, TOKEN_HASH))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issuePasswordReset(challengeId, null, TOKEN_HASH))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.issuePasswordReset(challengeId, resetCommand, shortHash))
+                            .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.verifyEmail(null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.usePasswordReset(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> proxiedService.check(null))
                             .isInstanceOf(ConstraintViolationException.class);
-                    verifyNoInteractions(commandIdempotency);
+                    verifyNoInteractions(commandIdempotency, verificationChallengeRepo);
                 });
     }
 
     /**
-     * Verifies {@code EmailVerificationServiceImpl.start} rejects a {@code null} command or template through method
+     * Verifies {@code ChallengeEmailServiceImpl} rejects a {@code null} command or template through method
      * validation, before a token is generated.
      */
     @Test
@@ -148,14 +164,17 @@ class LocalVerificationApiContextTest {
         VerificationTokens verificationTokens = mock(VerificationTokens.class);
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
-                .withBean(EmailVerificationServiceImpl.class, () -> new EmailVerificationServiceImpl(PROPERTIES,
+                .withBean(ChallengeEmailServiceImpl.class, () -> new ChallengeEmailServiceImpl(PROPERTIES,
                         mock(NotificationApi.class), verificationTokens, verificationChallengeService))
                 .run(context -> {
-                    EmailVerificationService proxiedService = context.getBean(EmailVerificationService.class);
+                    ChallengeEmailService proxiedService = context.getBean(ChallengeEmailService.class);
 
-                    assertThatThrownBy(() -> proxiedService.start(null, EmailTemplate.EMAIL_VERIFICATION))
+                    assertThatThrownBy(() -> proxiedService.startEmailVerification(null,
+                            EmailTemplate.EMAIL_VERIFICATION))
                             .isInstanceOf(ConstraintViolationException.class);
-                    assertThatThrownBy(() -> proxiedService.start(command, null))
+                    assertThatThrownBy(() -> proxiedService.startEmailVerification(command, null))
+                            .isInstanceOf(ConstraintViolationException.class);
+                    assertThatThrownBy(() -> proxiedService.startPasswordReset(null))
                             .isInstanceOf(ConstraintViolationException.class);
                     verifyNoInteractions(verificationTokens, verificationChallengeService);
                 });

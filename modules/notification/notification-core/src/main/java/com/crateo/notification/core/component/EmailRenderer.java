@@ -4,9 +4,11 @@ import static com.crateo.notification.core.constant.EmailConstants.HTML_TEMPLATE
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION;
 import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS;
+import static com.crateo.notification.core.constant.EmailConstants.SUBJECT_PASSWORD_RESET;
 import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_ACCOUNT_EXISTS;
 import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_EMAIL_VERIFICATION;
 import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_EMAIL_VERIFICATION_ACCOUNT_EXISTS;
+import static com.crateo.notification.core.constant.EmailConstants.TEMPLATE_PASSWORD_RESET;
 import static com.crateo.notification.core.constant.EmailConstants.TEXT_TEMPLATE_SUFFIX;
 
 import com.crateo.notification.api.enums.EmailTemplate;
@@ -58,6 +60,7 @@ public class EmailRenderer {
             case EMAIL_VERIFICATION_ACCOUNT_EXISTS -> render(TEMPLATE_EMAIL_VERIFICATION_ACCOUNT_EXISTS,
                     SUBJECT_EMAIL_VERIFICATION_ACCOUNT_EXISTS, params);
             case ACCOUNT_EXISTS -> render(TEMPLATE_ACCOUNT_EXISTS, SUBJECT_ACCOUNT_EXISTS, params);
+            case PASSWORD_RESET -> render(TEMPLATE_PASSWORD_RESET, SUBJECT_PASSWORD_RESET, params);
         };
     }
 

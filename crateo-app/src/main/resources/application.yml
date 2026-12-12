@@ -218,11 +218,16 @@ crateo:
         lock:
           ttl: 5m
 
-  # VerificationModule: one-time tokens sent as links (email verification), stored only as their SHA-256, and the
-  # nightly VERIFICATION_CLEANUP job (Redis lock crateo:platform:job:VERIFICATION_CLEANUP).
+  # VerificationModule: one-time tokens sent as links (email verification, password reset), stored only as their
+  # SHA-256, and the nightly VERIFICATION_CLEANUP job (Redis lock crateo:platform:job:VERIFICATION_CLEANUP).
   verification:
     email-verification:
       # The web app's page for the link. The token follows in the fragment (#token=...), which browsers never send to
       # a server; the page reads it and submits it. Set it to the production web app's page in each environment.
       url: ${CRATEO_VERIFICATION_EMAIL_URL:http://localhost:5173/verify-email}
       ttl: 24h
+    password-reset:
+      # The web app's page that reads the token from the fragment and asks for the new password. Set it to the
+      # production web app's page in each environment.
+      url: ${CRATEO_PASSWORD_RESET_URL:http://localhost:5173/reset-password}
+      ttl: 15m

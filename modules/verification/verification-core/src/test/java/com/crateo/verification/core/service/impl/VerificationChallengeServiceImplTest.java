@@ -4,12 +4,15 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_
 import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
 import static com.crateo.verification.core.VerificationTestFixtures.PROPERTIES;
+import static com.crateo.verification.core.VerificationTestFixtures.RESET_TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
 import static com.crateo.verification.core.VerificationTestFixtures.TTL;
+import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
 import static com.crateo.verification.core.constant.ChallengeConstants.DETAIL_TOKEN_INVALID;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_VERIFY_EMAIL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -29,10 +32,14 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.verification.api.VerificationErrorCode;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
+import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
 import com.crateo.verification.api.dto.result.StartEmailVerificationResult;
+import com.crateo.verification.api.dto.result.StartPasswordResetResult;
 import com.crateo.verification.api.dto.result.TokenCheckResult;
+import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.api.enums.VerificationPurpose;
 import com.crateo.verification.core.entity.VerificationChallenge;
@@ -47,9 +54,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 
 /**
- * Unit tests for {@code VerificationChallengeServiceImpl}: issuing replaces the user's open challenges and stores the
- * new one once per key; verifying finds the open challenge by the token's hash and uses it with a conditional update,
- * refusing an unknown token and one a concurrent call used first; checking reports an open challenge's expiry and
+ * Unit tests for {@code VerificationChallengeServiceImpl}: issuing replaces the user's open challenges of the same
+ * purpose and stores the new one once per key; verifying and using a reset token find the open challenge by the
+ * token's hash and use it with a conditional update, refusing an unknown token and one a concurrent call used first; a
+ * reset token is never replayed, so a used one is refused every time; checking reports an open challenge's expiry and
  * nothing else.
  */
 class VerificationChallengeServiceImplTest {
@@ -58,6 +66,7 @@ class VerificationChallengeServiceImplTest {
     private static final int ONE_ROW = 1;
     private static final int REPLACED = 2;
     private static final String PURPOSE = VerificationPurpose.EMAIL_VERIFICATION.name();
+    private static final String RESET_PURPOSE = VerificationPurpose.PASSWORD_RESET.name();
 
     private final VerificationChallengeRepo verificationChallengeRepo = mock(VerificationChallengeRepo.class);
     private final CommandIdempotency commandIdempotency = mock(CommandIdempotency.class);
@@ -66,6 +75,7 @@ class VerificationChallengeServiceImplTest {
     private final UUID userId = Ids.newId();
     private final UUID challengeId = Ids.newId();
     private final VerifyEmailCommand verifyCommand = new VerifyEmailCommand(IdempotencyKey.of(Ids.newId()), TOKEN);
+    private final UsePasswordResetCommand useResetCommand = new UsePasswordResetCommand(TOKEN);
 
     /**
      * Verifies the first {@code issueEmailVerification} runs under {@code OPERATION_START_EMAIL_VERIFICATION} and the
@@ -170,6 +180,102 @@ class VerificationChallengeServiceImplTest {
     }
 
     /**
+     * Verifies the first {@code issuePasswordReset} runs under {@code OPERATION_START_PASSWORD_RESET} and the
+     * command's key, closes only the user's open password-reset challenges before storing the new one, and returns
+     * the new challenge's ID with an expiry one reset TTL from now.
+     */
+    @Test
+    void firstIssuePasswordResetReplacesOpenResetChallenges() {
+        StartPasswordResetCommand command = resetCommand(userId);
+        runWork(OPERATION_START_PASSWORD_RESET, command.idempotencyKey(), command, StartPasswordResetResult.class);
+
+        StartPasswordResetResult result =
+                verificationChallengeServiceImpl.issuePasswordReset(challengeId, command, TOKEN_HASH);
+
+        assertThat(result).isEqualTo(new StartPasswordResetResult(challengeId, NOW.plus(RESET_TTL)));
+        InOrder order = inOrder(verificationChallengeRepo);
+        order.verify(verificationChallengeRepo).revokeOpen(NOW, userId, RESET_PURPOSE);
+        ArgumentCaptor<VerificationChallenge> saved = ArgumentCaptor.forClass(VerificationChallenge.class);
+        order.verify(verificationChallengeRepo).save(saved.capture());
+        VerificationChallenge challenge = saved.getValue();
+        assertThat(challenge.getId()).isEqualTo(challengeId);
+        assertThat(challenge.getPurpose()).isEqualTo(VerificationPurpose.PASSWORD_RESET);
+        assertThat(challenge.getTokenHash()).isEqualTo(TOKEN_HASH);
+        assertThat(challenge.getExpiresAt()).isEqualTo(NOW.plus(RESET_TTL));
+    }
+
+    /**
+     * Verifies a repeated {@code issuePasswordReset} returns the stored result and stores and replaces nothing.
+     */
+    @Test
+    void repeatIssuePasswordResetReturnsStoredResult() {
+        StartPasswordResetCommand command = resetCommand(userId);
+        StartPasswordResetResult stored = new StartPasswordResetResult(Ids.newId(), NOW.plus(RESET_TTL));
+        when(commandIdempotency.call(eq(OPERATION_START_PASSWORD_RESET), eq(command.idempotencyKey()),
+                eq(command), eq(StartPasswordResetResult.class), any())).thenReturn(stored);
+
+        assertThat(verificationChallengeServiceImpl.issuePasswordReset(challengeId, command, TOKEN_HASH))
+                .isSameAs(stored);
+        verifyNoInteractions(verificationChallengeRepo);
+    }
+
+    /**
+     * Verifies {@code usePasswordReset} finds the open password-reset challenge by the token's hash, uses it by ID and
+     * returns its user, without going through {@code CommandIdempotency}.
+     */
+    @Test
+    void usePasswordResetUsesTheOpenResetChallenge() {
+        stubFindOpen(RESET_PURPOSE, new OpenChallenge(challengeId, userId, NOW.plus(RESET_TTL)));
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(ONE_ROW);
+
+        UsePasswordResetResult result = verificationChallengeServiceImpl.usePasswordReset(useResetCommand);
+
+        assertThat(result).isEqualTo(new UsePasswordResetResult(userId));
+        verify(verificationChallengeRepo).consume(NOW, challengeId);
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies a used reset token is refused on the next call, so its link can never change a password twice: once
+     * used, its challenge is no longer open, and nothing replays the first result.
+     */
+    @Test
+    void usePasswordResetRefusesAUsedTokenEveryTime() {
+        when(verificationChallengeRepo.findOpen(eq(NOW), eq(RESET_PURPOSE), aryEq(TOKEN_HASH)))
+                .thenReturn(Optional.of(new OpenChallenge(challengeId, userId, NOW.plus(RESET_TTL))), Optional.empty());
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(ONE_ROW);
+        verificationChallengeServiceImpl.usePasswordReset(useResetCommand);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.usePasswordReset(useResetCommand)));
+        verify(verificationChallengeRepo).consume(NOW, challengeId);
+        verifyNoInteractions(commandIdempotency);
+    }
+
+    /**
+     * Verifies a reset token with no open challenge is refused with {@code VERIFICATION_TOKEN_INVALID}, looked up only
+     * as a password-reset token, so an email-verification token never resets a password.
+     */
+    @Test
+    void usePasswordResetRefusesATokenWithNoOpenResetChallenge() {
+        stubFindOpen(RESET_PURPOSE, null);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.usePasswordReset(useResetCommand)));
+        verify(verificationChallengeRepo, never()).findOpen(any(), eq(PURPOSE), any());
+        verify(verificationChallengeRepo, never()).consume(any(), any());
+    }
+
+    /**
+     * Verifies a reset challenge used by a concurrent call between the lookup and the update is refused.
+     */
+    @Test
+    void usePasswordResetRefusesAChallengeUsedConcurrently() {
+        stubFindOpen(RESET_PURPOSE, new OpenChallenge(challengeId, userId, NOW.plus(RESET_TTL)));
+        when(verificationChallengeRepo.consume(NOW, challengeId)).thenReturn(NO_ROWS_CHANGED);
+
+        assertTokenInvalid(catchThrowable(() -> verificationChallengeServiceImpl.usePasswordReset(useResetCommand)));
+    }
+
+    /**
      * Verifies {@code check} accepts a token with an open challenge, reporting its expiry, and changes nothing.
      */
     @Test
@@ -218,7 +324,17 @@ class VerificationChallengeServiceImplTest {
      * @param challenge what the lookup finds, or {@code null} for nothing
      */
     private void stubFindOpen(@Nullable OpenChallenge challenge) {
-        when(verificationChallengeRepo.findOpen(eq(NOW), eq(PURPOSE), aryEq(TOKEN_HASH)))
+        stubFindOpen(PURPOSE, challenge);
+    }
+
+    /**
+     * Does what {@code stubFindOpen(OpenChallenge)} does, for a token issued for {@code purpose}.
+     *
+     * @param purpose   the stored purpose the lookup filters on
+     * @param challenge what the lookup finds, or {@code null} for nothing
+     */
+    private void stubFindOpen(String purpose, @Nullable OpenChallenge challenge) {
+        when(verificationChallengeRepo.findOpen(eq(NOW), eq(purpose), aryEq(TOKEN_HASH)))
                 .thenReturn(Optional.ofNullable(challenge));
     }
 

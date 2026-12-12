@@ -10,6 +10,7 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.core.util.Sha256;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.core.config.VerificationProperties;
 import java.time.Clock;
 import java.time.Duration;
@@ -45,8 +46,12 @@ public final class VerificationTestFixtures {
     /** The default {@code crateo.verification.cleanup.retention}. */
     public static final Duration RETENTION = Duration.ofDays(7);
     public static final String URL_SETTING = "email-verification.url";
+    public static final String RESET_URL = "https://app.crateo.test/reset-password";
+    public static final String RESET_URL_SETTING = "password-reset.url";
+    /** The default {@code crateo.verification.password-reset.ttl}. */
+    public static final Duration RESET_TTL = Duration.ofMinutes(15);
     private static final String SETTING_KEY_FORMAT = "%s.%s";
-    /** The settings with every default, and the link's page, which has none. */
+    /** The settings with every default, and the links' pages, which have none. */
     public static final VerificationProperties PROPERTIES = properties(Map.of());
 
     /**
@@ -57,14 +62,14 @@ public final class VerificationTestFixtures {
 
     /**
      * Binds the verification settings from {@code settings}, keyed relative to {@code crateo.verification} (e.g.
-     * {@code cleanup.batch-size}), with {@code LINK_URL} as the link's page unless given, and Spring's defaults for
-     * every other key not given.
+     * {@code cleanup.batch-size}), with {@code LINK_URL} and {@code RESET_URL} as the links' pages unless given, and
+     * Spring's defaults for every other key not given.
      *
      * @param settings the values to set
      * @return the bound settings
      */
     public static VerificationProperties properties(Map<String, String> settings) {
-        Map<String, String> all = new HashMap<>(Map.of(URL_SETTING, LINK_URL));
+        Map<String, String> all = new HashMap<>(Map.of(URL_SETTING, LINK_URL, RESET_URL_SETTING, RESET_URL));
         all.putAll(settings);
         MapConfigurationPropertySource source = new MapConfigurationPropertySource();
         all.forEach((key, value) ->
@@ -80,6 +85,16 @@ public final class VerificationTestFixtures {
      */
     public static StartEmailVerificationCommand startCommand(UUID userId) {
         return new StartEmailVerificationCommand(IdempotencyKey.of(Ids.newId()), userId, EMAIL, FIRST_NAME);
+    }
+
+    /**
+     * Builds a valid password-reset command for {@code userId} with a fresh key.
+     *
+     * @param userId the user who asked
+     * @return the command
+     */
+    public static StartPasswordResetCommand resetCommand(UUID userId) {
+        return new StartPasswordResetCommand(IdempotencyKey.of(Ids.newId()), userId, EMAIL, FIRST_NAME);
     }
 
     /**

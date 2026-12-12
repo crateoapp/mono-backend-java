@@ -44,8 +44,8 @@ class VerificationChallengeRepoIntegrationTest {
     private static final Duration DAY = Duration.ofDays(1);
     private static final Duration TWO_DAYS = Duration.ofDays(2);
     private static final String PURPOSE = VerificationPurpose.EMAIL_VERIFICATION.name();
-    /** A purpose no challenge here was issued for, as another flow's would be. */
-    private static final String OTHER_PURPOSE = "PASSWORD_RESET";
+    /** A purpose no challenge here was issued for, as a password reset's would be. */
+    private static final String OTHER_PURPOSE = VerificationPurpose.PASSWORD_RESET.name();
     private static final String TOKEN_FORMAT = "token-%s";
 
     private final ModuleDatabase moduleDatabase = VerificationDatabase.get();
