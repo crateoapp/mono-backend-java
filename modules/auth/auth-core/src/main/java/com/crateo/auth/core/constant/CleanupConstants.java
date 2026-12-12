@@ -1,7 +1,7 @@
 package com.crateo.auth.core.constant;
 
 /**
- * Constants for the auth cleanup job: its name, schedule defaults and task names.
+ * Constants for the auth cleanup job: its name, schedule defaults, task names and the sign-up retention.
  */
 public final class CleanupConstants {
 
@@ -12,6 +12,10 @@ public final class CleanupConstants {
     public static final String DEFAULT_CLEANUP_ZONE = "Africa/Lagos";
     public static final String TASK_EXPIRED_REFRESH_TOKENS = "expired refresh tokens";
     public static final String TASK_AUDIT_CLIENT_IPS = "audit client IPs";
+    public static final String TASK_COMPLETED_SIGN_UPS = "completed sign-ups";
+    /** Long enough to look into a recent sign-up; after that nothing reads a completed row. */
+    public static final String DEFAULT_SIGN_UP_RETENTION = "30d";
+    public static final long MIN_SIGN_UP_RETENTION_DAYS = 1L;
 
     /**
      * Not instantiable.

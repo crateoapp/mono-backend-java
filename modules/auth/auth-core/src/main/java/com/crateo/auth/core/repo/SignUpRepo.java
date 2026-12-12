@@ -14,7 +14,9 @@ import org.springframework.data.repository.query.Param;
 
 /**
  * Reads and writes {@code SignUp} rows in {@code crateo_auth}. Statuses are passed as the stored {@code SignUpStatus}
- * name.
+ * name. The cleanup delete ages a {@code COMPLETED} row by {@code next_attempt_at}, which no update touches once the
+ * row is complete and which is at most one lease after the last run, so it runs along
+ * {@code ix_sign_up_status_next_attempt} without a second index.
  */
 public interface SignUpRepo extends JpaRepository<SignUp, UUID> {
 
@@ -124,5 +126,23 @@ public interface SignUpRepo extends JpaRepository<SignUp, UUID> {
             @Param("failed") String failed,
             @Param("attempt") int attempt,
             @Param("open") Collection<String> open
+    );
+
+    @AuthTransactional
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            DELETE FROM
+                sign_up
+            WHERE
+                status = :completed
+                AND next_attempt_at < :cutoff
+            ORDER BY
+                next_attempt_at
+            LIMIT :limit
+        """)
+    int deleteCompletedBefore(
+            @Param("limit") int limit,
+            @Param("cutoff") Instant cutoff,
+            @Param("completed") String completed
     );
 }
