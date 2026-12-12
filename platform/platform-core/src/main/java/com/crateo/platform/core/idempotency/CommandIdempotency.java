@@ -77,24 +77,24 @@ public class CommandIdempotency extends AbstractRetainedRecords {
      * active and that a scope is set, then claims the record under the scope's tenant, {@code TenantId.system()} in
      * the system scope. On the first call it runs {@code work},
      * stores its result as JSON and returns it. On a repeat with the same {@code request} it returns the stored result,
-     * read back as {@code resultType}, without running {@code work}.
+     * read back as {@code resultType}, without running {@code work}. {@code work} never returns {@code null}; work
+     * with no result uses {@code run}.
      *
      * @param operation  the command's stable name, e.g. {@code inventory.issue-stock}
      * @param key        the command's idempotency key
      * @param request    the command; a repeat must be equal to it
      * @param resultType the result's class, used to read a stored result back
-     * @param work       the command's work, run at most once per key
+     * @param work       the command's work, run at most once per key; never returns {@code null}
      * @param <R>        the result type, a record or other JSON-serialisable value
-     * @return the result of the first call
+     * @return the result of the first call, never {@code null}
      * @throws ConstraintViolationException when {@code operation} is blank or longer than its column, or another
      *                                      argument is null
      * @throws CrateoException              with {@code COMMON_IDEMPOTENCY_KEY_REUSED} when {@code key} was already
      *                                      used for {@code operation} with a different request
      * @throws IllegalStateException        when no transaction of this module is active, or no scope is set
      */
-    public <R extends @Nullable Object> R call(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation,
-                                               @NotNull IdempotencyKey key, @NotNull Object request,
-                                               @NotNull Class<R> resultType, @NotNull Supplier<R> work) {
+    public <R> R call(@NotBlank @Size(max = MAX_OPERATION_LENGTH) String operation, @NotNull IdempotencyKey key,
+                      @NotNull Object request, @NotNull Class<R> resultType, @NotNull Supplier<R> work) {
         return execute(operation, key, request, work, (id, stored) -> replay(id, stored, resultType));
     }
 
