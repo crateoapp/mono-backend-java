@@ -33,5 +33,8 @@ public enum AuditAction {
     REQUEST_PASSWORD_RESET,
 
     /** Choosing a new password with a password-reset link, which also signs the user out everywhere. */
-    RESET_PASSWORD
+    RESET_PASSWORD,
+
+    /** Inviting someone to join a business with roles there. */
+    INVITE_USER
 }

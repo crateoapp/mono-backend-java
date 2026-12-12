@@ -9,6 +9,7 @@ import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.enums.MembershipStatus;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.auth.core.model.SessionAccess;
+import com.crateo.auth.core.model.SessionUser;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.MembershipRepo;
 import com.crateo.auth.core.service.MembershipService;
@@ -50,7 +51,7 @@ public class MembershipServiceImpl implements MembershipService {
     /**
      * Creates the service.
      *
-     * @param appUserRepo                        the user rows, for the authorization version
+     * @param appUserRepo                        the user rows, for the authorization version and identity
      * @param properties                         the auth settings, for the access cache
      * @param membershipRepo                     the membership rows
      * @param generationalCachingTemplateService the Redis read-through cache
@@ -82,15 +83,15 @@ public class MembershipServiceImpl implements MembershipService {
 
     @Override
     public Optional<SessionAccess> sessionAccess(UUID userId, TenantId tenantId) {
-        Optional<Long> authVersion = appUserRepo.findAuthVersionById(userId);
-        if (authVersion.isEmpty()) {
+        Optional<SessionUser> user = appUserRepo.findSessionUserById(userId);
+        if (user.isEmpty()) {
             return Optional.empty();
         }
         Map<String, Role> acl = activeAccess(userId).getOrDefault(tenantId.value(), Map.of());
         if (MapUtils.isEmpty(acl)) {
             return Optional.empty();
         }
-        return Optional.of(new SessionAccess(userId, tenantId, acl, authVersion.get()));
+        return Optional.of(new SessionAccess(userId, tenantId, acl, user.get().authVersion(), user.get().identity()));
     }
 
     @Override

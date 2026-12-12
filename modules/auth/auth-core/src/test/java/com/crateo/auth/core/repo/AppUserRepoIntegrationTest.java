@@ -2,7 +2,9 @@ package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
@@ -12,6 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
 import com.crateo.auth.core.model.PasswordChange;
+import com.crateo.auth.core.model.SessionUser;
+import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
@@ -46,17 +50,19 @@ class AppUserRepoIntegrationTest {
     }
 
     /**
-     * {@code findByEmail} returns the id, hash and auth version of the matching user, and only that user.
+     * {@code findByEmail} returns the id, hash, auth version, names and email of the matching user, and only that
+     * user.
      */
     @Test
     void findByEmailProjectsTheMatchingUser() {
         UUID id = Ids.newId();
-        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH),
+        moduleDatabase.persist(new AppUser(id, NOW, namedIdentity(), PASSWORD_HASH),
                 new AppUser(Ids.newId(), NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
 
         Optional<AppUserModel> found = moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL));
 
-        assertThat(found).contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, null));
+        assertThat(found).contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, LAST_NAME,
+                OTHER_NAMES, EMAIL, null));
     }
 
     /**
@@ -86,17 +92,20 @@ class AppUserRepoIntegrationTest {
     }
 
     /**
-     * {@code findAuthVersionById} returns the user's authorization version, and empty for an unknown user.
+     * {@code findSessionUserById} returns the user's authorization version, names and email, and empty for an unknown
+     * user.
      */
     @Test
-    void findAuthVersionByIdReadsVersion() {
+    void findSessionUserByIdReadsVersionAndIdentity() {
         UUID id = Ids.newId();
-        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        moduleDatabase.persist(new AppUser(id, NOW, namedIdentity(), PASSWORD_HASH));
 
-        Optional<Long> found = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(id));
-        Optional<Long> unknown = moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(Ids.newId()));
+        Optional<SessionUser> found = moduleDatabase.inTransaction(() -> appUserRepo.findSessionUserById(id));
+        Optional<SessionUser> unknown =
+                moduleDatabase.inTransaction(() -> appUserRepo.findSessionUserById(Ids.newId()));
 
-        assertThat(found).contains(NEW_USER_AUTH_VERSION);
+        assertThat(found)
+                .contains(new SessionUser(NEW_USER_AUTH_VERSION, FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL));
         assertThat(unknown).isEmpty();
     }
 
@@ -120,7 +129,8 @@ class AppUserRepoIntegrationTest {
         assertThat(user.getUpdatedAt()).isEqualTo(later);
         assertThat(user.getVersion()).isOne();
         assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findByEmail(EMAIL)))
-                .contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, later));
+                .contains(new AppUserModel(id, PASSWORD_HASH, NEW_USER_AUTH_VERSION, FIRST_NAME, LAST_NAME, null,
+                        EMAIL, later));
     }
 
     /**
@@ -205,5 +215,14 @@ class AppUserRepoIntegrationTest {
         assertThat(user.getCreatedAt()).isEqualTo(NOW);
         assertThat(user.getUpdatedAt()).isEqualTo(NOW);
         assertThat(user.getVersion()).isZero();
+    }
+
+    /**
+     * Returns {@code EMAIL}'s identity with other names, so the projections' {@code otherNames} is checked too.
+     *
+     * @return the identity
+     */
+    private static UserIdentity namedIdentity() {
+        return new UserIdentity(FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL);
     }
 }

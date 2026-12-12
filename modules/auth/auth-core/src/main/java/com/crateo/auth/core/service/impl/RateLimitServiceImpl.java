@@ -1,5 +1,6 @@
 package com.crateo.auth.core.service.impl;
 
+import static com.crateo.auth.core.constant.RateLimitConstants.BUSINESS_BUCKET_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
@@ -21,6 +22,7 @@ import io.github.bucket4j.BucketExceptions.BucketExecutionException;
 import io.github.bucket4j.ConsumptionProbe;
 import io.lettuce.core.RedisException;
 import java.time.Duration;
+import java.util.UUID;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
@@ -40,10 +42,12 @@ public class RateLimitServiceImpl implements RateLimitService {
     private final BucketConfiguration ipLimit;
     private final BucketConfiguration failureLimit;
     private final BucketConfiguration resendLimit;
+    private final BucketConfiguration inviteLimit;
     private final Duration resendCooldown;
 
     /**
-     * Creates the limiter from {@code crateo.auth.rate-limit} and {@code crateo.auth.email-verification}.
+     * Creates the limiter from {@code crateo.auth.rate-limit} (invites included) and
+     * {@code crateo.auth.email-verification}.
      *
      * @param rateLimitBuckets the shared buckets in Redis
      * @param properties       the auth settings
@@ -55,6 +59,7 @@ public class RateLimitServiceImpl implements RateLimitService {
         this.failureLimit = limit(limits.maxFailures(), limits.lockout());
         this.resendCooldown = properties.emailVerification().resendCooldown();
         this.resendLimit = limit(RESEND_CAPACITY, resendCooldown);
+        this.inviteLimit = limit(limits.inviteCapacity(), limits.inviteRefill());
     }
 
     @Override
@@ -62,6 +67,15 @@ public class RateLimitServiceImpl implements RateLimitService {
         String key = String.format(IP_BUCKET_KEY_FORMAT, scope.name(), ClientIps.limitKey(clientIp));
         if (!allowedUnlessRedisFails(() -> rateLimitBuckets.bucket(key, ipLimit).tryConsume(ONE_TOKEN))) {
             log.info("Refused a {} request: its IP is over the limit", scope);
+            throw tooManyAttempts();
+        }
+    }
+
+    @Override
+    public void requireInviteAllowed(UUID businessId) {
+        String key = String.format(BUSINESS_BUCKET_KEY_FORMAT, RateLimitScope.INVITE.name(), businessId);
+        if (!allowedUnlessRedisFails(() -> rateLimitBuckets.bucket(key, inviteLimit).tryConsume(ONE_TOKEN))) {
+            log.info("Refused an invite: business {} is over its invite limit", businessId);
             throw tooManyAttempts();
         }
     }

@@ -26,7 +26,8 @@ public record NewSignUp(
 ) {
 
     /**
-     * Checks every part: built with {@code new}, so Bean Validation never runs on it.
+     * Checks every part. Bean Validation doesn't run when a record is built, so these checks make sure no invalid
+     * {@code NewSignUp} exists.
      *
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when a part
      *                                                             is null or blank, or the name is too long

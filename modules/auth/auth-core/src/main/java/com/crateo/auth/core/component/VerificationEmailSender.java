@@ -6,6 +6,7 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
+import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -18,9 +19,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Sends a new email-verification or password-reset link in the background, on the resend pool, so the request that
- * asked for it answers in the same time whether or not an email goes out: its timing never tells whether an account
- * exists. When the pool is full the send is dropped, and the user can ask again once the cooldown ends.
+ * Sends a new email-verification, password-reset or invite link in the background, on the resend pool, so the request
+ * that asked for it answers in the same time whether or not an email goes out: its timing never tells whether an
+ * account exists. The pool's threads hold no {@code TenantContext} scope, which {@code VerificationApi} requires. When
+ * the pool is full the send is dropped, and the user can ask again.
  */
 @Component
 @Validated
@@ -82,6 +84,29 @@ public class VerificationEmailSender {
     }
 
     /**
+     * Has VerificationModule issue a link for invite {@code inviteId} and email it to {@code email}, keyed by the
+     * invite's ID, so a repeat for the same invite sends nothing more. Runs with no {@code TenantContext} scope, on
+     * the resend pool, after the invite's transaction committed. A failure is logged, not thrown: inviting again
+     * replaces the invite and sends a new link.
+     *
+     * @param inviteId     the invite the link accepts
+     * @param email        the invitee's normalised address
+     * @param inviterName  the inviting user's first name
+     * @param businessName the business the invitee is asked to join
+     */
+    @Async(AUTH_RESEND_EXECUTOR)
+    public void sendInvite(
+            @NotNull UUID inviteId,
+            @NotBlank String email,
+            @NotBlank String inviterName,
+            @NotBlank String businessName
+    ) {
+        StartInviteCommand command =
+                new StartInviteCommand(IdempotencyKey.of(inviteId), inviteId, email, inviterName, businessName);
+        start(verificationApi::startInvite, command, inviteId);
+    }
+
+    /**
      * Builds an email-verification command for {@code userId} under a new idempotency key.
      *
      * @param userId    the unverified user
@@ -97,15 +122,15 @@ public class VerificationEmailSender {
      * Calls {@code port} with {@code command}, and logs a failure instead of throwing it.
      *
      * @param port    the {@code VerificationApi} method that issues the link and queues its email
-     * @param command the command, under a new idempotency key
-     * @param userId  the user the link is for, for the log
-     * @param <C>     the command type
+     * @param command   the command
+     * @param subjectId the user, or for an invite the invite, the link is for, for the log
+     * @param <C>       the command type
      */
-    private static <C> void start(Consumer<C> port, C command, UUID userId) {
+    private static <C> void start(Consumer<C> port, C command, UUID subjectId) {
         try {
             port.accept(command);
         } catch (RuntimeException e) {
-            log.warn("Could not send a new link to user {}", userId, e);
+            log.warn("Could not send a new link for {}", subjectId, e);
         }
     }
 }

@@ -5,6 +5,7 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
+import static com.crateo.auth.core.constant.RateLimitConstants.BUSINESS_BUCKET_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
 import static com.crateo.auth.core.constant.RateLimitConstants.FAILURES_KEY_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.IP_BUCKET_KEY_FORMAT;
@@ -34,12 +35,14 @@ import io.github.bucket4j.distributed.BucketProxy;
 import io.lettuce.core.RedisException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 /**
- * Unit tests for {@code RateLimitServiceImpl} over stubbed buckets: the per-IP and per-email keys, refusal when a
- * bucket is empty, refund and reset, the verification-email cooldown, and failing open when Redis or Bucket4j fails.
+ * Unit tests for {@code RateLimitServiceImpl} over stubbed buckets: the per-IP, per-business and per-email keys,
+ * refusal when a bucket is empty, refund and reset, the verification-email cooldown, and failing open when Redis or
+ * Bucket4j fails.
  */
 class RateLimitServiceImplTest {
 
@@ -56,6 +59,11 @@ class RateLimitServiceImplTest {
     private static final Duration RESEND_COOLDOWN = Duration.ofSeconds(60);
     private static final Duration COOLDOWN_LEFT = Duration.ofSeconds(42);
     private static final long NO_TOKENS_LEFT = 0L;
+    private static final int INVITE_CAPACITY = 30;
+    private static final Duration INVITE_REFILL = Duration.ofHours(1);
+    private static final UUID BUSINESS_ID = UUID.fromString("0190a1b2-0000-7000-8000-000000000002");
+    private static final String INVITE_KEY =
+            String.format(BUSINESS_BUCKET_KEY_FORMAT, RateLimitScope.INVITE.name(), BUSINESS_ID);
 
     private final RateLimitBuckets rateLimitBuckets = mock(RateLimitBuckets.class);
     private final BucketProxy bucketProxy = mock(BucketProxy.class);
@@ -79,6 +87,27 @@ class RateLimitServiceImplTest {
         stubBucket(IP_KEY, false);
 
         assertCrateoFailure(() -> rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP), CommonErrorCode.RATE_LIMITED,
+                DETAIL_TOO_MANY_ATTEMPTS);
+    }
+
+    /**
+     * Verifies an invite passes while its business's bucket has a token.
+     */
+    @Test
+    void inviteAllowedWhileBusinessBucketHasToken() {
+        stubBucket(INVITE_KEY, true);
+
+        assertThatNoException().isThrownBy(() -> rateLimitService.requireInviteAllowed(BUSINESS_ID));
+    }
+
+    /**
+     * Verifies an invite is refused with {@code RATE_LIMITED} once its business's bucket is empty.
+     */
+    @Test
+    void inviteRefusedWhenBusinessBucketEmpty() {
+        stubBucket(INVITE_KEY, false);
+
+        assertCrateoFailure(() -> rateLimitService.requireInviteAllowed(BUSINESS_ID), CommonErrorCode.RATE_LIMITED,
                 DETAIL_TOO_MANY_ATTEMPTS);
     }
 
@@ -128,6 +157,7 @@ class RateLimitServiceImplTest {
 
         assertThatNoException().isThrownBy(() -> {
             rateLimitService.requireIpAllowed(SCOPE, CLIENT_IP);
+            rateLimitService.requireInviteAllowed(BUSINESS_ID);
             rateLimitService.reserveAttempt(EMAIL);
             rateLimitService.refundAttempt(EMAIL);
             rateLimitService.clearFailures(EMAIL);
@@ -240,7 +270,8 @@ class RateLimitServiceImplTest {
     private static AuthProperties properties() {
         AuthProperties properties = mock(AuthProperties.class);
         when(properties.rateLimit()).thenReturn(
-                new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT));
+                new AuthProperties.RateLimit(IP_CAPACITY, IP_REFILL, MAX_FAILURES, LOCKOUT, REDIS_TIMEOUT,
+                        INVITE_CAPACITY, INVITE_REFILL));
         when(properties.emailVerification()).thenReturn(new AuthProperties.EmailVerification(RESEND_COOLDOWN,
                 boundProperties(Map.of()).emailVerification().executor(), SIGN_IN_URL));
         return properties;

@@ -4,13 +4,14 @@ import static com.crateo.auth.core.AuthTestFixtures.ACCESS_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
-import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.SELECTION_TTL;
+import static com.crateo.auth.core.AuthTestFixtures.appUser;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.PasswordConstants.DETAIL_SIGN_IN_BUSY;
 import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_BUSINESS_SELECTION;
 import static com.crateo.auth.core.constant.SignInConstants.DETAIL_INVALID_CREDENTIALS;
@@ -90,7 +91,7 @@ class SignInServiceImplTest {
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
     private final TenantId tenantId = TenantId.of(businessId);
-    private final AppUserModel user = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, NOW);
+    private final AppUserModel user = appUser(userId, NOW);
     private final IssuedTokens tokens = new IssuedTokens(tenantId, new IssuedToken(ACCESS_TOKEN, NOW.plus(ACCESS_TTL)),
             new IssuedToken(REFRESH_TOKEN, NOW.plus(REFRESH_TTL)));
 
@@ -203,7 +204,8 @@ class SignInServiceImplTest {
     void signInWithOneBusinessStartsSession() {
         knownUser(true);
         when(membershipService.activeAccess(userId)).thenReturn(Map.of(businessId, OWNER_ACL));
-        when(sessionService.start(new SessionAccess(userId, tenantId, OWNER_ACL, AUTH_VERSION))).thenReturn(tokens);
+        when(sessionService.start(new SessionAccess(userId, tenantId, OWNER_ACL, AUTH_VERSION, identity())))
+                .thenReturn(tokens);
 
         SignInResult result = signInService.signIn(EMAIL, PASSWORD, CLIENT_IP);
 
@@ -219,7 +221,7 @@ class SignInServiceImplTest {
      */
     @Test
     void signInOfUnverifiedUserRequiresVerification() {
-        AppUserModel unverified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
+        AppUserModel unverified = appUser(userId, null);
         when(appUserRepo.findByEmail(NORMALIZED_EMAIL)).thenReturn(Optional.of(unverified));
         when(passwordEncoderService.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
         EmailVerificationRequired pending = new EmailVerificationRequired(true, NOW.plus(RESEND_COOLDOWN));
@@ -241,7 +243,7 @@ class SignInServiceImplTest {
      */
     @Test
     void wrongPasswordOfUnverifiedUserSendsNoLink() {
-        AppUserModel unverified = new AppUserModel(userId, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, null);
+        AppUserModel unverified = appUser(userId, null);
         when(appUserRepo.findByEmail(NORMALIZED_EMAIL)).thenReturn(Optional.of(unverified));
         when(passwordEncoderService.matches(PASSWORD, PASSWORD_HASH)).thenReturn(false);
 
@@ -279,7 +281,7 @@ class SignInServiceImplTest {
      */
     @Test
     void selectBusinessStartsSession() {
-        SessionAccess access = new SessionAccess(userId, tenantId, OWNER_ACL, AUTH_VERSION);
+        SessionAccess access = new SessionAccess(userId, tenantId, OWNER_ACL, AUTH_VERSION, identity());
         when(selectionTokenService.verify(SELECTION_TOKEN)).thenReturn(Optional.of(userId));
         when(membershipService.sessionAccess(userId, tenantId)).thenReturn(Optional.of(access));
         when(sessionService.start(access)).thenReturn(tokens);

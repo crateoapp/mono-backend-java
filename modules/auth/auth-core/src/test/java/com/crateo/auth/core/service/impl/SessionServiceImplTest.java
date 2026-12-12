@@ -6,6 +6,7 @@ import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.TokenConstants.DETAIL_INVALID_REFRESH_TOKEN;
 import static com.crateo.auth.core.constant.TokenConstants.MAX_REFRESH_TOKEN_LENGTH;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
@@ -76,7 +77,7 @@ class SessionServiceImplTest {
     private final TenantId tenantId = TenantId.of(businessId);
     private final TokenOwner owner = new TokenOwner(userId, tenantId);
     private final SessionAccess access =
-            new SessionAccess(userId, tenantId, Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION);
+            new SessionAccess(userId, tenantId, Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION, identity());
     private final IssuedToken accessToken = new IssuedToken(ACCESS_TOKEN, NOW.plus(ACCESS_TTL));
     private final IssuedToken refreshToken = new IssuedToken(NEXT_TOKEN, NOW.plus(REFRESH_TTL));
 

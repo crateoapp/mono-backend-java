@@ -7,7 +7,11 @@ import static com.crateo.platform.security.SecurityConstants.CLAIM_BUSINESS_ID;
 import static com.crateo.platform.security.SecurityConstants.MSG_INVALID_CLAIMS;
 import static com.crateo.platform.security.SecurityConstants.MSG_TOKEN_REVOKED;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.AUTH_VERSION;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.EMAIL;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.FIRST_NAME;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.LAST_NAME;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.LOCATION_ID;
+import static com.crateo.platform.security.testsupport.SecurityFixtures.OTHER_NAMES;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.TENANT;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.USER_ID;
 import static com.crateo.platform.security.testsupport.SecurityFixtures.jwt;
@@ -31,6 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
@@ -46,6 +51,7 @@ class CrateoJwtConverterTest {
     private static final long NEGATIVE_VERSION = -1L;
     private static final String NOT_A_UUID = "ikeja";
     private static final String UNKNOWN_ROLE = "ADMIN";
+    private static final String BLANK = " ";
 
     private AuthVersionCheck authVersionCheck;
     private CrateoJwtConverter crateoJwtConverter;
@@ -70,11 +76,24 @@ class CrateoJwtConverterTest {
         AbstractAuthenticationToken authentication = crateoJwtConverter.convert(jwt);
 
         assertThat(authentication).isInstanceOfSatisfying(CrateoAuthentication.class, crateo -> {
-            assertThat(crateo.crateoPrincipal())
-                    .isEqualTo(new CrateoPrincipal(USER_ID, TENANT, Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION));
+            assertThat(crateo.crateoPrincipal()).isEqualTo(new CrateoPrincipal(USER_ID, TENANT,
+                    Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL));
             assertThat(crateo.getToken()).isSameAs(jwt);
         });
         verify(authVersionCheck).requireCurrent(any(CrateoPrincipal.class));
+    }
+
+    /**
+     * Verifies a {@code middle_name} claim is read into {@code otherNames}.
+     */
+    @Test
+    void middleNameIsRead() {
+        Map<String, Object> claims = validClaims();
+        claims.put(StandardClaimNames.MIDDLE_NAME, OTHER_NAMES);
+
+        CrateoPrincipal principal = ((CrateoAuthentication) crateoJwtConverter.convert(jwt(claims))).crateoPrincipal();
+
+        assertThat(principal.otherNames()).isEqualTo(OTHER_NAMES);
     }
 
     /**
@@ -120,7 +139,13 @@ class CrateoJwtConverterTest {
                 broken("no av", claims -> claims.remove(CLAIM_AUTH_VERSION)),
                 broken("av a fraction", claims -> claims.put(CLAIM_AUTH_VERSION, FRACTION)),
                 broken("av text", claims -> claims.put(CLAIM_AUTH_VERSION, String.valueOf(AUTH_VERSION))),
-                broken("av negative", claims -> claims.put(CLAIM_AUTH_VERSION, NEGATIVE_VERSION)));
+                broken("av negative", claims -> claims.put(CLAIM_AUTH_VERSION, NEGATIVE_VERSION)),
+                broken("no given_name", claims -> claims.remove(StandardClaimNames.GIVEN_NAME)),
+                broken("given_name not text", claims -> claims.put(StandardClaimNames.GIVEN_NAME, NUMBER)),
+                broken("given_name blank", claims -> claims.put(StandardClaimNames.GIVEN_NAME, BLANK)),
+                broken("no family_name", claims -> claims.remove(StandardClaimNames.FAMILY_NAME)),
+                broken("middle_name not text", claims -> claims.put(StandardClaimNames.MIDDLE_NAME, NUMBER)),
+                broken("no email", claims -> claims.remove(StandardClaimNames.EMAIL)));
     }
 
     /**

@@ -1,7 +1,8 @@
 package com.crateo.auth.core.constant;
 
 /**
- * Constants for sign-in rate limiting: the settings' defaults and limits, the Redis keys, and the messages.
+ * Constants for rate limiting (per IP, per email and per business): the settings' defaults and limits, the Redis keys,
+ * and the messages.
  */
 public final class RateLimitConstants {
 
@@ -16,7 +17,12 @@ public final class RateLimitConstants {
     public static final String DEFAULT_LOCKOUT = "15m";
     /** How long one rate-limit call waits for Redis before the request goes ahead without the check. */
     public static final String DEFAULT_RATE_LIMIT_REDIS_TIMEOUT = "500ms";
+    /** Invites one business may send in a burst. */
+    public static final String DEFAULT_INVITE_CAPACITY = "30";
+    /** Time for a business's empty invite bucket to refill completely. */
+    public static final String DEFAULT_INVITE_REFILL_PERIOD = "1h";
     public static final int MIN_IP_CAPACITY = 1;
+    public static final int MIN_INVITE_CAPACITY = 1;
     public static final int MIN_MAX_FAILURES = 1;
     public static final long MIN_RATE_LIMIT_PERIOD_SECONDS = 1L;
     public static final long MIN_RATE_LIMIT_REDIS_TIMEOUT_MILLIS = 1L;
@@ -27,6 +33,8 @@ public final class RateLimitConstants {
      * {@code crateo:auth:rl:SIGN_IN:ip:203.0.113.7} or {@code crateo:auth:rl:SIGN_IN:ip:20010db8000000a1::/64}.
      */
     public static final String IP_BUCKET_KEY_FORMAT = "crateo:auth:rl:%s:ip:%s";
+    /** Bucket per scope and business, e.g. {@code crateo:auth:rl:INVITE:business:<businessId>}. */
+    public static final String BUSINESS_BUCKET_KEY_FORMAT = "crateo:auth:rl:%s:business:%s";
     /** Failure bucket per email, keyed by the email's SHA-256 so no address sits in Redis. */
     public static final String FAILURES_KEY_FORMAT = "crateo:auth:rl:fail:%s";
     /** Verification-email cooldown per email, keyed by the email's SHA-256 so no address sits in Redis. */

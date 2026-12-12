@@ -24,5 +24,8 @@ public enum RateLimitScope {
     PASSWORD_RESET,
 
     /** Choosing a new password with a password-reset link. */
-    PASSWORD_RESET_CONFIRM
+    PASSWORD_RESET_CONFIRM,
+
+    /** Inviting someone to a business; limited per business, not per IP. */
+    INVITE
 }

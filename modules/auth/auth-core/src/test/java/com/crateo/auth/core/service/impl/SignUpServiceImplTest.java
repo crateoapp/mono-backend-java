@@ -6,6 +6,7 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -52,7 +53,6 @@ class SignUpServiceImplTest {
 
     private static final String PADDING_FORMAT = "  %s  ";
     private static final String TYPED_EMAIL = String.format(PADDING_FORMAT, EMAIL.toUpperCase());
-    private static final String OTHER_NAMES = "Chiamaka";
     private static final String RATE_LIMITED = "Too many requests";
     private static final String NOT_AN_EMAIL = "not-an-email";
     private static final String DUPLICATE_EMAIL = "Duplicate entry for key ux_app_user_email";

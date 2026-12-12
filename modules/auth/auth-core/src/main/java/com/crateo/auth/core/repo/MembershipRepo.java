@@ -4,6 +4,7 @@ import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.Membership;
 import com.crateo.auth.core.model.MembershipGrant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,4 +29,18 @@ public interface MembershipRepo extends JpaRepository<Membership, UUID> {
                 AND m.status = :status
         """)
     List<MembershipGrant> findGrants(@Param("userId") UUID userId, @Param("status") String status);
+
+    @AuthTransactional(readOnly = true)
+    @Query("""
+            SELECT
+                m.status
+            FROM
+                Membership m
+            JOIN
+                AppUser u ON u.id = m.userId
+            WHERE
+                m.businessId = :businessId
+                AND u.email = :email
+        """)
+    Optional<String> findStatusByEmail(@Param("email") String email, @Param("businessId") UUID businessId);
 }

@@ -18,6 +18,7 @@ import static com.crateo.auth.core.constant.AuthWebConstants.SIGN_IN_REQUEST_TO_
 import static com.crateo.auth.core.constant.AuthWebConstants.TOKEN_RESPONSE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.VERIFY_EMAIL_REQUEST_TO_STRING;
+import static com.crateo.auth.core.constant.InviteConstants.INVITE_REQUEST_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.PasswordResetConstants.CONFIRM_PASSWORD_RESET_REQUEST_TO_STRING;
 import static com.crateo.auth.core.constant.PasswordResetConstants.PASSWORD_CHANGE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.PasswordResetConstants.PASSWORD_RESET_REQUEST_TO_STRING_FORMAT;
@@ -28,6 +29,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.dto.request.ConfirmPasswordResetReq;
+import com.crateo.auth.core.dto.request.InviteReq;
+import com.crateo.auth.core.dto.request.InviteRoleReq;
 import com.crateo.auth.core.dto.request.PasswordResetReq;
 import com.crateo.auth.core.dto.request.RefreshReq;
 import com.crateo.auth.core.dto.request.ResendVerificationReq;
@@ -41,6 +44,7 @@ import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.PasswordChange;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.security.Role;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -101,6 +105,18 @@ class LogSafeToStringTest {
         assertThat(new VerifyEmailReq(SECRET_TOKEN)).hasToString(VERIFY_EMAIL_REQUEST_TO_STRING);
         assertThat(new ResendVerificationReq(EMAIL).toString())
                 .isEqualTo(String.format(RESEND_VERIFICATION_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL)))
+                .doesNotContain(EMAIL);
+    }
+
+    /**
+     * Verifies {@code InviteReq} masks the invitee's email but keeps the roles.
+     */
+    @Test
+    void inviteRequestMasksEmail() {
+        List<InviteRoleReq> roles = List.of(new InviteRoleReq(null, Role.ACCOUNTANT));
+
+        assertThat(new InviteReq(EMAIL, roles).toString())
+                .isEqualTo(String.format(INVITE_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL), roles))
                 .doesNotContain(EMAIL);
     }
 

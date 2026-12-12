@@ -1,0 +1,59 @@
+package com.crateo.auth.core.controller;
+
+import com.crateo.auth.core.dto.request.InviteReq;
+import com.crateo.auth.core.dto.response.InviteRes;
+import com.crateo.auth.core.model.NewInvite;
+import com.crateo.auth.core.service.InviteService;
+import com.crateo.platform.contracts.response.ApiResult;
+import com.crateo.platform.security.authentication.CrateoPrincipal;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import java.util.UUID;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Invites to the signed-in user's business, for users allowed {@code BUSINESS_MANAGE}. The request runs in the
+ * business's {@code TenantContext} scope, set from the access token.
+ */
+@RestController
+@RequestMapping("/api/v1/auth/invites")
+public class InviteController {
+
+    private final InviteService inviteService;
+
+    /**
+     * Creates the controller.
+     *
+     * @param inviteService checks and writes invites, and sends their links
+     */
+    public InviteController(InviteService inviteService) {
+        this.inviteService = inviteService;
+    }
+
+    /**
+     * Invites {@code body.email()} to the business with {@code body.roles()}, replacing any pending invite to the same
+     * email. The link is emailed in the background and expires after 7 days.
+     *
+     * @param request   the request, for the client IP
+     * @param principal the signed-in user and their business
+     * @param body      the email and roles
+     * @return {@code 202} with the new invite's ID as {@code data}
+     */
+    @PostMapping
+    @PreAuthorize("@authz.can('BUSINESS_MANAGE')")
+    public ResponseEntity<ApiResult<InviteRes>> invite(
+            HttpServletRequest request,
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @Valid @RequestBody InviteReq body
+    ) {
+        UUID inviteId = inviteService.invite(new NewInvite(body.email(), body.roles(), request.getRemoteAddr(),
+                principal.userId(), principal.firstName(), principal.tenant().value()));
+        return ResponseEntity.accepted().body(ApiResult.of(new InviteRes(inviteId)));
+    }
+}

@@ -65,5 +65,11 @@ public enum AuditOutcome {
     ACCOUNT_EXISTS_SENT,
 
     /** A password-reset link was asked for an email with no account; nothing was sent, and the caller wasn't told. */
-    NO_ACCOUNT
+    NO_ACCOUNT,
+
+    /** An invite named the email of someone already an active member of the business; nothing was sent. */
+    ALREADY_MEMBER,
+
+    /** An invite named the email of a deactivated member of the business; nothing was sent. */
+    MEMBER_DEACTIVATED
 }

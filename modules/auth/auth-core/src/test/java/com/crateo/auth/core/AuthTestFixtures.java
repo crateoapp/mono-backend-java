@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
+import com.crateo.auth.core.model.AppUserModel;
 import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
@@ -16,7 +17,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.jspecify.annotations.Nullable;
 import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 
@@ -34,6 +37,7 @@ public final class AuthTestFixtures {
     public static final String PASSWORD_HASH = "{argon2}$argon2id$v=19$m=7168,t=5,p=1$c2FsdA$aGFzaA";
     public static final String FIRST_NAME = "Ada";
     public static final String LAST_NAME = "Okafor";
+    public static final String OTHER_NAMES = "Chiamaka";
     public static final String BUSINESS_NAME = "Okafor Distribution";
     /** A password that meets the sign-up rule: eight or more characters, an uppercase letter and a digit. */
     public static final String NEW_PASSWORD = "Market-Day-2026";
@@ -84,6 +88,27 @@ public final class AuthTestFixtures {
      */
     public static UserIdentity identity(String email) {
         return new UserIdentity(FIRST_NAME, LAST_NAME, null, email);
+    }
+
+    /**
+     * Returns a user's identity with {@code EMAIL} and the fixture names, without other names.
+     *
+     * @return the identity
+     */
+    public static UserIdentity identity() {
+        return identity(EMAIL);
+    }
+
+    /**
+     * Returns user {@code id} as {@code AppUserRepo.findByEmail} reads it: {@code PASSWORD_HASH}, {@code AUTH_VERSION}
+     * and {@code identity()}.
+     *
+     * @param id              the user
+     * @param emailVerifiedAt when the email was verified, or {@code null} if it isn't
+     * @return the user
+     */
+    public static AppUserModel appUser(UUID id, @Nullable Instant emailVerifiedAt) {
+        return new AppUserModel(id, PASSWORD_HASH, AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL, emailVerifiedAt);
     }
 
     /**

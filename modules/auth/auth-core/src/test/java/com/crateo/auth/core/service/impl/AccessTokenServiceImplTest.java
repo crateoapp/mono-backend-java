@@ -4,8 +4,13 @@ import static com.crateo.auth.core.AuthTestFixtures.ACCESS_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.AUDIENCE;
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
+import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.ISSUER;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.AuthTestFixtures.properties;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static com.crateo.platform.security.SecurityConstants.CLAIM_AUTH_VERSION;
@@ -18,6 +23,7 @@ import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.component.SigningKeys;
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.SessionAccess;
+import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
@@ -36,6 +42,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
+import org.springframework.security.oauth2.core.oidc.StandardClaimNames;
 import org.springframework.security.oauth2.jwt.JoseHeaderNames;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -43,7 +50,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
  * Round-trip tests for {@code AccessTokenServiceImpl}: a token signed with a throwaway RSA key, decoded and read back
- * by {@code CrateoJwtConverter}, carries the same user, business, roles and authorization version.
+ * by {@code CrateoJwtConverter}, carries the same user, business, roles, authorization version, names and email.
  */
 class AccessTokenServiceImplTest {
 
@@ -54,7 +61,8 @@ class AccessTokenServiceImplTest {
     private final UUID businessId = Ids.newId();
     private final UUID locationId = Ids.newId();
     private final Map<String, Role> acl = Map.of(ALL_LOCATIONS, Role.OWNER, locationId.toString(), Role.SALES);
-    private final SessionAccess access = new SessionAccess(userId, TenantId.of(businessId), acl, AUTH_VERSION);
+    private final SessionAccess access =
+            new SessionAccess(userId, TenantId.of(businessId), acl, AUTH_VERSION, identity());
 
     private RSAKey key;
     private AccessTokenServiceImpl accessTokenService;
@@ -107,6 +115,37 @@ class AccessTokenServiceImplTest {
     }
 
     /**
+     * Verifies the names and email go out as OIDC claims, and {@code middle_name} is left out when the user has no
+     * other names.
+     *
+     * @throws JOSEException when the public key cannot be read
+     */
+    @Test
+    void issueSetsIdentityClaimsWithoutMiddleName() throws JOSEException {
+        Jwt jwt = decode(accessTokenService.issue(access));
+
+        assertThat(jwt.getClaimAsString(StandardClaimNames.GIVEN_NAME)).isEqualTo(FIRST_NAME);
+        assertThat(jwt.getClaimAsString(StandardClaimNames.FAMILY_NAME)).isEqualTo(LAST_NAME);
+        assertThat(jwt.getClaimAsString(StandardClaimNames.EMAIL)).isEqualTo(EMAIL);
+        assertThat(jwt.hasClaim(StandardClaimNames.MIDDLE_NAME)).isFalse();
+    }
+
+    /**
+     * Verifies other names go out as {@code middle_name}.
+     *
+     * @throws JOSEException when the public key cannot be read
+     */
+    @Test
+    void issueSetsMiddleNameWhenPresent() throws JOSEException {
+        SessionAccess named = new SessionAccess(userId, TenantId.of(businessId), acl, AUTH_VERSION,
+                new UserIdentity(FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL));
+
+        Jwt jwt = decode(accessTokenService.issue(named));
+
+        assertThat(jwt.getClaimAsString(StandardClaimNames.MIDDLE_NAME)).isEqualTo(OTHER_NAMES);
+    }
+
+    /**
      * Verifies the {@code acl} claim, written from {@code Role} values, reads back through
      * {@code CrateoJwtConverter} as the same roles per location, and the whole principal matches the session.
      *
@@ -119,8 +158,8 @@ class AccessTokenServiceImplTest {
 
         CrateoAuthentication authentication = (CrateoAuthentication) converter.convert(jwt);
 
-        assertThat(authentication.crateoPrincipal())
-                .isEqualTo(new CrateoPrincipal(userId, TenantId.of(businessId), acl, AUTH_VERSION));
+        assertThat(authentication.crateoPrincipal()).isEqualTo(new CrateoPrincipal(userId, TenantId.of(businessId),
+                acl, AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL));
     }
 
     /**

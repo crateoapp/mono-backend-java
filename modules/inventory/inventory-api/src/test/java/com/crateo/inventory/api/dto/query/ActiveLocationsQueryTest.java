@@ -103,10 +103,11 @@ class ActiveLocationsQueryTest {
 
         ActiveLocationsQuery query = new ActiveLocationsQuery(BUSINESS_ID, locationIds);
         locationIds.add(Ids.newId());
+        Set<UUID> kept = query.locationIds();
+        UUID extra = Ids.newId();
 
-        assertThat(query.locationIds()).hasSize(MIN_LOCATION_IDS);
-        assertThatThrownBy(() -> query.locationIds().add(Ids.newId()))
-                .isInstanceOf(UnsupportedOperationException.class);
+        assertThat(kept).hasSize(MIN_LOCATION_IDS);
+        assertThatThrownBy(() -> kept.add(extra)).isInstanceOf(UnsupportedOperationException.class);
     }
 
     /**

@@ -27,7 +27,8 @@ public sealed interface SignInResult {
     record SignedIn(@NotNull @Valid IssuedTokens tokens) implements SignInResult {
 
         /**
-         * Checks {@code tokens}. A record is built with {@code new}, so Bean Validation never runs here.
+         * Checks {@code tokens}. Bean Validation doesn't run when a record is built, so this check makes sure no
+         * invalid {@code SignedIn} exists.
          *
          * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
          *                                                             {@code tokens} is null
@@ -47,8 +48,8 @@ public sealed interface SignInResult {
             implements SignInResult {
 
         /**
-         * Checks every component and keeps an unmodifiable copy of {@code businessIds}. A record is built with
-         * {@code new}, so Bean Validation never runs here.
+         * Checks every component and keeps an unmodifiable copy of {@code businessIds}. Bean Validation doesn't run
+         * when a record is built, so these checks make sure no invalid {@code SelectionRequired} exists.
          *
          * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when a
          *                                                             component is null
@@ -71,7 +72,8 @@ public sealed interface SignInResult {
     record EmailVerificationRequired(boolean emailSent, @NotNull Instant resendAvailableAt) implements SignInResult {
 
         /**
-         * Checks {@code resendAvailableAt}. A record is built with {@code new}, so Bean Validation never runs here.
+         * Checks {@code resendAvailableAt}. Bean Validation doesn't run when a record is built, so this check makes
+         * sure no invalid {@code EmailVerificationRequired} exists.
          *
          * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
          *                                                             {@code resendAvailableAt} is null

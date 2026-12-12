@@ -44,7 +44,6 @@ public final class UserConstants {
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_PASSWORD_HASH = "passwordHash";
     public static final String FIELD_MEMBERSHIP_ID = "membershipId";
-    public static final String FIELD_LAST_NAME = "lastName";
     public static final String FIELD_OTHER_NAMES = "otherNames";
     public static final String FIELD_IDENTITY = "identity";
 
@@ -66,6 +65,8 @@ public final class UserConstants {
             "AppUserModel[id=%s, passwordHash=****, authVersion=%d]";
     /** {@code UserIdentity.toString}: names left out, the email masked. */
     public static final String USER_IDENTITY_TO_STRING_FORMAT = "UserIdentity[email=%s]";
+    /** {@code SessionUser.toString}: names and email left out. */
+    public static final String SESSION_USER_TO_STRING_FORMAT = "SessionUser[authVersion=%d]";
 
     /**
      * Not instantiable.

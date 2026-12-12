@@ -8,6 +8,7 @@ import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_AUDIENCE;
 import static com.crateo.auth.core.AuthTestFixtures.REFRESH_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.REUSE_GRACE;
+import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.AuthTestFixtures.properties;
 import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
 import static com.crateo.auth.core.constant.TokenConstants.MSG_ACCESS_OWNER_MISMATCH;
@@ -96,7 +97,7 @@ class RefreshTokenServiceImplTest {
     private final TenantId tenantId = TenantId.of(BUSINESS_ID);
     private final TokenOwner owner = new TokenOwner(USER_ID, tenantId);
     private final SessionAccess access =
-            new SessionAccess(USER_ID, tenantId, Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION);
+            new SessionAccess(USER_ID, tenantId, Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION, identity());
 
     /**
      * Generates the signing key and a second key the service does not trust, once.
@@ -316,8 +317,9 @@ class RefreshTokenServiceImplTest {
         Map<String, Role> acl = Map.of(ALL_LOCATIONS, Role.OWNER);
         TenantId otherTenant = TenantId.of(Ids.newId());
         return Stream.of(
-                Arguments.of("other user", new SessionAccess(Ids.newId(), TenantId.of(BUSINESS_ID), acl, AUTH_VERSION)),
-                Arguments.of("other business", new SessionAccess(USER_ID, otherTenant, acl, AUTH_VERSION)));
+                Arguments.of("other user",
+                        new SessionAccess(Ids.newId(), TenantId.of(BUSINESS_ID), acl, AUTH_VERSION, identity())),
+                Arguments.of("other business", new SessionAccess(USER_ID, otherTenant, acl, AUTH_VERSION, identity())));
     }
 
     /**
