@@ -97,7 +97,7 @@ import org.springframework.validation.annotation.Validated;
  * @param cleanup           the nightly job that deletes expired refresh tokens and clears old client IPs
  * @param accessCache       the Redis cache of each user's access
  * @param signUpSaga        how a sign-up's saga runs after commit, is retried, and is recovered by its job
- * @param emailVerification how often a new verification link may be sent
+ * @param emailVerification how often a new verification link may be sent, and the pool that sends it
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -120,10 +120,13 @@ public record AuthProperties(
      * @param resendCooldown the least time between two verification emails to one address; the sign-up's first email
      *                       restarts it, and every resend (the form, or an unverified sign-in) waits for it, so nothing
      *                       can flood an inbox
+     * @param executor       the pool that sends new links, apart from the sign-up pool so a burst of resends never
+     *                       delays a sign-up
      */
     public record EmailVerification(
             @DefaultValue(DEFAULT_RESEND_COOLDOWN) @NotNull @DurationMin(seconds = MIN_RESEND_COOLDOWN_SECONDS)
-            Duration resendCooldown
+            Duration resendCooldown,
+            @DefaultValue @Valid @NotNull Executor executor
     ) {
     }
 
@@ -158,12 +161,15 @@ public record AuthProperties(
     }
 
     /**
-     * The bounded pool that runs each sign-up's saga after its transaction commits.
+     * A bounded pool for work that runs after the request answers: each sign-up's saga
+     * ({@code sign-up-saga.executor}), or a new verification link ({@code email-verification.executor}). Both take
+     * the same defaults.
      *
      * @param corePoolSize     threads kept alive
      * @param maxPoolSize      threads at most, once the queue is full
-     * @param queueCapacity    sagas waiting for a thread; past it, the saga waits for the recovery job
-     * @param awaitTermination how long shutdown waits for queued sagas; the recovery job runs any left over
+     * @param queueCapacity    tasks waiting for a thread; past it, a task is dropped: a saga waits for the recovery
+     *                         job, a link for the user to ask again
+     * @param awaitTermination how long shutdown waits for queued tasks; the recovery job runs any saga left over
      */
     public record Executor(
             @DefaultValue(DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE) @Min(MIN_SIGN_UP_EXECUTOR_THREADS) int corePoolSize,

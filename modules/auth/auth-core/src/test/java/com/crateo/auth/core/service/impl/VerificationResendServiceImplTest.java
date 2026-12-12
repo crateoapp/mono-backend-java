@@ -89,18 +89,35 @@ class VerificationResendServiceImplTest {
     }
 
     /**
-     * Verifies a sign-in within the cooldown sends nothing, answers not sent with what is left of the cooldown, and
-     * is audited as {@code RESEND_COOLDOWN}, without asking about the sign-up.
+     * Verifies a sign-in within the cooldown, once the sign-up is finished, sends nothing, answers not sent with what
+     * is left of the cooldown, and is audited as {@code RESEND_COOLDOWN}.
      */
     @Test
     void afterSignInSendsNothingDuringCooldown() {
         when(rateLimitService.reserveResend(EMAIL)).thenReturn(BUSY);
+        when(signUpRepo.existsOpenByUserId(userId, OPEN_STATUSES)).thenReturn(false);
 
         EmailVerificationRequired result = verificationResendService.resendAfterSignIn(unverified, EMAIL, CLIENT_IP);
 
         assertThat(result).isEqualTo(new EmailVerificationRequired(false, NOW.plus(COOLDOWN_LEFT)));
-        verifyNoInteractions(verificationEmailSender, signUpRepo);
+        verifyNoInteractions(verificationEmailSender);
         verifyAudit(AuditOutcome.RESEND_COOLDOWN, userId);
+    }
+
+    /**
+     * Verifies a sign-in within the cooldown while the sign-up is still open answers sent, since the saga sends the
+     * first link whatever the slot says, sends nothing itself, and is audited as {@code RESEND_NOT_NEEDED}.
+     */
+    @Test
+    void afterSignInDuringCooldownAnswersSentWhileSignUpOpen() {
+        when(rateLimitService.reserveResend(EMAIL)).thenReturn(BUSY);
+        when(signUpRepo.existsOpenByUserId(userId, OPEN_STATUSES)).thenReturn(true);
+
+        EmailVerificationRequired result = verificationResendService.resendAfterSignIn(unverified, EMAIL, CLIENT_IP);
+
+        assertThat(result).isEqualTo(new EmailVerificationRequired(true, NOW.plus(COOLDOWN_LEFT)));
+        verifyNoInteractions(verificationEmailSender);
+        verifyAudit(AuditOutcome.RESEND_NOT_NEEDED, userId);
     }
 
     /**

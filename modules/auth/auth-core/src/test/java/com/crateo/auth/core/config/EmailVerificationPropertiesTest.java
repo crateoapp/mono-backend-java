@@ -17,8 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.convert.DurationStyle;
 
 /**
- * Tests the {@code crateo.auth.email-verification} settings: the default binds and passes validation, the minimum is
- * accepted, and a shorter cooldown is refused.
+ * Tests the {@code crateo.auth.email-verification} settings: the defaults bind and pass validation, the minimum
+ * cooldown is accepted, and a shorter cooldown or an empty resend pool is refused.
  */
 class EmailVerificationPropertiesTest {
 
@@ -26,6 +26,9 @@ class EmailVerificationPropertiesTest {
     private static final String RESEND_COOLDOWN_PROPERTY = "resendCooldown";
     private static final String SECONDS_FORMAT = "%ds";
     private static final long ONE_SECOND = 1L;
+    private static final String CORE_POOL_SIZE = "email-verification.executor.core-pool-size";
+    private static final String CORE_POOL_SIZE_PROPERTY = "executor.corePoolSize";
+    private static final String NO_THREADS = "0";
 
     private static ValidatorFactory validatorFactory;
     private static Validator validator;
@@ -48,7 +51,7 @@ class EmailVerificationPropertiesTest {
     }
 
     /**
-     * Verifies the default cooldown binds and passes validation.
+     * Verifies the defaults bind and pass validation, the resend pool taking the sign-up pool's sizes.
      */
     @Test
     void defaultBindsAndIsValid() {
@@ -56,6 +59,20 @@ class EmailVerificationPropertiesTest {
 
         assertThat(validator.validate(settings)).isEmpty();
         assertThat(settings.resendCooldown()).isEqualTo(DurationStyle.detectAndParse(DEFAULT_RESEND_COOLDOWN));
+        assertThat(settings.executor()).isEqualTo(boundProperties(Map.of()).signUpSaga().executor());
+    }
+
+    /**
+     * Verifies a resend pool with no threads is refused on {@code executor.corePoolSize}.
+     */
+    @Test
+    void refusesEmptyResendPool() {
+        AuthProperties.EmailVerification settings = boundProperties(Map.of(CORE_POOL_SIZE, NO_THREADS))
+                .emailVerification();
+
+        assertThat(validator.validate(settings)).extracting(ConstraintViolation::getPropertyPath)
+                .map(Object::toString)
+                .containsExactly(CORE_POOL_SIZE_PROPERTY);
     }
 
     /**

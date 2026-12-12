@@ -89,8 +89,9 @@ public class VerificationResendServiceImpl implements VerificationResendService 
     }
 
     /**
-     * Sends unverified {@code user} a new link when {@code slot} was free and the sign-up is not open, audits the
-     * outcome, and answers what a sign-in returns. Runs in the caller's system scope.
+     * Sends unverified {@code user} a new link when the sign-up is not open and {@code slot} was free, audits the
+     * outcome, and answers what a sign-in returns. The open sign-up is checked first: its saga sends the first link
+     * whatever the slot says, so the answer is then always sent. Runs in the caller's system scope.
      *
      * @param user     the unverified user
      * @param email    the user's normalised address
@@ -100,15 +101,15 @@ public class VerificationResendServiceImpl implements VerificationResendService 
      */
     private EmailVerificationRequired send(AppUserModel user, String email, ResendSlot slot, String clientIp) {
         Instant resendAvailableAt = clock.instant().plus(slot.untilNext());
-        if (!slot.taken()) {
-            audit(AuditOutcome.RESEND_COOLDOWN, user.id(), clientIp);
-            return new EmailVerificationRequired(false, resendAvailableAt);
-        }
         if (signUpRepo.existsOpenByUserId(user.id(), OPEN_STATUSES)) {
             log.info("Sent no new verification link to user {}: the sign-up is still open and sends the first one",
                     user.id());
             audit(AuditOutcome.RESEND_NOT_NEEDED, user.id(), clientIp);
             return new EmailVerificationRequired(true, resendAvailableAt);
+        }
+        if (!slot.taken()) {
+            audit(AuditOutcome.RESEND_COOLDOWN, user.id(), clientIp);
+            return new EmailVerificationRequired(false, resendAvailableAt);
         }
         verificationEmailSender.send(user.id(), email, user.firstName());
         audit(AuditOutcome.SUCCESS, user.id(), clientIp);

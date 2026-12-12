@@ -11,6 +11,11 @@ public final class EmailVerificationConstants {
     public static final String DEFAULT_RESEND_COOLDOWN = "60s";
     public static final long MIN_RESEND_COOLDOWN_SECONDS = 10L;
 
+    /* ---------- Resend pool ---------- */
+    /** Bean name of the pool that sends new verification links, named by {@code @Async}. */
+    public static final String AUTH_RESEND_EXECUTOR = "authResendExecutor";
+    public static final String RESEND_EXECUTOR_THREAD_PREFIX = "crateo-resend-";
+
     /* ---------- Idempotency ---------- */
     /**
      * Key of {@code VerificationApi.verifyEmail}: the token's SHA-256, so the same link always repeats the first

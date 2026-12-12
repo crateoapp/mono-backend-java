@@ -90,13 +90,12 @@ public class RateLimitServiceImpl implements RateLimitService {
     @Override
     public ResendSlot reserveResend(String email) {
         String key = resendKey(email);
-        ResendSlot taken = new ResendSlot(true, resendCooldown);
         return callUnlessRedisFails(() -> {
             ConsumptionProbe probe = rateLimitBuckets.bucket(key, resendLimit).tryConsumeAndReturnRemaining(ONE_TOKEN);
             return probe.isConsumed()
-                    ? taken
+                    ? new ResendSlot(true, resendCooldown)
                     : new ResendSlot(false, Duration.ofNanos(probe.getNanosToWaitForRefill()));
-        }, taken);
+        }, new ResendSlot(false, resendCooldown));
     }
 
     @Override
@@ -123,9 +122,9 @@ public class RateLimitServiceImpl implements RateLimitService {
 
     /**
      * Runs one Redis check, and answers {@code fallback} when Redis fails: the answer that lets the request go
-     * ahead. A {@code LinkageError} (Bucket4j calling a Lettuce method the runtime version no longer has) is treated
-     * the same way but logged as an error: it is a build problem that keeps rate limiting off until fixed, and must
-     * not turn every sign-in into a {@code 500}.
+     * ahead, except for {@code reserveResend}, whose fallback sends nothing. A {@code LinkageError} (Bucket4j calling
+     * a Lettuce method the runtime version no longer has) is treated the same way but logged as an error: it is a
+     * build problem that keeps rate limiting off until fixed, and must not turn every sign-in into a {@code 500}.
      *
      * @param check    the check
      * @param fallback the answer when Redis failed
