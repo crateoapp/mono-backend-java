@@ -1,7 +1,7 @@
 package com.crateo.auth.core.controller;
 
-import com.crateo.auth.core.dto.request.SignUpReq;
-import com.crateo.auth.core.service.SignUpService;
+import com.crateo.auth.core.dto.request.signup.SignUpReq;
+import com.crateo.auth.core.service.signup.SignUpService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;

@@ -1,7 +1,7 @@
 package com.crateo.auth.core.config;
 
-import static com.crateo.auth.core.constant.RateLimitConstants.MSG_REDIS_TOPOLOGY_UNSUPPORTED;
-import static com.crateo.auth.core.constant.RateLimitConstants.MSG_STANDALONE_REDIS_REQUIRED;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.MSG_REDIS_TOPOLOGY_UNSUPPORTED;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.MSG_STANDALONE_REDIS_REQUIRED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;

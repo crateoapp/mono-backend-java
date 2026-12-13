@@ -7,8 +7,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
-import com.crateo.auth.core.model.SignUpOpenedEvent;
-import com.crateo.auth.core.service.SignUpSagaService;
+import com.crateo.auth.core.model.signup.SignUpOpenedEvent;
+import com.crateo.auth.core.service.signup.SignUpSagaService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.tenant.TenantContext;
 import jakarta.validation.ConstraintViolationException;
@@ -20,8 +20,8 @@ import org.springframework.boot.validation.autoconfigure.ValidationAutoConfigura
 
 /**
  * Tests {@code SignUpOpenedListener}: it resumes the event's sign-up with no tenant scope held, and rejects a
- * {@code null} event through the Spring proxy. When it runs (after commit, on the sign-up pool) is Spring's part, set by
- * its annotations.
+ * {@code null} event through the Spring proxy. When it runs (after commit, on the sign-up pool) is Spring's part, set
+ * by its annotations.
  */
 class SignUpOpenedListenerTest {
 

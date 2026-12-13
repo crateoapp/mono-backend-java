@@ -1,10 +1,10 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.TokenConstants.COLUMN_FAMILY_ID;
-import static com.crateo.auth.core.constant.TokenConstants.COLUMN_ROTATED_AT;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_FAMILY_ID;
-import static com.crateo.auth.core.constant.TokenConstants.FIELD_GRACE;
-import static com.crateo.auth.core.constant.TokenConstants.TABLE_REFRESH_TOKEN;
+import static com.crateo.auth.core.constant.session.TokenConstants.COLUMN_FAMILY_ID;
+import static com.crateo.auth.core.constant.session.TokenConstants.COLUMN_ROTATED_AT;
+import static com.crateo.auth.core.constant.session.TokenConstants.FIELD_FAMILY_ID;
+import static com.crateo.auth.core.constant.session.TokenConstants.FIELD_GRACE;
+import static com.crateo.auth.core.constant.session.TokenConstants.TABLE_REFRESH_TOKEN;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_EXPIRES_AT;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
@@ -20,7 +20,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_U
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
-import com.crateo.auth.core.model.TokenOwner;
+import com.crateo.auth.core.model.session.TokenOwner;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;

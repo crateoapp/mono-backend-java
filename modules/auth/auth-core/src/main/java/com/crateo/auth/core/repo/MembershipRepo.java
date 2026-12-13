@@ -2,8 +2,8 @@ package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.Membership;
-import com.crateo.auth.core.model.MemberRow;
-import com.crateo.auth.core.model.MembershipGrant;
+import com.crateo.auth.core.model.member.MemberRow;
+import com.crateo.auth.core.model.member.MembershipGrant;
 import jakarta.persistence.LockModeType;
 import java.time.Instant;
 import java.util.List;
@@ -29,7 +29,7 @@ public interface MembershipRepo extends JpaRepository<Membership, UUID> {
 
     @AuthTransactional(readOnly = true)
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.MembershipGrant
+            SELECT NEW com.crateo.auth.core.model.member.MembershipGrant
                 (m.businessId, r.locationId, r.role)
             FROM
                 Membership m
@@ -68,7 +68,7 @@ public interface MembershipRepo extends JpaRepository<Membership, UUID> {
     Optional<String> findStatus(@Param("userId") UUID userId, @Param("businessId") UUID businessId);
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.MemberRow
+            SELECT NEW com.crateo.auth.core.model.member.MemberRow
                 (m.id, m.userId, u.firstName, u.lastName, u.otherNames, u.email, m.status, m.createdAt)
             FROM
                 Membership m

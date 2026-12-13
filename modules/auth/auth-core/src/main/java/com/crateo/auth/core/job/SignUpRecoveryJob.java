@@ -1,11 +1,11 @@
 package com.crateo.auth.core.job;
 
-import static com.crateo.auth.core.constant.SignUpConstants.OPEN_STATUSES;
-import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_RECOVERY_JOB_NAME;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.OPEN_STATUSES;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.SIGN_UP_RECOVERY_JOB_NAME;
 
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.repo.SignUpRepo;
-import com.crateo.auth.core.service.SignUpSagaService;
+import com.crateo.auth.core.service.signup.SignUpSagaService;
 import com.crateo.platform.core.job.ScheduledCronJob;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.time.Clock;

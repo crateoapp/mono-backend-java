@@ -1,9 +1,9 @@
 package com.crateo.auth.core.listener;
 
-import static com.crateo.auth.core.constant.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
 
-import com.crateo.auth.core.model.SignUpOpenedEvent;
-import com.crateo.auth.core.service.SignUpSagaService;
+import com.crateo.auth.core.model.signup.SignUpOpenedEvent;
+import com.crateo.auth.core.service.signup.SignUpSagaService;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;

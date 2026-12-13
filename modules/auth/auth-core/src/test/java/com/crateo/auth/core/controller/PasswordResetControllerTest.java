@@ -9,10 +9,10 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.crateo.auth.core.dto.request.ConfirmPasswordResetReq;
-import com.crateo.auth.core.dto.request.PasswordResetReq;
-import com.crateo.auth.core.dto.response.PasswordResetRes;
-import com.crateo.auth.core.service.PasswordResetService;
+import com.crateo.auth.core.dto.request.password.ConfirmPasswordResetReq;
+import com.crateo.auth.core.dto.request.password.PasswordResetReq;
+import com.crateo.auth.core.dto.response.password.PasswordResetRes;
+import com.crateo.auth.core.service.password.PasswordResetService;
 import com.crateo.platform.contracts.response.ApiResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

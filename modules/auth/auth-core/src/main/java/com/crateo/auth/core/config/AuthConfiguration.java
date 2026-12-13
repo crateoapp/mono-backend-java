@@ -2,18 +2,18 @@ package com.crateo.auth.core.config;
 
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_CORE_PACKAGE;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
-import static com.crateo.auth.core.constant.PasswordConstants.ARGON2_ENCODER_ID;
-import static com.crateo.auth.core.constant.PasswordConstants.HASH_BYTES;
-import static com.crateo.auth.core.constant.PasswordConstants.SALT_BYTES;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_SAME_AUDIENCE;
+import static com.crateo.auth.core.constant.password.PasswordConstants.ARGON2_ENCODER_ID;
+import static com.crateo.auth.core.constant.password.PasswordConstants.HASH_BYTES;
+import static com.crateo.auth.core.constant.password.PasswordConstants.SALT_BYTES;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_SAME_AUDIENCE;
 
 import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.component.SigningKeys;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
-import com.crateo.auth.core.service.RefreshTokenService;
-import com.crateo.auth.core.service.SelectionTokenService;
-import com.crateo.auth.core.service.impl.RefreshTokenServiceImpl;
-import com.crateo.auth.core.service.impl.SelectionTokenServiceImpl;
+import com.crateo.auth.core.service.impl.session.RefreshTokenServiceImpl;
+import com.crateo.auth.core.service.impl.session.SelectionTokenServiceImpl;
+import com.crateo.auth.core.service.session.RefreshTokenService;
+import com.crateo.auth.core.service.session.SelectionTokenService;
 import com.crateo.platform.core.web.ModuleRoutePrefix;
 import com.crateo.platform.security.authentication.JwtValidators;
 import com.nimbusds.jose.jwk.JWKSet;

@@ -3,7 +3,7 @@ package com.crateo.auth.core.entity;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.InviteConstants.FIELD_INVITED_BY;
+import static com.crateo.auth.core.constant.invite.InviteConstants.FIELD_INVITED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;

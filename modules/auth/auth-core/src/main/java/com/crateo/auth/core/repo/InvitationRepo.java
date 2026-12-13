@@ -2,8 +2,8 @@ package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.Invitation;
-import com.crateo.auth.core.model.InviteRow;
-import com.crateo.auth.core.model.PendingInvite;
+import com.crateo.auth.core.model.invite.InviteRow;
+import com.crateo.auth.core.model.invite.PendingInvite;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -70,7 +70,7 @@ public interface InvitationRepo extends JpaRepository<Invitation, UUID> {
 
     @AuthTransactional(readOnly = true)
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.PendingInvite
+            SELECT NEW com.crateo.auth.core.model.invite.PendingInvite
                 (i.id, i.businessId, i.email)
             FROM
                 Invitation i
@@ -81,7 +81,7 @@ public interface InvitationRepo extends JpaRepository<Invitation, UUID> {
     Optional<PendingInvite> findPending(@Param("inviteId") UUID inviteId, @Param("pending") String pending);
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.InviteRow
+            SELECT NEW com.crateo.auth.core.model.invite.InviteRow
                 (i.id, i.email, i.status, i.invitedBy, u.firstName, u.lastName, i.createdAt)
             FROM
                 Invitation i

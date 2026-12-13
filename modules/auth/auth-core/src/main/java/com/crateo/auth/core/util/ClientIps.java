@@ -1,9 +1,9 @@
 package com.crateo.auth.core.util;
 
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT_IP;
-import static com.crateo.auth.core.constant.RateLimitConstants.IPV6_NETWORK_BYTES;
-import static com.crateo.auth.core.constant.RateLimitConstants.IPV6_NETWORK_KEY_FORMAT;
-import static com.crateo.auth.core.constant.RateLimitConstants.IPV6_SEPARATOR;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.FIELD_CLIENT_IP;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.IPV6_NETWORK_BYTES;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.IPV6_NETWORK_KEY_FORMAT;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.IPV6_SEPARATOR;
 
 import com.crateo.platform.contracts.Guards;
 import jakarta.validation.constraints.NotBlank;

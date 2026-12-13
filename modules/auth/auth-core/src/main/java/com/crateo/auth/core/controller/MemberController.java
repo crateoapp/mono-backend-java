@@ -1,15 +1,15 @@
 package com.crateo.auth.core.controller;
 
-import com.crateo.auth.core.dto.request.MemberPageReq;
-import com.crateo.auth.core.dto.request.MemberRolesReq;
-import com.crateo.auth.core.dto.request.MemberStatusReq;
-import com.crateo.auth.core.dto.response.MemberRes;
-import com.crateo.auth.core.model.ListedMember;
-import com.crateo.auth.core.model.MemberChange;
-import com.crateo.auth.core.model.MemberListQuery;
-import com.crateo.auth.core.model.MemberRolesChange;
-import com.crateo.auth.core.service.MemberQueryService;
-import com.crateo.auth.core.service.MemberService;
+import com.crateo.auth.core.dto.request.member.MemberPageReq;
+import com.crateo.auth.core.dto.request.member.MemberRolesReq;
+import com.crateo.auth.core.dto.request.member.MemberStatusReq;
+import com.crateo.auth.core.dto.response.member.MemberRes;
+import com.crateo.auth.core.model.member.ListedMember;
+import com.crateo.auth.core.model.member.MemberChange;
+import com.crateo.auth.core.model.member.MemberListQuery;
+import com.crateo.auth.core.model.member.MemberRolesChange;
+import com.crateo.auth.core.service.member.MemberQueryService;
+import com.crateo.auth.core.service.member.MemberService;
 import com.crateo.platform.contracts.page.CursorPage;
 import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.security.authentication.CrateoPrincipal;

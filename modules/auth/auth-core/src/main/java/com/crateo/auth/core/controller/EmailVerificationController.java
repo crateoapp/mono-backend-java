@@ -1,10 +1,10 @@
 package com.crateo.auth.core.controller;
 
-import com.crateo.auth.core.dto.request.ResendVerificationReq;
-import com.crateo.auth.core.dto.request.VerifyEmailReq;
-import com.crateo.auth.core.dto.response.ResendVerificationRes;
-import com.crateo.auth.core.service.VerificationResendService;
-import com.crateo.auth.core.service.VerifyEmailService;
+import com.crateo.auth.core.dto.request.signup.ResendVerificationReq;
+import com.crateo.auth.core.dto.request.signup.VerifyEmailReq;
+import com.crateo.auth.core.dto.response.signup.ResendVerificationRes;
+import com.crateo.auth.core.service.signup.VerificationResendService;
+import com.crateo.auth.core.service.signup.VerifyEmailService;
 import com.crateo.platform.contracts.response.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

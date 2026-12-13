@@ -1,6 +1,6 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.TokenConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
+import static com.crateo.auth.core.constant.session.TokenConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 
 import com.crateo.auth.core.config.AuthProperties;

@@ -1,7 +1,7 @@
 package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.entity.MembershipRole;
-import com.crateo.auth.core.model.HeldRole;
+import com.crateo.auth.core.model.member.HeldRole;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -18,7 +18,7 @@ import org.springframework.data.repository.query.Param;
 public interface MembershipRoleRepo extends JpaRepository<MembershipRole, UUID> {
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.HeldRole
+            SELECT NEW com.crateo.auth.core.model.member.HeldRole
                 (m.id, r.locationId, r.role)
             FROM
                 Membership m
@@ -31,7 +31,7 @@ public interface MembershipRoleRepo extends JpaRepository<MembershipRole, UUID> 
     List<HeldRole> findHeld(@Param("userId") UUID userId, @Param("businessId") UUID businessId);
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.HeldRole
+            SELECT NEW com.crateo.auth.core.model.member.HeldRole
                 (r.membershipId, r.locationId, r.role)
             FROM
                 MembershipRole r

@@ -1,7 +1,7 @@
 package com.crateo.auth.core.entity;
 
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.InviteConstants.FIELD_INVITATION_ID;
+import static com.crateo.auth.core.constant.invite.InviteConstants.FIELD_INVITATION_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_ID;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;

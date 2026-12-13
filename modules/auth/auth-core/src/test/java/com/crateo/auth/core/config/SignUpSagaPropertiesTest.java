@@ -1,14 +1,14 @@
 package com.crateo.auth.core.config;
 
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_LEASE;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RECOVERY_CRON;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_1;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_2;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_3;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_4;
-import static com.crateo.auth.core.constant.SignUpConstants.FIRST_ATTEMPT;
-import static com.crateo.auth.core.constant.SignUpConstants.MAX_SIGN_UP_RECOVERY_BATCH_SIZE;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_LEASE;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_RECOVERY_CRON;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_1;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_2;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_3;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_RETRY_DELAY_4;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.FIRST_ATTEMPT;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.MAX_SIGN_UP_RECOVERY_BATCH_SIZE;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;

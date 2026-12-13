@@ -1,10 +1,10 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.UserConstants.COLUMN_LOCATION_ID;
-import static com.crateo.auth.core.constant.UserConstants.COLUMN_MEMBERSHIP_ID;
-import static com.crateo.auth.core.constant.UserConstants.COLUMN_ROLE;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_MEMBERSHIP_ID;
-import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP_ROLE;
+import static com.crateo.auth.core.constant.user.UserConstants.COLUMN_LOCATION_ID;
+import static com.crateo.auth.core.constant.user.UserConstants.COLUMN_MEMBERSHIP_ID;
+import static com.crateo.auth.core.constant.user.UserConstants.COLUMN_ROLE;
+import static com.crateo.auth.core.constant.user.UserConstants.FIELD_MEMBERSHIP_ID;
+import static com.crateo.auth.core.constant.user.UserConstants.TABLE_MEMBERSHIP_ROLE;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;

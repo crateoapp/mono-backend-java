@@ -2,8 +2,8 @@ package com.crateo.auth.core.util;
 
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
-import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT_IP;
-import static com.crateo.auth.core.constant.RateLimitConstants.IPV6_NETWORK_KEY_FORMAT;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.FIELD_CLIENT_IP;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.IPV6_NETWORK_KEY_FORMAT;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static org.assertj.core.api.Assertions.assertThat;
 

@@ -1,6 +1,6 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.RateLimitConstants.ONE_TOKEN;
+import static com.crateo.auth.core.constant.security.RateLimitConstants.ONE_TOKEN;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static com.crateo.platform.test.containers.ContainerConstants.REDIS_PORT;
 import static org.assertj.core.api.Assertions.assertThat;

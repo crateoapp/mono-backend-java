@@ -3,7 +3,7 @@ package com.crateo.auth.core.component;
 import static com.crateo.auth.core.AuthTestFixtures.ACCESS_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.properties;
-import static com.crateo.auth.core.constant.TokenConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
+import static com.crateo.auth.core.constant.session.TokenConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_FORMAT;
 import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_PREFIX;
 import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
