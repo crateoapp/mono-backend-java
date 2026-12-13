@@ -14,12 +14,33 @@ import org.jspecify.annotations.Nullable;
  * @param userId     the user, when known
  * @param businessId the business, when known
  * @param clientIp   the caller's IP address, when known; cleared after {@code crateo.auth.cleanup.audit-ip-retention}
+ * @param async      whether the request goes on without waiting for the write; set per action, never per outcome
  */
 public record AuditEntry(
         @NotNull AuditAction action,
         @NotNull AuditOutcome outcome,
         @Nullable UUID userId,
         @Nullable UUID businessId,
-        @Nullable String clientIp
+        @Nullable String clientIp,
+        boolean async
 ) {
+
+    /**
+     * Same as the canonical constructor, with {@code async} {@code false}.
+     *
+     * @param action     what was attempted
+     * @param outcome    how it ended
+     * @param userId     the user, when known
+     * @param businessId the business, when known
+     * @param clientIp   the caller's IP address, when known
+     */
+    public AuditEntry(
+            @NotNull AuditAction action,
+            @NotNull AuditOutcome outcome,
+            @Nullable UUID userId,
+            @Nullable UUID businessId,
+            @Nullable String clientIp
+    ) {
+        this(action, outcome, userId, businessId, clientIp, false);
+    }
 }

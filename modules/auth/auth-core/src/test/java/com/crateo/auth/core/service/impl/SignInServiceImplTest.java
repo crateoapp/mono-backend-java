@@ -319,7 +319,7 @@ class SignInServiceImplTest {
     }
 
     /**
-     * Verifies exactly this audit entry was written.
+     * Verifies exactly this async audit entry was written.
      *
      * @param action     the action
      * @param outcome    the outcome
@@ -327,6 +327,6 @@ class SignInServiceImplTest {
      * @param business   the business, if any
      */
     private void verifyAudit(AuditAction action, AuditOutcome outcome, UUID auditUser, UUID business) {
-        verify(securityAuditService).audit(new AuditEntry(action, outcome, auditUser, business, CLIENT_IP));
+        verify(securityAuditService).audit(new AuditEntry(action, outcome, auditUser, business, CLIENT_IP, true));
     }
 }

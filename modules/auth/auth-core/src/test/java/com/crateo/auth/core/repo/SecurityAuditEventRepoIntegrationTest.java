@@ -1,14 +1,21 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
+import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.entity.SecurityAuditEvent;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.model.AuditEntry;
+import com.crateo.auth.core.service.SecurityAuditService;
+import com.crateo.auth.core.service.impl.SecurityAuditServiceImpl;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
@@ -17,10 +24,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.mockito.Answers;
+import org.springframework.core.task.SyncTaskExecutor;
 
 /**
- * Runs {@code SecurityAuditEventRepo} against the real auth schema: saving an event, and the bounded, oldest-first
- * clearing of client IPs that are due.
+ * Runs {@code SecurityAuditEventRepo} against the real auth schema: saving an event, the bounded, oldest-first
+ * clearing of client IPs that are due, and audits inside a committed or rolled-back transaction.
  */
 @Tag(INTEGRATION)
 class SecurityAuditEventRepoIntegrationTest {
@@ -28,6 +37,7 @@ class SecurityAuditEventRepoIntegrationTest {
     private static final Duration IP_RETENTION = Duration.ofDays(90);
     private static final Duration STEP = Duration.ofMinutes(1);
     private static final int CLEANUP_LIMIT = 2;
+    private static final String ACTION_FAILED = "The audited action failed";
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final SecurityAuditEventRepo securityAuditEventRepo =
@@ -64,6 +74,39 @@ class SecurityAuditEventRepoIntegrationTest {
     }
 
     /**
+     * {@code SecurityAuditService.audit} inside a transaction that commits writes nothing before the commit, and
+     * exactly one event after it.
+     */
+    @Test
+    void auditInCommittedTransactionIsWrittenAfterCommit() {
+        SecurityAuditService securityAuditService = securityAuditService();
+
+        long beforeCommit = moduleDatabase.inTransaction(() -> {
+            securityAuditService.audit(auditEntry());
+            return securityAuditEventRepo.count();
+        });
+
+        assertThat(beforeCommit).isZero();
+        assertThat(eventCount()).isOne();
+    }
+
+    /**
+     * {@code SecurityAuditService.audit} inside a transaction that rolls back leaves no event: the action it described
+     * never took place.
+     */
+    @Test
+    void auditInRolledBackTransactionIsDropped() {
+        SecurityAuditService securityAuditService = securityAuditService();
+
+        assertThatIllegalStateException().isThrownBy(() -> moduleDatabase.inTransaction(() -> {
+            securityAuditService.audit(auditEntry());
+            throw new IllegalStateException(ACTION_FAILED);
+        }));
+
+        assertThat(eventCount()).isZero();
+    }
+
+    /**
      * {@code clearExpiredClientIps} clears at most {@code limit} IPs whose purge time has passed, oldest first, and
      * leaves the rest of each row alone.
      */
@@ -97,6 +140,36 @@ class SecurityAuditEventRepoIntegrationTest {
 
         assertThat(cleared).isZero();
         assertThat(load(id).getClientIpPurgeAt()).isNull();
+    }
+
+    /**
+     * Builds the audit service over the real auth schema, writing on the caller's thread.
+     *
+     * @return the service
+     */
+    private SecurityAuditService securityAuditService() {
+        AuthProperties properties = mock(AuthProperties.class, Answers.RETURNS_DEEP_STUBS);
+        when(properties.cleanup().auditIpRetention()).thenReturn(IP_RETENTION);
+        return new SecurityAuditServiceImpl(CLOCK, properties, securityAuditEventRepo, new SyncTaskExecutor(),
+                moduleDatabase.transactionManager());
+    }
+
+    /**
+     * Returns a successful sign-up by the test user.
+     *
+     * @return the entry
+     */
+    private AuditEntry auditEntry() {
+        return new AuditEntry(AuditAction.SIGN_UP, AuditOutcome.SUCCESS, userId, businessId, CLIENT_IP);
+    }
+
+    /**
+     * Counts the saved events.
+     *
+     * @return the count
+     */
+    private long eventCount() {
+        return moduleDatabase.inTransaction(securityAuditEventRepo::count);
     }
 
     /**

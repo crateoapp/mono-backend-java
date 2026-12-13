@@ -105,6 +105,7 @@ import org.springframework.validation.annotation.Validated;
  * @param accessCache       the Redis cache of each user's access
  * @param signUpSaga        how a sign-up's saga runs after commit, is retried, and is recovered by its job
  * @param emailVerification how often a new verification link may be sent, and the pool that sends it
+ * @param audit             the pool that writes security audit entries
  */
 @Validated
 @ConfigurationProperties(prefix = AUTH_PROPERTIES_PREFIX)
@@ -117,8 +118,17 @@ public record AuthProperties(
         @DefaultValue @Valid @NotNull Cleanup cleanup,
         @DefaultValue @Valid @NotNull AccessCache accessCache,
         @DefaultValue @Valid @NotNull SignUpSaga signUpSaga,
-        @DefaultValue @Valid @NotNull EmailVerification emailVerification
+        @DefaultValue @Valid @NotNull EmailVerification emailVerification,
+        @DefaultValue @Valid @NotNull Audit audit
 ) {
+
+    /**
+     * Background security audit writes.
+     *
+     * @param executor the pool that writes them
+     */
+    public record Audit(@DefaultValue @Valid @NotNull Executor executor) {
+    }
 
     /**
      * Emails about an account's address: verification links (the first by the sign-up's saga, later ones when asked
@@ -172,13 +182,13 @@ public record AuthProperties(
 
     /**
      * A bounded pool for work that runs after the request answers: each sign-up's saga
-     * ({@code sign-up-saga.executor}), or a new verification link ({@code email-verification.executor}). Both take
-     * the same defaults.
+     * ({@code sign-up-saga.executor}), a new verification link ({@code email-verification.executor}), or an audit
+     * entry ({@code audit.executor}). All take the same defaults.
      *
      * @param corePoolSize     threads kept alive
      * @param maxPoolSize      threads at most, once the queue is full
-     * @param queueCapacity    tasks waiting for a thread; past it, a task is dropped: a saga waits for the recovery
-     *                         job, a link for the user to ask again
+     * @param queueCapacity    tasks waiting for a thread; past it, a saga waits for the recovery job, a link for the
+     *                         user to ask again, and an audit entry is written on the caller's thread
      * @param awaitTermination how long shutdown waits for queued tasks; the recovery job runs any saga left over
      */
     public record Executor(

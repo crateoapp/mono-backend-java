@@ -1,5 +1,8 @@
 package com.crateo.auth.core.config;
 
+import static com.crateo.auth.core.constant.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.AuditConstants.AUTH_AUDIT_EXECUTOR;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
 import static com.crateo.auth.core.constant.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
@@ -11,15 +14,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.DependsOn;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
- * Turns on {@code @Async} and creates AuthModule's two bounded pools: one runs each sign-up's saga after commit
- * ({@code SignUpOpenedListener}), the other sends new verification links ({@code VerificationEmailSender}). They are
- * apart so a burst of resends never delays a sign-up. {@code @EnableAsync} is application-wide and repeating it is
- * harmless; it is here too so the auth module doesn't rely on another module's configuration. Every {@code @Async}
- * method names its executor.
+ * Turns on {@code @Async} and creates AuthModule's bounded pools for sign-up sagas, verification links and audit
+ * entries, kept apart so a burst on one never delays the others.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableAsync
@@ -28,11 +29,7 @@ public class AuthAsyncConfig {
     private static final Logger log = LoggerFactory.getLogger(AuthAsyncConfig.class);
 
     /**
-     * Creates the sign-up pool from {@code crateo.auth.sign-up-saga.executor}. When every thread is busy and the queue
-     * is full, the saga is not run: the rejection is logged and the sign-up stays due for the recovery job. Rejecting
-     * quietly matters: an exception here would reach the caller after its transaction had committed, and running the
-     * saga on the caller's thread would run it inside the caller's {@code TenantContext} scope. On shutdown it waits
-     * up to {@code awaitTermination} for queued sagas; the recovery job runs any left over.
+     * Creates the sign-up pool. When full, it logs and drops the saga, which the recovery job runs later.
      *
      * @param properties the auth settings
      * @return the pool, started by Spring
@@ -44,10 +41,8 @@ public class AuthAsyncConfig {
     }
 
     /**
-     * Creates the resend pool from {@code crateo.auth.email-verification.executor}. When every thread is busy and the
-     * queue is full, the link is not sent: the rejection is logged, and the user can ask again once the cooldown ends.
-     * It rejects quietly for the same reasons as {@code authSignUpExecutor}: running the send on the caller's thread
-     * would make the request's timing tell whether an account exists.
+     * Creates the resend pool. When full, it logs and drops the link; sending it on the caller's thread would let the
+     * response time tell whether an account exists.
      *
      * @param properties the auth settings
      * @return the pool, started by Spring
@@ -59,8 +54,20 @@ public class AuthAsyncConfig {
     }
 
     /**
-     * Builds a pool sized by {@code settings}, its threads named after {@code threadPrefix}, that hands a task it
-     * cannot take to {@code rejectionHandler} and waits for queued tasks on shutdown.
+     * Creates the audit pool. When full or shut down, it writes the entry on the caller's thread, so none is dropped;
+     * it drains before the auth {@code EntityManagerFactory} closes.
+     *
+     * @param properties the auth settings
+     * @return the pool, started by Spring
+     */
+    @Bean(name = AUTH_AUDIT_EXECUTOR)
+    @DependsOn(AUTH_ENTITY_MANAGER_FACTORY)
+    ThreadPoolTaskExecutor authAuditExecutor(AuthProperties properties) {
+        return boundedPool(AUDIT_EXECUTOR_THREAD_PREFIX, properties.audit().executor(), (task, pool) -> task.run());
+    }
+
+    /**
+     * Builds a pool sized by {@code settings} that waits for queued tasks on shutdown.
      *
      * @param threadPrefix     the thread name prefix
      * @param settings         the pool's sizes and shutdown wait
