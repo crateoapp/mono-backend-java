@@ -41,7 +41,7 @@ public enum AuthErrorCode implements ErrorCode {
     /** A user tried to deactivate their own membership. */
     CANNOT_DEACTIVATE_SELF(HTTP_CONFLICT),
 
-    /** The member is the business's only active owner, so they can't be deactivated. */
+    /** The member is the business's only active owner, so they can't be deactivated or stop being an owner. */
     LAST_OWNER(HTTP_CONFLICT);
 
     private final int httpStatus;

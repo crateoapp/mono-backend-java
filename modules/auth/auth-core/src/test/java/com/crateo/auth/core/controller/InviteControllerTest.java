@@ -12,7 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.dto.request.InviteReq;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.dto.response.InviteRes;
 import com.crateo.auth.core.model.InviteRevocation;
 import com.crateo.auth.core.model.NewInvite;
@@ -66,7 +66,7 @@ class InviteControllerTest {
      */
     @Test
     void acceptsInviteWithId() {
-        List<InviteRoleReq> roles = List.of(new InviteRoleReq(Ids.newId(), Role.SALES));
+        List<RoleReq> roles = List.of(new RoleReq(Ids.newId(), Role.SALES));
         UUID inviteId = Ids.newId();
         when(inviteService.invite(new NewInvite(EMAIL, roles, CLIENT_IP, userId, FIRST_NAME, businessId)))
                 .thenReturn(inviteId);

@@ -1,15 +1,10 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.constant.InviteConstants.BUSINESS_WIDE_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_BUSINESS_WIDE_ROLE_ALONE;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_DUPLICATE_LOCATION;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_LOCATION_REQUIRED;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_NO_PENDING_INVITE;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_UNKNOWN_LOCATIONS;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 
+import com.crateo.auth.core.component.RoleSetValidator;
 import com.crateo.auth.core.component.VerificationEmailSender;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.enums.InvitationStatus;
@@ -25,18 +20,10 @@ import com.crateo.auth.core.service.RateLimitService;
 import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.query.BusinessQuery;
-import com.crateo.inventory.api.InventoryQueryApi;
-import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import java.time.Clock;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import org.apache.commons.collections4.CollectionUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -54,8 +41,8 @@ public class InviteServiceImpl implements InviteService {
     private final CustomerApi customerApi;
     private final InvitationRepo invitationRepo;
     private final MembershipRepo membershipRepo;
+    private final RoleSetValidator roleSetValidator;
     private final RateLimitService rateLimitService;
-    private final InventoryQueryApi inventoryQueryApi;
     private final InviteRecordService inviteRecordService;
     private final SecurityAuditService securityAuditService;
     private final VerificationEmailSender verificationEmailSender;
@@ -67,8 +54,8 @@ public class InviteServiceImpl implements InviteService {
      * @param customerApi             reads the business's name, for the email
      * @param invitationRepo          revokes invites
      * @param membershipRepo          finds the email's membership status in the business
+     * @param roleSetValidator        checks the roles and their locations
      * @param rateLimitService        the per-business invite limit
-     * @param inventoryQueryApi       checks the locations belong to the business and are active
      * @param inviteRecordService     writes the invite
      * @param securityAuditService    the security audit log
      * @param verificationEmailSender sends the link in the background
@@ -78,8 +65,8 @@ public class InviteServiceImpl implements InviteService {
             CustomerApi customerApi,
             InvitationRepo invitationRepo,
             MembershipRepo membershipRepo,
+            RoleSetValidator roleSetValidator,
             RateLimitService rateLimitService,
-            InventoryQueryApi inventoryQueryApi,
             InviteRecordService inviteRecordService,
             SecurityAuditService securityAuditService,
             VerificationEmailSender verificationEmailSender
@@ -88,8 +75,8 @@ public class InviteServiceImpl implements InviteService {
         this.customerApi = customerApi;
         this.invitationRepo = invitationRepo;
         this.membershipRepo = membershipRepo;
+        this.roleSetValidator = roleSetValidator;
         this.rateLimitService = rateLimitService;
-        this.inventoryQueryApi = inventoryQueryApi;
         this.inviteRecordService = inviteRecordService;
         this.securityAuditService = securityAuditService;
         this.verificationEmailSender = verificationEmailSender;
@@ -97,9 +84,9 @@ public class InviteServiceImpl implements InviteService {
 
     @Override
     public UUID invite(NewInvite newInvite) {
-        requireValidRoles(newInvite.roles());
+        roleSetValidator.requireValidShape(newInvite.roles());
         rateLimitService.requireInviteAllowed(newInvite.businessId());
-        requireActiveLocations(newInvite.roles(), newInvite.businessId());
+        roleSetValidator.requireActiveLocations(newInvite.roles(), newInvite.businessId());
         requireNotMember(newInvite);
         String businessName = customerApi.getBusiness(new BusinessQuery(newInvite.businessId())).name();
         UUID inviteId = inviteRecordService.create(newInvite);
@@ -124,54 +111,6 @@ public class InviteServiceImpl implements InviteService {
     }
 
     /**
-     * Checks {@code roles} in one pass: {@code OWNER} or {@code ACCOUNTANT} must be the only entry, with no location;
-     * every other role needs a location, and no location may appear twice. O(n) in the entries.
-     *
-     * @param roles the roles the invite gives
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} naming the first broken rule
-     */
-    private static void requireValidRoles(List<InviteRoleReq> roles) {
-        Set<UUID> seen = new HashSet<>();
-        for (InviteRoleReq role : roles) {
-            if (BUSINESS_WIDE_ROLES.contains(role.role())) {
-                if (roles.size() > 1 || Objects.nonNull(role.locationId())) {
-                    throw invalid(String.format(DETAIL_BUSINESS_WIDE_ROLE_ALONE, role.role()));
-                }
-            } else if (Objects.isNull(role.locationId())) {
-                throw invalid(String.format(DETAIL_LOCATION_REQUIRED, role.role()));
-            } else if (!seen.add(role.locationId())) {
-                throw invalid(DETAIL_DUPLICATE_LOCATION);
-            }
-        }
-    }
-
-    /**
-     * Asks InventoryModule which of the roles' locations are active locations of {@code businessId}, and refuses the
-     * invite unless the answer is exactly those locations. Asks nothing for a business-wide role, which has no
-     * location. The refusal never says which location failed or why, so another business's location IDs can't be
-     * probed.
-     *
-     * @param roles      the checked roles
-     * @param businessId the business
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when a location is unknown, inactive or another
-     *                         business's
-     */
-    private void requireActiveLocations(List<InviteRoleReq> roles, UUID businessId) {
-        Set<UUID> locationIds = roles.stream()
-                .map(InviteRoleReq::locationId)
-                .filter(Objects::nonNull)
-                .collect(Collectors.toSet());
-        if (CollectionUtils.isEmpty(locationIds)) {
-            return;
-        }
-        Set<UUID> active = inventoryQueryApi.findActiveLocations(new ActiveLocationsQuery(businessId, locationIds))
-                .locationIds();
-        if (active.size() != locationIds.size() || !active.containsAll(locationIds)) {
-            throw invalid(DETAIL_UNKNOWN_LOCATIONS);
-        }
-    }
-
-    /**
      * Refuses, and audits, an invite to anyone with a membership in {@code newInvite}'s business, whatever its
      * status: a deactivated member is reactivated, not invited again.
      *
@@ -186,16 +125,6 @@ public class InviteServiceImpl implements InviteService {
                     audit(refusal.outcome(), newInvite);
                     throw refusal.exception();
                 });
-    }
-
-    /**
-     * Builds the {@code COMMON_VALIDATION_FAILED} error for {@code detail}.
-     *
-     * @param detail the client-visible message
-     * @return the exception to throw
-     */
-    private static CrateoException invalid(String detail) {
-        return new CrateoException(CommonErrorCode.VALIDATION_FAILED, detail);
     }
 
     /**

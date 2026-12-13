@@ -9,13 +9,11 @@ import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.assertCrateoFailure;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_ALREADY_MEMBER;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_BUSINESS_WIDE_ROLE_ALONE;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_DUPLICATE_LOCATION;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_LOCATION_REQUIRED;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_MEMBER_DEACTIVATED;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_NO_PENDING_INVITE;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_UNKNOWN_LOCATIONS;
 import static com.crateo.auth.core.constant.RateLimitConstants.DETAIL_TOO_MANY_ATTEMPTS;
+import static com.crateo.auth.core.constant.RoleConstants.DETAIL_LOCATION_REQUIRED;
+import static com.crateo.auth.core.constant.RoleConstants.DETAIL_UNKNOWN_LOCATIONS;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -27,8 +25,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.api.AuthErrorCode;
+import com.crateo.auth.core.component.RoleSetValidator;
 import com.crateo.auth.core.component.VerificationEmailSender;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.enums.InvitationStatus;
@@ -61,9 +60,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 
 /**
- * Unit tests for {@code InviteServiceImpl} with every collaborator mocked: each role rule, the invite limit, the
- * location check, the member check for active and deactivated members, the order of writing, sending and auditing
- * an accepted invite, and revoking a pending invite.
+ * Unit tests for {@code InviteServiceImpl} with a real {@code RoleSetValidator} and every other collaborator mocked:
+ * the role checks around the invite limit, the member check for active and deactivated members, the order of
+ * writing, sending and auditing an accepted invite, and revoking a pending invite.
  */
 class InviteServiceImplTest {
 
@@ -78,8 +77,8 @@ class InviteServiceImplTest {
     private final SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
     private final VerificationEmailSender verificationEmailSender = mock(VerificationEmailSender.class);
     private final InviteServiceImpl inviteService = new InviteServiceImpl(CLOCK, customerApi, invitationRepo,
-            membershipRepo, rateLimitService, inventoryQueryApi, inviteRecordService, securityAuditService,
-            verificationEmailSender);
+            membershipRepo, new RoleSetValidator(inventoryQueryApi), rateLimitService, inviteRecordService,
+            securityAuditService, verificationEmailSender);
 
     private final UUID inviteId = Ids.newId();
     private final UUID invitedBy = Ids.newId();
@@ -93,8 +92,8 @@ class InviteServiceImplTest {
      */
     @Test
     void invitesToLocations() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.MANAGER),
-                new InviteRoleReq(apapaId, Role.SALES));
+        NewInvite newInvite = newInvite(new RoleReq(ikejaId, Role.MANAGER),
+                new RoleReq(apapaId, Role.SALES));
         stubActive(ikejaId, apapaId);
         stubAccepted(newInvite);
         InOrder inOrder = inOrder(rateLimitService, inventoryQueryApi, membershipRepo, inviteRecordService,
@@ -119,7 +118,7 @@ class InviteServiceImplTest {
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"OWNER", "ACCOUNTANT"})
     void invitesBusinessWideRoleWithoutLocationCheck(Role role) {
-        NewInvite newInvite = newInvite(new InviteRoleReq(null, role));
+        NewInvite newInvite = newInvite(new RoleReq(null, role));
         stubAccepted(newInvite);
 
         assertThat(inviteService.invite(newInvite)).isEqualTo(inviteId);
@@ -129,52 +128,16 @@ class InviteServiceImplTest {
     }
 
     /**
-     * Verifies a business-wide role with a location is refused before the invite limit is touched.
+     * Verifies roles breaking a role rule are refused before the invite limit is touched; each rule is tested in
+     * {@code RoleSetValidatorTest}.
      */
     @Test
-    void refusesBusinessWideRoleWithLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.OWNER));
-
-        assertValidationFailure(() -> inviteService.invite(newInvite),
-                String.format(DETAIL_BUSINESS_WIDE_ROLE_ALONE, Role.OWNER));
-        verifyNoInteractions(rateLimitService, inventoryQueryApi, inviteRecordService, verificationEmailSender);
-    }
-
-    /**
-     * Verifies a business-wide role alongside another entry is refused.
-     */
-    @Test
-    void refusesBusinessWideRoleWithOtherEntries() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.SALES),
-                new InviteRoleReq(null, Role.ACCOUNTANT));
-
-        assertValidationFailure(() -> inviteService.invite(newInvite),
-                String.format(DETAIL_BUSINESS_WIDE_ROLE_ALONE, Role.ACCOUNTANT));
-        verifyNoInteractions(rateLimitService);
-    }
-
-    /**
-     * Verifies a location-scoped role without a location is refused.
-     */
-    @Test
-    void refusesLocationRoleWithoutLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(null, Role.MANAGER));
+    void refusesInvalidRolesBeforeLimit() {
+        NewInvite newInvite = newInvite(new RoleReq(null, Role.MANAGER));
 
         assertValidationFailure(() -> inviteService.invite(newInvite),
                 String.format(DETAIL_LOCATION_REQUIRED, Role.MANAGER));
-        verifyNoInteractions(rateLimitService);
-    }
-
-    /**
-     * Verifies two entries at the same location are refused.
-     */
-    @Test
-    void refusesDuplicateLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.MANAGER),
-                new InviteRoleReq(ikejaId, Role.SALES));
-
-        assertValidationFailure(() -> inviteService.invite(newInvite), DETAIL_DUPLICATE_LOCATION);
-        verifyNoInteractions(rateLimitService);
+        verifyNoInteractions(rateLimitService, inventoryQueryApi, inviteRecordService, verificationEmailSender);
     }
 
     /**
@@ -182,7 +145,7 @@ class InviteServiceImplTest {
      */
     @Test
     void refusesOverInviteLimit() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.SALES));
+        NewInvite newInvite = newInvite(new RoleReq(ikejaId, Role.SALES));
         doThrow(new CrateoException(CommonErrorCode.RATE_LIMITED, DETAIL_TOO_MANY_ATTEMPTS))
                 .when(rateLimitService).requireInviteAllowed(businessId);
 
@@ -196,34 +159,9 @@ class InviteServiceImplTest {
      */
     @Test
     void refusesUnconfirmedLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.MANAGER),
-                new InviteRoleReq(apapaId, Role.SALES));
+        NewInvite newInvite = newInvite(new RoleReq(ikejaId, Role.MANAGER),
+                new RoleReq(apapaId, Role.SALES));
         stubActive(ikejaId);
-
-        assertValidationFailure(() -> inviteService.invite(newInvite), DETAIL_UNKNOWN_LOCATIONS);
-        verifyNoInteractions(membershipRepo, inviteRecordService, verificationEmailSender);
-    }
-
-    /**
-     * Verifies an answer of the right size naming a different location is refused: the size alone doesn't pass it.
-     */
-    @Test
-    void refusesAnswerWithSwappedLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.MANAGER),
-                new InviteRoleReq(apapaId, Role.SALES));
-        stubActive(ikejaId, Ids.newId());
-
-        assertValidationFailure(() -> inviteService.invite(newInvite), DETAIL_UNKNOWN_LOCATIONS);
-        verifyNoInteractions(membershipRepo, inviteRecordService, verificationEmailSender);
-    }
-
-    /**
-     * Verifies an answer holding an ID that wasn't asked for is refused, even though it contains every requested one.
-     */
-    @Test
-    void refusesAnswerWithExtraLocation() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.MANAGER));
-        stubActive(ikejaId, apapaId);
 
         assertValidationFailure(() -> inviteService.invite(newInvite), DETAIL_UNKNOWN_LOCATIONS);
         verifyNoInteractions(membershipRepo, inviteRecordService, verificationEmailSender);
@@ -235,7 +173,7 @@ class InviteServiceImplTest {
      */
     @Test
     void refusesActiveMember() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.SALES));
+        NewInvite newInvite = newInvite(new RoleReq(ikejaId, Role.SALES));
         stubActive(ikejaId);
         when(membershipRepo.findStatusByEmail(EMAIL, businessId))
                 .thenReturn(Optional.of(MembershipStatus.ACTIVE.name()));
@@ -252,7 +190,7 @@ class InviteServiceImplTest {
      */
     @Test
     void refusesDeactivatedMember() {
-        NewInvite newInvite = newInvite(new InviteRoleReq(ikejaId, Role.SALES));
+        NewInvite newInvite = newInvite(new RoleReq(ikejaId, Role.SALES));
         stubActive(ikejaId);
         when(membershipRepo.findStatusByEmail(EMAIL, businessId))
                 .thenReturn(Optional.of(MembershipStatus.DEACTIVATED.name()));
@@ -309,7 +247,7 @@ class InviteServiceImplTest {
      * @param roles the roles
      * @return the invite
      */
-    private NewInvite newInvite(InviteRoleReq... roles) {
+    private NewInvite newInvite(RoleReq... roles) {
         return new NewInvite(EMAIL, List.of(roles), CLIENT_IP, invitedBy, FIRST_NAME, businessId);
     }
 
