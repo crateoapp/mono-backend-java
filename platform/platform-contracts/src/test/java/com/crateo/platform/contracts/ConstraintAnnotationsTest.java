@@ -14,6 +14,7 @@ import static com.crateo.platform.contracts.event.EventConstants.MIN_EVENT_VERSI
 import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.MAX_IDEMPOTENCY_KEY_LENGTH;
 import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
 import static com.crateo.platform.contracts.page.PageConstants.FIELD_CURSOR;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_DIRECTION;
 import static com.crateo.platform.contracts.page.PageConstants.FIELD_ITEMS;
 import static com.crateo.platform.contracts.page.PageConstants.FIELD_SIZE;
 import static com.crateo.platform.contracts.page.PageConstants.MAX_CURSOR_LENGTH;
@@ -31,6 +32,7 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.contracts.money.Money;
 import com.crateo.platform.contracts.page.CursorPage;
 import com.crateo.platform.contracts.page.CursorPageRequest;
+import com.crateo.platform.contracts.page.SortDirection;
 import com.crateo.platform.contracts.tenant.TenantId;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Path;
@@ -194,10 +196,12 @@ class ConstraintAnnotationsTest {
                         new Object[] {KEY_WITH_SPACE.repeat(MAX_IDEMPOTENCY_KEY_LENGTH)},
                         violation(FIELD_VALUE, Size.class), violation(FIELD_VALUE, Pattern.class)),
                 invalid("CursorPageRequest long cursor and size too small", canonical(CursorPageRequest.class),
-                        new Object[] {CURSOR_CHARACTER.repeat(MAX_CURSOR_LENGTH + 1), MIN_PAGE_SIZE - 1},
+                        new Object[] {CURSOR_CHARACTER.repeat(MAX_CURSOR_LENGTH + 1), MIN_PAGE_SIZE - 1,
+                            SortDirection.DESC},
                         violation(FIELD_CURSOR, Size.class), violation(FIELD_SIZE, Min.class)),
-                invalid("CursorPageRequest size too large", canonical(CursorPageRequest.class),
-                        new Object[] {null, MAX_PAGE_SIZE + 1}, violation(FIELD_SIZE, Max.class)),
+                invalid("CursorPageRequest size too large and no direction", canonical(CursorPageRequest.class),
+                        new Object[] {null, MAX_PAGE_SIZE + 1, null}, violation(FIELD_SIZE, Max.class),
+                        violation(FIELD_DIRECTION, NotNull.class)),
                 invalid("CursorPage null items", canonical(CursorPage.class), new Object[] {null, null},
                         violation(FIELD_ITEMS, NotNull.class)),
                 invalid("EventEnvelope every field invalid", canonical(EventEnvelope.class),
