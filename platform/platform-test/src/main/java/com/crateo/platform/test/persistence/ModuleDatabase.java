@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 import liquibase.integration.spring.SpringLiquibase;
 import org.springframework.boot.convert.DurationStyle;
 import org.springframework.core.io.DefaultResourceLoader;
+import org.springframework.dao.support.PersistenceExceptionTranslationInterceptor;
 import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
@@ -45,9 +46,9 @@ import org.testcontainers.mysql.MySQLContainer;
  * with schema validation on, so every entity is checked against its changeSet.
  *
  * <p>Start one per module and test JVM ({@code start}, held in a static field); Testcontainers stops the container
- * when the JVM exits. Repositories are built by {@code JpaRepositoryFactory} without Spring's transaction
- * interceptor, so tests run every call inside {@code inTransaction}, in a system tenant scope like module services
- * that work across businesses do.
+ * when the JVM exits. Repositories are built by {@code JpaRepositoryFactory} with Spring's exception translation but
+ * without its transaction interceptor, so tests run every call inside {@code inTransaction}, in a system tenant scope
+ * like module services that work across businesses do.
  *
  * <p>Constraints on the public methods are documentation only: this class is never a Spring bean, so {@code start}
  * keeps explicit checks.
@@ -67,15 +68,19 @@ public final class ModuleDatabase {
     private final List<Class<?>> entitiesChildrenFirst;
 
     /**
-     * Wires the module's persistence over its running container.
+     * Wires the module's persistence over its running container. Repositories translate exceptions through the
+     * factory's dialect, as Spring Data's repository proxies do in the application.
      *
-     * @param entityManagerFactory  the module's {@code EntityManagerFactory}
+     * @param factoryBean           the module's started {@code EntityManagerFactory} bean
      * @param entitiesChildrenFirst the entities {@code deleteAll} empties, in that order
      */
-    private ModuleDatabase(EntityManagerFactory entityManagerFactory, List<Class<?>> entitiesChildrenFirst) {
+    private ModuleDatabase(LocalContainerEntityManagerFactoryBean factoryBean, List<Class<?>> entitiesChildrenFirst) {
+        EntityManagerFactory entityManagerFactory = Objects.requireNonNull(factoryBean.getObject());
         this.entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
         this.transaction = new TransactionTemplate(new JpaTransactionManager(entityManagerFactory));
         this.repositoryFactory = new JpaRepositoryFactory(entityManager);
+        this.repositoryFactory.addRepositoryProxyPostProcessor((proxyFactory, repositoryInformation) ->
+                proxyFactory.addAdvice(new PersistenceExceptionTranslationInterceptor(factoryBean)));
         this.entitiesChildrenFirst = List.copyOf(entitiesChildrenFirst);
     }
 
@@ -107,7 +112,7 @@ public final class ModuleDatabase {
         LocalContainerEntityManagerFactoryBean entityManagerFactory =
                 modulePersistenceFactory.entityManagerFactory(module, dataSource, entityPackage);
         entityManagerFactory.afterPropertiesSet();
-        return new ModuleDatabase(entityManagerFactory.getObject(), entitiesChildrenFirst);
+        return new ModuleDatabase(entityManagerFactory, entitiesChildrenFirst);
     }
 
     /**

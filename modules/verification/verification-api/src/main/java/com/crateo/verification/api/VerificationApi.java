@@ -6,11 +6,9 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
-import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.InviteCheckResult;
+import com.crateo.verification.api.dto.result.CheckChallengeResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
-import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
@@ -156,22 +154,10 @@ public interface VerificationApi {
      * (it expires, or another tab uses it), so the command that uses it checks again.
      *
      * @param query the token and the purpose it must have been issued for
-     * @return valid with its expiry, or not valid for any reason
+     * @return valid with its subject and expiry, or not valid for any reason
      * @throws ConstraintViolationException when {@code query} is null or invalid
      * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
      */
     @NonNull
-    TokenCheckResult checkToken(@NotNull @Valid TokenCheckQuery query);
-
-    /**
-     * Does what {@code checkToken} does for an invite token, and also returns the invite it would accept, so the
-     * caller can show the right form before the token is used with {@code useInvite}.
-     *
-     * @param query the token
-     * @return valid with the invite and its expiry, or not valid for any reason
-     * @throws ConstraintViolationException when {@code query} is null or invalid
-     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for a business
-     */
-    @NonNull
-    InviteCheckResult checkInvite(@NotNull @Valid InviteCheckQuery query);
+    CheckChallengeResult checkToken(@NotNull @Valid TokenCheckQuery query);
 }

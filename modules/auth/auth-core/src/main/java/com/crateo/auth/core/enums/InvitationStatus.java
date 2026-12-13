@@ -12,5 +12,8 @@ public enum InvitationStatus {
     ACCEPTED,
 
     /** A newer invite to the same email replaced it; its link is refused. */
-    REPLACED
+    REPLACED,
+
+    /** The business withdrew it; its link is refused. */
+    REVOKED
 }

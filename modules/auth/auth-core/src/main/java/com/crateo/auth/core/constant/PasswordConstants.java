@@ -48,6 +48,11 @@ public final class PasswordConstants {
     @SuppressWarnings("java:S2068")
     public static final String MSG_NEW_PASSWORD_RULE = "must contain at least one uppercase letter and one digit";
 
+    /* ---------- Field names used in validation messages ---------- */
+    /** Not a credential: Sonar's {@code S2068} flags it for the word in its name only. */
+    @SuppressWarnings("java:S2068")
+    public static final String FIELD_PASSWORD = "password";
+
     /* ---------- Messages ---------- */
     /** Client-visible detail of {@code AUTH_SIGN_IN_BUSY}. */
     public static final String DETAIL_SIGN_IN_BUSY = "Sign-in is busy; try again in a moment";

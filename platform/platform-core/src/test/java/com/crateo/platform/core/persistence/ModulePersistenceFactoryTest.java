@@ -23,6 +23,8 @@ import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.tenant.TenantIdentifierResolver;
 import jakarta.persistence.EntityManagerFactory;
+import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
 import javax.sql.DataSource;
 import liquibase.integration.spring.SpringLiquibase;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -35,7 +37,10 @@ import org.hibernate.cfg.MultiTenancySettings;
 import org.hibernate.cfg.QuerySettings;
 import org.hibernate.cfg.SchemaToolingSettings;
 import org.hibernate.engine.jdbc.env.spi.JdbcEnvironment;
+import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 
@@ -50,6 +55,10 @@ class ModulePersistenceFactoryTest {
     private static final String ENTITY_TABLE_NAME = "stock_movement";
     private static final String FIELD_NAME = "businessId";
     private static final String COLUMN_NAME = "business_id";
+    private static final String DUPLICATE_ENTRY = "Duplicate entry 'ada@example.com' for key 'ux_app_user_email'";
+    private static final String INSERT_SQL = "insert into app_user (email) values (?)";
+    private static final String SQL_STATE_INTEGRITY = "23000";
+    private static final int MYSQL_DUPLICATE_ENTRY = 1062;
 
     private final ModulePersistenceFactory modulePersistenceFactory = new ModulePersistenceFactory(properties());
     private final DataSource dataSource = mock(DataSource.class);
@@ -87,6 +96,23 @@ class ModulePersistenceFactoryTest {
                 entry(BatchSettings.ORDER_UPDATES, Boolean.TRUE),
                 entry(QuerySettings.FAIL_ON_PAGINATION_OVER_COLLECTION_FETCH, Boolean.TRUE),
                 entry(MultiTenancySettings.MULTI_TENANT_IDENTIFIER_RESOLVER, TenantIdentifierResolver.class));
+    }
+
+    /**
+     * Verifies the factory's dialect turns a MySQL duplicate-entry error into {@code DuplicateKeyException}, not the
+     * broader {@code DataIntegrityViolationException} Hibernate's own translation gives.
+     */
+    @Test
+    void entityManagerFactoryTranslatesDuplicateEntry() {
+        LocalContainerEntityManagerFactoryBean emf =
+                modulePersistenceFactory.entityManagerFactory(ALPHA, dataSource, ENTITY_PACKAGE);
+        SQLException duplicateEntry = new SQLIntegrityConstraintViolationException(DUPLICATE_ENTRY,
+                SQL_STATE_INTEGRITY, MYSQL_DUPLICATE_ENTRY);
+
+        DataAccessException translated = emf.getJpaVendorAdapter().getJpaDialect().translateExceptionIfPossible(
+                new ConstraintViolationException(DUPLICATE_ENTRY, duplicateEntry, INSERT_SQL, null));
+
+        assertThat(translated).isInstanceOf(DuplicateKeyException.class).hasRootCause(duplicateEntry);
     }
 
     /**

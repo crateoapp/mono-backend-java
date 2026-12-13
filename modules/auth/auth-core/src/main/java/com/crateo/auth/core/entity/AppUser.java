@@ -116,6 +116,19 @@ public class AppUser extends AssignedIdEntity {
         this.updatedAt = now;
     }
 
+    /**
+     * Marks the email verified at {@code now}, for a user created from a link that proved they own it.
+     *
+     * @param now when the email was verified
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
+     *                                                             {@code now} is null
+     */
+    public void markEmailVerified(@NotNull Instant now) {
+        Guards.requireNonNull(now, FIELD_NOW);
+        this.emailVerifiedAt = now;
+        this.updatedAt = now;
+    }
+
     @Override
     public @NonNull UUID getId() {
         return id;

@@ -8,6 +8,7 @@ import static com.crateo.verification.core.VerificationTestFixtures.TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.inviteCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_VERIFY_EMAIL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
@@ -25,17 +26,18 @@ import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.UseInviteCommand;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import com.crateo.verification.api.dto.command.VerifyEmailCommand;
-import com.crateo.verification.api.dto.query.InviteCheckQuery;
 import com.crateo.verification.api.dto.query.TokenCheckQuery;
-import com.crateo.verification.api.dto.result.InviteCheckResult;
+import com.crateo.verification.api.dto.result.CheckChallengeResult;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
-import com.crateo.verification.api.dto.result.TokenCheckResult;
 import com.crateo.verification.api.dto.result.UseInviteResult;
 import com.crateo.verification.api.dto.result.UsePasswordResetResult;
 import com.crateo.verification.api.dto.result.VerifyEmailResult;
 import com.crateo.verification.api.enums.VerificationPurpose;
+import com.crateo.verification.core.model.ChallengeUse;
+import com.crateo.verification.core.model.IdempotentRequest;
 import com.crateo.verification.core.service.ChallengeEmailService;
 import com.crateo.verification.core.service.VerificationChallengeService;
+import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +56,6 @@ class LocalVerificationApiTest {
     private final UsePasswordResetCommand useResetCommand = new UsePasswordResetCommand(TOKEN);
     private final UseInviteCommand useInviteCommand = new UseInviteCommand(TOKEN);
     private final TokenCheckQuery query = new TokenCheckQuery(VerificationPurpose.EMAIL_VERIFICATION, TOKEN);
-    private final InviteCheckQuery inviteQuery = new InviteCheckQuery(TOKEN);
     private final TenantId business = TenantId.of(Ids.newId());
 
     /**
@@ -116,17 +117,16 @@ class LocalVerificationApiTest {
     }
 
     /**
-     * Verifies {@code usePasswordReset} uses the token in the system scope and returns the service's result.
+     * Verifies {@code usePasswordReset} uses the token once as a password-reset token, in the system scope, and
+     * returns its user.
      */
     @Test
     void usesPasswordResetInTheSystemScope() {
-        UsePasswordResetResult used = new UsePasswordResetResult(Ids.newId());
-        when(verificationChallengeService.usePasswordReset(useResetCommand)).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isTrue();
-            return used;
-        });
+        UUID userId = Ids.newId();
+        stubUse(ChallengeUse.once(TOKEN, VerificationPurpose.PASSWORD_RESET), userId);
 
-        assertThat(localVerificationApi.usePasswordReset(useResetCommand)).isSameAs(used);
+        assertThat(localVerificationApi.usePasswordReset(useResetCommand))
+                .isEqualTo(new UsePasswordResetResult(userId));
     }
 
     /**
@@ -145,31 +145,27 @@ class LocalVerificationApiTest {
     }
 
     /**
-     * Verifies {@code useInvite} uses the token in the system scope and returns the service's result.
+     * Verifies {@code useInvite} uses the token once as an invite token, in the system scope, and returns its invite.
      */
     @Test
     void usesInviteInTheSystemScope() {
-        UseInviteResult used = new UseInviteResult(Ids.newId());
-        when(verificationChallengeService.useInvite(useInviteCommand)).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isTrue();
-            return used;
-        });
+        UUID inviteId = Ids.newId();
+        stubUse(ChallengeUse.once(TOKEN, VerificationPurpose.INVITE), inviteId);
 
-        assertThat(localVerificationApi.useInvite(useInviteCommand)).isSameAs(used);
+        assertThat(localVerificationApi.useInvite(useInviteCommand)).isEqualTo(new UseInviteResult(inviteId));
     }
 
     /**
-     * Verifies {@code verifyEmail} uses the token in the system scope and returns the service's result.
+     * Verifies {@code verifyEmail} uses the token as an email-verification token idempotently, under
+     * {@code OPERATION_VERIFY_EMAIL} and the command's key, in the system scope, and returns its user.
      */
     @Test
     void verifiesInTheSystemScope() {
-        VerifyEmailResult verified = new VerifyEmailResult(Ids.newId());
-        when(verificationChallengeService.verifyEmail(verifyCommand)).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isTrue();
-            return verified;
-        });
+        UUID userId = Ids.newId();
+        stubUse(ChallengeUse.idempotent(TOKEN, VerificationPurpose.EMAIL_VERIFICATION,
+                new IdempotentRequest(OPERATION_VERIFY_EMAIL, verifyCommand.idempotencyKey(), verifyCommand)), userId);
 
-        assertThat(localVerificationApi.verifyEmail(verifyCommand)).isSameAs(verified);
+        assertThat(localVerificationApi.verifyEmail(verifyCommand)).isEqualTo(new VerifyEmailResult(userId));
     }
 
     /**
@@ -177,7 +173,7 @@ class LocalVerificationApiTest {
      */
     @Test
     void checksInTheSystemScope() {
-        TokenCheckResult checked = TokenCheckResult.accepted(NOW.plus(TTL));
+        CheckChallengeResult checked = CheckChallengeResult.accepted(Ids.newId(), NOW.plus(TTL));
         when(verificationChallengeService.check(query)).thenAnswer(invocation -> {
             assertThat(TenantContext.isSystem()).isTrue();
             return checked;
@@ -187,25 +183,11 @@ class LocalVerificationApiTest {
     }
 
     /**
-     * Verifies {@code checkInvite} checks the token in the system scope and returns the service's result.
-     */
-    @Test
-    void checksInviteInTheSystemScope() {
-        InviteCheckResult checked = InviteCheckResult.accepted(Ids.newId(), NOW.plus(INVITE_TTL));
-        when(verificationChallengeService.checkInvite(inviteQuery)).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isTrue();
-            return checked;
-        });
-
-        assertThat(localVerificationApi.checkInvite(inviteQuery)).isSameAs(checked);
-    }
-
-    /**
      * Verifies a caller already in the system scope, e.g. a job, is joined rather than refused.
      */
     @Test
     void joinsTheSystemScope() {
-        TokenCheckResult checked = TokenCheckResult.refused();
+        CheckChallengeResult checked = CheckChallengeResult.refused();
         when(verificationChallengeService.check(query)).thenReturn(checked);
 
         assertThat(TenantContext.callAsSystem(() -> localVerificationApi.checkToken(query))).isSameAs(checked);
@@ -225,8 +207,19 @@ class LocalVerificationApiTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.useInvite(useInviteCommand)))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> TenantContext.runAs(business, () -> localVerificationApi.checkInvite(inviteQuery)))
-                .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(verificationChallengeService);
+    }
+
+    /**
+     * Makes {@code useChallenge} return {@code subjectId} for {@code use}, checking it runs in the system scope.
+     *
+     * @param use       the expected use
+     * @param subjectId the token's subject
+     */
+    private void stubUse(ChallengeUse use, UUID subjectId) {
+        when(verificationChallengeService.useChallenge(use)).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            return subjectId;
+        });
     }
 }

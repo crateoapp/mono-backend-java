@@ -17,7 +17,6 @@ import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.core.tenant.TenantContext;
 import java.util.Optional;
 import java.util.UUID;
-import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -64,8 +63,8 @@ public class SignUpServiceImpl implements SignUpService {
     @Override
     public void signUp(SignUpReq request, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.SIGN_UP, clientIp);
-        UserIdentity identity = new UserIdentity(request.firstName().trim(), request.lastName().trim(),
-                otherNames(request.otherNames()), Emails.normalize(request.email()));
+        UserIdentity identity = UserIdentity.trimmed(request.firstName(), request.lastName(), request.otherNames(),
+                Emails.normalize(request.email()));
         NewSignUp newSignUp = new NewSignUp(request.businessName().trim(), identity,
                 passwordEncoderService.hash(request.password()));
         TenantContext.runAsSystem(() -> open(newSignUp, clientIp));
@@ -95,16 +94,6 @@ public class SignUpServiceImpl implements SignUpService {
                     audit(AuditOutcome.EMAIL_TAKEN, null, clientIp);
                     verificationResendService.sendAfterSignUp(newSignUp.identity().email(), clientIp);
                 });
-    }
-
-    /**
-     * Returns the middle names to store: trimmed, or none when blank.
-     *
-     * @param otherNames the middle names as sent, if any
-     * @return the trimmed names, or {@code null} when none were given
-     */
-    private static @Nullable String otherNames(@Nullable String otherNames) {
-        return Optional.ofNullable(otherNames).filter(StringUtils::isNotBlank).map(String::trim).orElse(null);
     }
 
     /**

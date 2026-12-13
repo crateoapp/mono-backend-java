@@ -18,6 +18,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.util.Objects;
+import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -55,6 +56,21 @@ public record UserIdentity(
         Guards.requireNotBlank(email, FIELD_EMAIL);
         Guards.requireMaxLength(email, MAX_EMAIL_LENGTH, FIELD_EMAIL);
         Guards.requireMatches(email, EMAIL_PATTERN, FIELD_EMAIL);
+    }
+
+    /**
+     * Builds an identity from names as a user typed them: each trimmed, and blank {@code otherNames} stored as none.
+     *
+     * @param firstName  the first name as sent
+     * @param lastName   the last name as sent
+     * @param otherNames the middle names as sent, if any
+     * @param email      the address, already normalised by {@code Emails.normalize}
+     * @return the identity
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when a name or
+     *                                                             the email is blank, too long or misshapen
+     */
+    public static UserIdentity trimmed(String firstName, String lastName, @Nullable String otherNames, String email) {
+        return new UserIdentity(firstName.trim(), lastName.trim(), StringUtils.trimToNull(otherNames), email);
     }
 
     /**

@@ -23,13 +23,14 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@code UserIdentity}: the checks its constructor makes, since Bean Validation doesn't run when it is
- * built, and the masked {@code toString}.
+ * built, {@code trimmed}, and the masked {@code toString}.
  */
 class UserIdentityTest {
 
     private static final String BLANK = " ";
     private static final String NAME_LETTER = "a";
     private static final String NOT_AN_EMAIL = "not-an-email";
+    private static final String PADDED_FORMAT = "  %s ";
 
     /**
      * Verifies a blank first or last name, or a blank or misshapen email, is refused.
@@ -70,6 +71,18 @@ class UserIdentityTest {
     void keepsEveryPart() {
         assertThat(new UserIdentity(FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL).otherNames()).isEqualTo(OTHER_NAMES);
         assertThat(new UserIdentity(FIRST_NAME, LAST_NAME, null, EMAIL).otherNames()).isNull();
+    }
+
+    /**
+     * Verifies {@code trimmed} trims the names and turns blank other names into {@code null}, keeping the email.
+     */
+    @Test
+    void trimsNames() {
+        assertThat(UserIdentity.trimmed(String.format(PADDED_FORMAT, FIRST_NAME),
+                String.format(PADDED_FORMAT, LAST_NAME), String.format(PADDED_FORMAT, OTHER_NAMES), EMAIL))
+                .isEqualTo(new UserIdentity(FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL));
+        assertThat(UserIdentity.trimmed(FIRST_NAME, LAST_NAME, BLANK, EMAIL).otherNames()).isNull();
+        assertThat(UserIdentity.trimmed(FIRST_NAME, LAST_NAME, null, EMAIL).otherNames()).isNull();
     }
 
     /**

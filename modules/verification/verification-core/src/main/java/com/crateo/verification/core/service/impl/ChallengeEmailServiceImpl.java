@@ -6,6 +6,9 @@ import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITER
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_INVITE_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_RESET_URL;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_VERIFICATION_URL;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_INVITE;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;
 import static com.crateo.verification.core.constant.ChallengeConstants.VERIFICATION_URL_FORMAT;
 
 import com.crateo.notification.api.NotificationApi;
@@ -19,8 +22,11 @@ import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
 import com.crateo.verification.api.dto.command.StartInviteCommand;
 import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
+import com.crateo.verification.api.enums.VerificationPurpose;
 import com.crateo.verification.core.component.VerificationTokens;
 import com.crateo.verification.core.config.VerificationProperties;
+import com.crateo.verification.core.model.ChallengeIssue;
+import com.crateo.verification.core.model.IdempotentRequest;
 import com.crateo.verification.core.model.LinkEmail;
 import com.crateo.verification.core.service.ChallengeEmailService;
 import com.crateo.verification.core.service.VerificationChallengeService;
@@ -75,26 +81,60 @@ public class ChallengeEmailServiceImpl implements ChallengeEmailService {
             StartEmailVerificationCommand command,
             EmailTemplate template
     ) {
-        return start(command.userId(), command.email(), Map.of(PARAM_FIRST_NAME, command.firstName()),
-                new LinkEmail(template, PARAM_VERIFICATION_URL, emailVerificationUrl),
+        IdempotentRequest idempotentRequest =
+                new IdempotentRequest(OPERATION_START_EMAIL_VERIFICATION, command.idempotencyKey(), command);
+        LinkEmail linkEmail = new LinkEmail(template, PARAM_VERIFICATION_URL, emailVerificationUrl);
+
+        BiFunction<UUID, byte[], StartChallengeResult> issue =
                 (challengeId, tokenHash) ->
-                        verificationChallengeService.issueEmailVerification(challengeId, command, tokenHash));
+                        verificationChallengeService.issueChallenge(
+                                new ChallengeIssue(
+                                        challengeId, VerificationPurpose.EMAIL_VERIFICATION, command.userId(),
+                                        tokenHash, idempotentRequest
+                                )
+                        );
+
+        return start(command.userId(), command.email(), Map.of(PARAM_FIRST_NAME, command.firstName()), linkEmail,
+                issue);
     }
 
     @Override
     public StartChallengeResult startPasswordReset(StartPasswordResetCommand command) {
-        return start(command.userId(), command.email(), Map.of(PARAM_FIRST_NAME, command.firstName()),
-                new LinkEmail(EmailTemplate.PASSWORD_RESET, PARAM_RESET_URL, passwordResetUrl),
+        IdempotentRequest idempotentRequest =
+                new IdempotentRequest(OPERATION_START_PASSWORD_RESET, command.idempotencyKey(), command);
+        LinkEmail linkEmail = new LinkEmail(EmailTemplate.PASSWORD_RESET, PARAM_RESET_URL, passwordResetUrl);
+
+        BiFunction<UUID, byte[], StartChallengeResult> issue =
                 (challengeId, tokenHash) ->
-                        verificationChallengeService.issuePasswordReset(challengeId, command, tokenHash));
+                        verificationChallengeService.issueChallenge(
+                                new ChallengeIssue(
+                                        challengeId, VerificationPurpose.PASSWORD_RESET, command.userId(),
+                                        tokenHash, idempotentRequest
+                                )
+                        );
+
+        return start(command.userId(), command.email(), Map.of(PARAM_FIRST_NAME, command.firstName()), linkEmail,
+                issue);
     }
 
     @Override
     public StartChallengeResult startInvite(StartInviteCommand command) {
-        return start(command.inviteId(), command.email(),
-                Map.of(PARAM_INVITER_NAME, command.inviterName(), PARAM_BUSINESS_NAME, command.businessName()),
-                new LinkEmail(EmailTemplate.INVITE, PARAM_INVITE_URL, inviteUrl),
-                (challengeId, tokenHash) -> verificationChallengeService.issueInvite(challengeId, command, tokenHash));
+        IdempotentRequest idempotentRequest =
+                new IdempotentRequest(OPERATION_START_INVITE, command.idempotencyKey(), command);
+        LinkEmail linkEmail = new LinkEmail(EmailTemplate.INVITE, PARAM_INVITE_URL, inviteUrl);
+        Map<String, String> params =
+                Map.of(PARAM_INVITER_NAME, command.inviterName(), PARAM_BUSINESS_NAME, command.businessName());
+
+        BiFunction<UUID, byte[], StartChallengeResult> issue =
+                (challengeId, tokenHash) ->
+                        verificationChallengeService.issueChallenge(
+                                new ChallengeIssue(
+                                        challengeId, VerificationPurpose.INVITE, command.inviteId(),
+                                        tokenHash, idempotentRequest
+                                )
+                        );
+
+        return start(command.inviteId(), command.email(), params, linkEmail, issue);
     }
 
     /**

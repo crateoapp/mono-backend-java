@@ -10,6 +10,7 @@ import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.model.AppUserModel;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DuplicateKeyException;
 
 /**
  * Runs {@code AppUserRepo}'s projections and updates against the real auth schema.
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test;
 class AppUserRepoIntegrationTest {
 
     private static final String OTHER_EMAIL = "someone.else@example.com";
+    private static final String UNKNOWN_EMAIL = "nobody@example.com";
     private static final long NEW_USER_AUTH_VERSION = 0L;
     private static final int ONE_ROW = 1;
     private static final Duration STEP = Duration.ofSeconds(1);
@@ -89,6 +92,64 @@ class AppUserRepoIntegrationTest {
 
         assertThat(registered).isTrue();
         assertThat(unknown).isFalse();
+    }
+
+    /**
+     * {@code existsVerifiedByEmail} is true only for a registered email that is verified.
+     */
+    @Test
+    void existsVerifiedByEmailMatchesOnlyVerifiedEmail() {
+        UUID verified = Ids.newId();
+        moduleDatabase.persist(new AppUser(verified, NOW, identity(EMAIL), PASSWORD_HASH),
+                new AppUser(Ids.newId(), NOW, identity(OTHER_EMAIL), PASSWORD_HASH));
+        moduleDatabase.inTransaction(() -> appUserRepo.markEmailVerified(verified, NOW));
+
+        boolean verifiedEmail = moduleDatabase.inTransaction(() -> appUserRepo.existsVerifiedByEmail(EMAIL));
+        boolean unverifiedEmail = moduleDatabase.inTransaction(() -> appUserRepo.existsVerifiedByEmail(OTHER_EMAIL));
+        boolean unknownEmail = moduleDatabase.inTransaction(() -> appUserRepo.existsVerifiedByEmail(UNKNOWN_EMAIL));
+
+        assertThat(verifiedEmail).isTrue();
+        assertThat(unverifiedEmail).isFalse();
+        assertThat(unknownEmail).isFalse();
+    }
+
+    /**
+     * {@code replaceUnverified} replaces the names and hash of an unverified user, marks the email verified, raises
+     * the authorization version and bumps the update time and version; a second call changes nothing.
+     */
+    @Test
+    void replaceUnverifiedReplacesOnce() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        Instant later = NOW.plus(STEP);
+
+        int first = moduleDatabase.inTransaction(() -> appUserRepo.replaceUnverified(later, id, LAST_NAME,
+                FIRST_NAME, NEW_PASSWORD_HASH, OTHER_NAMES));
+        int second = moduleDatabase.inTransaction(() -> appUserRepo.replaceUnverified(later.plus(STEP), id,
+                LAST_NAME, FIRST_NAME, PASSWORD_HASH, null));
+
+        assertThat(first).isEqualTo(ONE_ROW);
+        assertThat(second).isEqualTo(NO_ROWS_CHANGED);
+        AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+        assertThat(user.getPasswordHash()).isEqualTo(NEW_PASSWORD_HASH);
+        assertThat(user.getOtherNames()).isEqualTo(OTHER_NAMES);
+        assertThat(user.getAuthVersion()).isEqualTo(NEW_USER_AUTH_VERSION + 1);
+        assertThat(user.getEmailVerifiedAt()).isEqualTo(later);
+        assertThat(user.getUpdatedAt()).isEqualTo(later);
+        assertThat(user.getVersion()).isOne();
+    }
+
+    /**
+     * A second user with a registered email clashes on the unique email key as {@code DuplicateKeyException}, which
+     * {@code InviteAcceptService} relies on to tell a clash from other integrity errors.
+     */
+    @Test
+    void duplicateEmailClashesAsDuplicateKey() {
+        moduleDatabase.persist(new AppUser(Ids.newId(), NOW, identity(EMAIL), PASSWORD_HASH));
+        AppUser duplicate = new AppUser(Ids.newId(), NOW, identity(EMAIL), PASSWORD_HASH);
+
+        assertThatExceptionOfType(DuplicateKeyException.class)
+                .isThrownBy(() -> moduleDatabase.inTransaction(() -> appUserRepo.saveAndFlush(duplicate)));
     }
 
     /**

@@ -1,21 +1,23 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.InviteConstants.BUSINESS_WIDE_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_ALREADY_MEMBER;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_BUSINESS_WIDE_ROLE_ALONE;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_DUPLICATE_LOCATION;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_LOCATION_REQUIRED;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_MEMBER_DEACTIVATED;
+import static com.crateo.auth.core.constant.InviteConstants.DETAIL_NO_PENDING_INVITE;
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_UNKNOWN_LOCATIONS;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 
-import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.auth.core.component.VerificationEmailSender;
 import com.crateo.auth.core.dto.request.InviteRoleReq;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
-import com.crateo.auth.core.enums.MembershipStatus;
+import com.crateo.auth.core.enums.InvitationStatus;
+import com.crateo.auth.core.enums.MemberRefusal;
 import com.crateo.auth.core.model.AuditEntry;
+import com.crateo.auth.core.model.InviteRevocation;
 import com.crateo.auth.core.model.NewInvite;
+import com.crateo.auth.core.repo.InvitationRepo;
 import com.crateo.auth.core.repo.MembershipRepo;
 import com.crateo.auth.core.service.InviteRecordService;
 import com.crateo.auth.core.service.InviteService;
@@ -27,10 +29,10 @@ import com.crateo.inventory.api.InventoryQueryApi;
 import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
+import java.time.Clock;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -41,14 +43,16 @@ import org.springframework.stereotype.Service;
 
 /**
  * The {@code InviteService} implementation; its behaviour, constraints and method documentation live on the
- * interface. Holds no transaction itself: {@code InviteRecordService} commits the invite before the link is sent.
+ * interface. Holds no transaction itself.
  */
 @Service
 public class InviteServiceImpl implements InviteService {
 
     private static final Logger log = LoggerFactory.getLogger(InviteServiceImpl.class);
 
+    private final Clock clock;
     private final CustomerApi customerApi;
+    private final InvitationRepo invitationRepo;
     private final MembershipRepo membershipRepo;
     private final RateLimitService rateLimitService;
     private final InventoryQueryApi inventoryQueryApi;
@@ -59,7 +63,9 @@ public class InviteServiceImpl implements InviteService {
     /**
      * Creates the service.
      *
+     * @param clock                   the clock that dates a revoke
      * @param customerApi             reads the business's name, for the email
+     * @param invitationRepo          revokes invites
      * @param membershipRepo          finds the email's membership status in the business
      * @param rateLimitService        the per-business invite limit
      * @param inventoryQueryApi       checks the locations belong to the business and are active
@@ -68,7 +74,9 @@ public class InviteServiceImpl implements InviteService {
      * @param verificationEmailSender sends the link in the background
      */
     public InviteServiceImpl(
+            Clock clock,
             CustomerApi customerApi,
+            InvitationRepo invitationRepo,
             MembershipRepo membershipRepo,
             RateLimitService rateLimitService,
             InventoryQueryApi inventoryQueryApi,
@@ -76,7 +84,9 @@ public class InviteServiceImpl implements InviteService {
             SecurityAuditService securityAuditService,
             VerificationEmailSender verificationEmailSender
     ) {
+        this.clock = clock;
         this.customerApi = customerApi;
+        this.invitationRepo = invitationRepo;
         this.membershipRepo = membershipRepo;
         this.rateLimitService = rateLimitService;
         this.inventoryQueryApi = inventoryQueryApi;
@@ -98,6 +108,19 @@ public class InviteServiceImpl implements InviteService {
         log.info("User {} invited someone to business {} ({}) as invite {}", newInvite.invitedBy(),
                 newInvite.businessId(), businessName, inviteId);
         return inviteId;
+    }
+
+    @Override
+    public void revoke(InviteRevocation revocation) {
+        int changed = invitationRepo.changeStatus(InvitationStatus.REVOKED.name(), clock.instant(),
+                InvitationStatus.PENDING.name(), revocation.inviteId(), revocation.businessId());
+        if (changed == NO_ROWS_CHANGED) {
+            audit(AuditOutcome.INVITE_NOT_PENDING, revocation);
+            throw new CrateoException(CommonErrorCode.NOT_FOUND, DETAIL_NO_PENDING_INVITE);
+        }
+        audit(AuditOutcome.SUCCESS, revocation);
+        log.info("User {} revoked invite {} to business {}", revocation.revokedBy(), revocation.inviteId(),
+                revocation.businessId());
     }
 
     /**
@@ -157,16 +180,12 @@ public class InviteServiceImpl implements InviteService {
      *                         {@code AUTH_ALREADY_MEMBER} when it is an active member's
      */
     private void requireNotMember(NewInvite newInvite) {
-        Optional<String> status = membershipRepo.findStatusByEmail(newInvite.email(), newInvite.businessId());
-        if (status.isEmpty()) {
-            return;
-        }
-        if (MembershipStatus.DEACTIVATED.name().equals(status.get())) {
-            audit(AuditOutcome.MEMBER_DEACTIVATED, newInvite);
-            throw new CrateoException(AuthErrorCode.MEMBER_DEACTIVATED, DETAIL_MEMBER_DEACTIVATED);
-        }
-        audit(AuditOutcome.ALREADY_MEMBER, newInvite);
-        throw new CrateoException(AuthErrorCode.ALREADY_MEMBER, DETAIL_ALREADY_MEMBER);
+        membershipRepo.findStatusByEmail(newInvite.email(), newInvite.businessId())
+                .map(MemberRefusal::forStatus)
+                .ifPresent(refusal -> {
+                    audit(refusal.outcome(), newInvite);
+                    throw refusal.exception();
+                });
     }
 
     /**
@@ -188,5 +207,16 @@ public class InviteServiceImpl implements InviteService {
     private void audit(AuditOutcome outcome, NewInvite newInvite) {
         securityAuditService.audit(new AuditEntry(AuditAction.INVITE_USER, outcome, newInvite.invitedBy(),
                 newInvite.businessId(), newInvite.clientIp()));
+    }
+
+    /**
+     * Writes one {@code REVOKE_INVITE} audit entry for {@code revocation}'s user, business and client IP.
+     *
+     * @param outcome    how it ended
+     * @param revocation the revocation
+     */
+    private void audit(AuditOutcome outcome, InviteRevocation revocation) {
+        securityAuditService.audit(new AuditEntry(AuditAction.REVOKE_INVITE, outcome, revocation.revokedBy(),
+                revocation.businessId(), revocation.clientIp()));
     }
 }

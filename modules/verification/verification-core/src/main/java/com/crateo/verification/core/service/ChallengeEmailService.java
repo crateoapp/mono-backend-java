@@ -24,7 +24,7 @@ public interface ChallengeEmailService {
 
     /**
      * Generates a token and a challenge ID, then in the system scope stores the challenge through
-     * {@code VerificationChallengeService.issueEmailVerification}, which commits before this returns. On a first call
+     * {@code VerificationChallengeService.issueChallenge}, which commits before this returns. On a first call
      * it then queues the {@code template} email with {@code NotificationApi.sendEmail}, keyed by the challenge ID,
      * with the user's first name and the link {@code crateo.verification.email-verification.url} plus
      * {@code #token=<token>}. On a repeat of {@code command} it sends nothing, since the first token was never kept.
@@ -45,7 +45,7 @@ public interface ChallengeEmailService {
 
     /**
      * Does what {@code startEmailVerification} does, with the same rules, for a password reset: stores the challenge
-     * through {@code VerificationChallengeService.issuePasswordReset}, then on a first call queues the
+     * through {@code VerificationChallengeService.issueChallenge}, then on a first call queues the
      * {@code PASSWORD_RESET} email with the link {@code crateo.verification.password-reset.url} plus
      * {@code #token=<token>}.
      *
@@ -60,8 +60,9 @@ public interface ChallengeEmailService {
 
     /**
      * Does what {@code startEmailVerification} does, with the same rules, for an invite: stores the challenge through
-     * {@code VerificationChallengeService.issueInvite}, then on a first call queues the {@code INVITE} email with the
-     * inviter's and business's names and the link {@code crateo.verification.invite.url} plus {@code #token=<token>}.
+     * {@code VerificationChallengeService.issueChallenge}, then on a first call queues the {@code INVITE} email with
+     * the inviter's and business's names and the link {@code crateo.verification.invite.url} plus
+     * {@code #token=<token>}.
      *
      * @param command the invite and where to send the link
      * @return the stored challenge and when its link expires
