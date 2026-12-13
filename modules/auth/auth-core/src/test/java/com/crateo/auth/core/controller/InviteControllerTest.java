@@ -5,19 +5,35 @@ import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.crateo.auth.core.dto.request.InvitePageReq;
 import com.crateo.auth.core.dto.request.InviteReq;
 import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.dto.response.InviteRes;
+import com.crateo.auth.core.dto.response.InviteSummaryRes;
+import com.crateo.auth.core.dto.response.InviterRes;
+import com.crateo.auth.core.dto.response.RoleRes;
+import com.crateo.auth.core.enums.InvitationStatus;
+import com.crateo.auth.core.model.InviteListQuery;
 import com.crateo.auth.core.model.InviteRevocation;
+import com.crateo.auth.core.model.InviteRoleRow;
+import com.crateo.auth.core.model.InviteRow;
+import com.crateo.auth.core.model.ListedInvite;
 import com.crateo.auth.core.model.NewInvite;
+import com.crateo.auth.core.service.InviteQueryService;
 import com.crateo.auth.core.service.InviteService;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.page.CursorPage;
+import com.crateo.platform.contracts.page.CursorPageRequest;
+import com.crateo.platform.contracts.page.SortDirection;
+import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.contracts.response.ApiResult;
 import com.crateo.platform.contracts.security.Permission;
 import com.crateo.platform.contracts.security.Role;
@@ -35,17 +51,23 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
- * Unit tests for {@code InviteController} called directly, with its service mocked: the invite and the revoke go on
- * with the caller's address, the signed-in user and their business; both endpoints ask for {@code BUSINESS_MANAGE}.
+ * Unit tests for {@code InviteController} called directly, with its services mocked: the invite and the revoke go on
+ * with the caller's address, the signed-in user and their business, the list reads that business's invites; every
+ * endpoint asks for {@code BUSINESS_MANAGE}.
  */
 class InviteControllerTest {
 
     private static final String INVITE = "invite";
     private static final String REVOKE = "revoke";
+    private static final String LIST = "list";
     private static final String BUSINESS_MANAGE_CHECK = "@authz.can('BUSINESS_MANAGE')";
+    private static final String CURSOR = "AZ8xY2Q3ZS1hYmNkLWVm";
+    private static final String NEXT_CURSOR = "AZ8xY2Q3ZS1hYmNkLWZn";
+    private static final int PAGE_SIZE = 5;
 
     private final InviteService inviteService = mock(InviteService.class);
-    private final InviteController inviteController = new InviteController(inviteService);
+    private final InviteQueryService inviteQueryService = mock(InviteQueryService.class);
+    private final InviteController inviteController = new InviteController(inviteService, inviteQueryService);
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final UUID userId = Ids.newId();
@@ -114,6 +136,43 @@ class InviteControllerTest {
     void revokeRequiresBusinessManage() throws NoSuchMethodException {
         assertBusinessManage(InviteController.class
                 .getMethod(REVOKE, HttpServletRequest.class, CrateoPrincipal.class, UUID.class));
+    }
+
+    /**
+     * Verifies the list asks for the token's business with the query's status and page, and answers {@code 200} with
+     * the page mapped to {@code InviteSummaryRes}, an all-locations role shown with no location.
+     */
+    @Test
+    void listsInvites() {
+        InvitePageReq query = new InvitePageReq();
+        query.setStatus(InvitationStatus.PENDING);
+        query.setCursor(CURSOR);
+        query.setSize(PAGE_SIZE);
+        query.setSortDir(SortDirection.ASC);
+        InviteRow row = new InviteRow(Ids.newId(), EMAIL, InvitationStatus.PENDING.name(), userId, FIRST_NAME,
+                LAST_NAME, NOW);
+        ListedInvite listed = new ListedInvite(row,
+                List.of(new InviteRoleRow(row.inviteId(), ALL_LOCATIONS_ID, Role.ACCOUNTANT.name())));
+        when(inviteQueryService.list(new InviteListQuery(businessId, InvitationStatus.PENDING,
+                new CursorPageRequest(CURSOR, PAGE_SIZE, SortDirection.ASC))))
+                .thenReturn(CursorPage.of(List.of(listed), NEXT_CURSOR));
+
+        ResponseEntity<ApiPage<InviteSummaryRes>> response = inviteController.list(principal, query);
+
+        InviteSummaryRes expected = new InviteSummaryRes(row.inviteId(), EMAIL, InvitationStatus.PENDING,
+                new InviterRes(userId, FIRST_NAME, LAST_NAME), NOW, List.of(new RoleRes(null, Role.ACCOUNTANT)));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(ApiPage.of(CursorPage.of(List.of(expected), NEXT_CURSOR)));
+    }
+
+    /**
+     * Verifies the list endpoint is guarded by the same {@code BUSINESS_MANAGE} check.
+     *
+     * @throws NoSuchMethodException if the method is renamed
+     */
+    @Test
+    void listRequiresBusinessManage() throws NoSuchMethodException {
+        assertBusinessManage(InviteController.class.getMethod(LIST, CrateoPrincipal.class, InvitePageReq.class));
     }
 
     /**

@@ -25,7 +25,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Runs {@code MembershipRoleRepo}'s queries against the real auth schema: the roles one member holds in one business,
- * deleting only one membership's roles, and replacing a role at the same location in one transaction.
+ * the roles of a page of memberships, deleting only one membership's roles, and replacing a role at the same
+ * location in one transaction.
  */
 @Tag(INTEGRATION)
 class MembershipRoleRepoIntegrationTest {
@@ -79,6 +80,26 @@ class MembershipRoleRepoIntegrationTest {
         saveRole(saveMembership(userId, otherBusinessId), otherBusinessId, ALL_LOCATIONS_ID, Role.OWNER);
 
         assertThat(findHeld(userId)).isEmpty();
+    }
+
+    /**
+     * {@code findByMemberships} returns the roles of only the listed memberships in the business.
+     */
+    @Test
+    void findByMembershipsReadsOnlyListedMembershipsInBusiness() {
+        UUID membershipId = saveMembership(userId, businessId);
+        UUID unlistedId = saveMembership(otherUserId, businessId);
+        UUID elsewhereId = saveMembership(userId, otherBusinessId);
+        saveRole(membershipId, businessId, ikejaId, Role.MANAGER);
+        saveRole(membershipId, businessId, apapaId, Role.SALES);
+        saveRole(unlistedId, businessId, ikejaId, Role.SALES);
+        saveRole(elsewhereId, otherBusinessId, ALL_LOCATIONS_ID, Role.OWNER);
+
+        List<HeldRole> held = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> membershipRoleRepo.findByMemberships(businessId, List.of(membershipId, elsewhereId)));
+
+        assertThat(held).containsExactlyInAnyOrder(new HeldRole(membershipId, ikejaId, Role.MANAGER.name()),
+                new HeldRole(membershipId, apapaId, Role.SALES.name()));
     }
 
     /**

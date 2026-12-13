@@ -5,19 +5,35 @@ import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.NOW;
+import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
+import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
+import com.crateo.auth.core.dto.request.MemberPageReq;
 import com.crateo.auth.core.dto.request.MemberRolesReq;
 import com.crateo.auth.core.dto.request.MemberStatusReq;
 import com.crateo.auth.core.dto.request.RoleReq;
+import com.crateo.auth.core.dto.response.MemberRes;
+import com.crateo.auth.core.dto.response.RoleRes;
 import com.crateo.auth.core.enums.MembershipStatus;
+import com.crateo.auth.core.model.HeldRole;
+import com.crateo.auth.core.model.ListedMember;
 import com.crateo.auth.core.model.MemberChange;
+import com.crateo.auth.core.model.MemberListQuery;
 import com.crateo.auth.core.model.MemberRolesChange;
+import com.crateo.auth.core.model.MemberRow;
+import com.crateo.auth.core.service.MemberQueryService;
 import com.crateo.auth.core.service.MemberService;
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.contracts.page.CursorPage;
+import com.crateo.platform.contracts.page.CursorPageRequest;
+import com.crateo.platform.contracts.page.SortDirection;
+import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.contracts.security.Permission;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
@@ -33,17 +49,23 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
- * Unit tests for {@code MemberController} called directly, with its service mocked: status and role changes go on
- * with the caller's address, the signed-in user and their business, and ask for {@code BUSINESS_MANAGE}.
+ * Unit tests for {@code MemberController} called directly, with its services mocked: status and role changes go on
+ * with the caller's address, the signed-in user and their business, the list reads that business's members; every
+ * endpoint asks for {@code BUSINESS_MANAGE}.
  */
 class MemberControllerTest {
 
     private static final String CHANGE_STATUS = "changeStatus";
     private static final String CHANGE_ROLES = "changeRoles";
+    private static final String LIST = "list";
     private static final String BUSINESS_MANAGE_CHECK = "@authz.can('BUSINESS_MANAGE')";
+    private static final String CURSOR = "AZ8xY2Q3ZS1hYmNkLWVm";
+    private static final String NEXT_CURSOR = "AZ8xY2Q3ZS1hYmNkLWZn";
+    private static final int PAGE_SIZE = 5;
 
     private final MemberService memberService = mock(MemberService.class);
-    private final MemberController memberController = new MemberController(memberService);
+    private final MemberQueryService memberQueryService = mock(MemberQueryService.class);
+    private final MemberController memberController = new MemberController(memberService, memberQueryService);
 
     private final MockHttpServletRequest request = new MockHttpServletRequest();
     private final UUID userId = Ids.newId();
@@ -117,6 +139,48 @@ class MemberControllerTest {
         assertThat(MemberController.class
                 .getMethod(CHANGE_ROLES, HttpServletRequest.class, CrateoPrincipal.class, UUID.class,
                         MemberRolesReq.class)
+                .getAnnotation(PreAuthorize.class).value())
+                .isEqualTo(BUSINESS_MANAGE_CHECK);
+    }
+
+    /**
+     * Verifies the list asks for the token's business with the query's status and page, and answers {@code 200} with
+     * the page mapped to {@code MemberRes}, an all-locations role shown with no location.
+     */
+    @Test
+    void listsMembers() {
+        MemberPageReq query = new MemberPageReq();
+        query.setStatus(MembershipStatus.ACTIVE);
+        query.setCursor(CURSOR);
+        query.setSize(PAGE_SIZE);
+        query.setSortDir(SortDirection.ASC);
+        UUID membershipId = Ids.newId();
+        UUID locationId = Ids.newId();
+        MemberRow row = new MemberRow(membershipId, userId, FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL,
+                MembershipStatus.ACTIVE.name(), NOW);
+        ListedMember listed = new ListedMember(row, List.of(new HeldRole(membershipId, ALL_LOCATIONS_ID,
+                Role.OWNER.name()), new HeldRole(membershipId, locationId, Role.SALES.name())));
+        when(memberQueryService.list(new MemberListQuery(businessId, MembershipStatus.ACTIVE,
+                new CursorPageRequest(CURSOR, PAGE_SIZE, SortDirection.ASC))))
+                .thenReturn(CursorPage.of(List.of(listed), NEXT_CURSOR));
+
+        ResponseEntity<ApiPage<MemberRes>> response = memberController.list(principal, query);
+
+        MemberRes expected = new MemberRes(userId, FIRST_NAME, LAST_NAME, OTHER_NAMES, EMAIL,
+                MembershipStatus.ACTIVE, NOW, List.of(new RoleRes(null, Role.OWNER),
+                new RoleRes(locationId, Role.SALES)));
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(ApiPage.of(CursorPage.of(List.of(expected), NEXT_CURSOR)));
+    }
+
+    /**
+     * Verifies the list endpoint is guarded by the {@code authz} bean's {@code BUSINESS_MANAGE} check.
+     *
+     * @throws NoSuchMethodException if the method is renamed
+     */
+    @Test
+    void listRequiresBusinessManage() throws NoSuchMethodException {
+        assertThat(MemberController.class.getMethod(LIST, CrateoPrincipal.class, MemberPageReq.class)
                 .getAnnotation(PreAuthorize.class).value())
                 .isEqualTo(BUSINESS_MANAGE_CHECK);
     }

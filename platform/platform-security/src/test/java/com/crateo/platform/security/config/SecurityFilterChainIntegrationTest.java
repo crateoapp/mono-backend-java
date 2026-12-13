@@ -57,6 +57,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
+import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -70,6 +71,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -222,6 +224,20 @@ class SecurityFilterChainIntegrationTest {
                 .andExpect(jsonPath(JSON_ACTOR).value(userId.toString()))
                 .andExpect(jsonPath(JSON_MDC_BUSINESS).value(businessId.toString()))
                 .andExpect(jsonPath(JSON_MDC_USER).value(userId.toString()));
+    }
+
+    /**
+     * Verifies an authenticated response tells browsers and proxies not to store it, so one user's data, such as a
+     * member list, is never served from a cache to another.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void authenticatedResponseIsNotStored() throws Exception {
+        mvc.perform(get(WHOAMI_PATH).header(HttpHeaders.AUTHORIZATION, bearer(TOKENS.sign(claims()))))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL,
+                        Matchers.containsString(CacheControl.noStore().getHeaderValue())));
     }
 
     /**

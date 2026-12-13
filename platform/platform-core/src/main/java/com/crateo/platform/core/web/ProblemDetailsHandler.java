@@ -28,6 +28,7 @@ import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpHeaders;
@@ -113,7 +114,8 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Reports an invalid {@code @Valid} request body as {@code COMMON_VALIDATION_FAILED}, listing each invalid field.
+     * Reports an invalid {@code @Valid} request body or {@code @ModelAttribute} query object as
+     * {@code COMMON_VALIDATION_FAILED}, listing each invalid field.
      */
     @Override
     protected @Nullable ResponseEntity<Object> handleMethodArgumentNotValid(
@@ -248,14 +250,34 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
 
     /**
      * Converts a binding error to a violation: a {@code FieldError} keeps its field path, any other error (e.g. a
-     * class-level constraint) is reported against its object name.
+     * class-level constraint) is reported against its object name. A value that could not be converted, such as a
+     * query parameter naming no enum constant, gets a fixed message instead of the converter's, which quotes the value.
      *
      * @param error the binding error
      * @return the violation
      */
     private static FieldViolation toViolation(ObjectError error) {
+        if (error instanceof FieldError fieldError && fieldError.isBindingFailure()) {
+            return new FieldViolation(fieldError.getField(), conversionMessage(fieldError));
+        }
         String field = error instanceof FieldError fieldError ? fieldError.getField() : error.getObjectName();
         return new FieldViolation(field, messageOf(error));
+    }
+
+    /**
+     * Returns the message for a value that could not be converted to its field's type: the allowed values for an
+     * enum, {@code MSG_INVALID_VALUE} otherwise.
+     *
+     * @param error the binding failure
+     * @return the message
+     */
+    private static String conversionMessage(FieldError error) {
+        Class<?> requiredType = error.contains(TypeMismatchException.class)
+                ? error.unwrap(TypeMismatchException.class).getRequiredType()
+                : null;
+        return Objects.nonNull(requiredType) && requiredType.isEnum()
+                ? String.format(MSG_ONE_OF, enumNames(requiredType))
+                : MSG_INVALID_VALUE;
     }
 
     /**

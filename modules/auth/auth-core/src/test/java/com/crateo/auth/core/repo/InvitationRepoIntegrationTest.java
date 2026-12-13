@@ -1,10 +1,15 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIGHEST_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.ID_ATTRIBUTE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.LOWEST_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,6 +18,8 @@ import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.Invitation;
 import com.crateo.auth.core.entity.InvitationRole;
 import com.crateo.auth.core.enums.InvitationStatus;
+import com.crateo.auth.core.model.InviteRoleRow;
+import com.crateo.auth.core.model.InviteRow;
 import com.crateo.auth.core.model.InvitedRole;
 import com.crateo.auth.core.model.PendingInvite;
 import com.crateo.platform.contracts.id.Ids;
@@ -27,10 +34,12 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
 
 /**
- * Runs {@code InvitationRepo}'s updates and pending lookup, and {@code InvitationRoleRepo}'s role projection, against
- * the real auth schema in the scope each caller uses, and reads saved invites and their roles back.
+ * Runs {@code InvitationRepo}'s updates, pending lookup and page, and {@code InvitationRoleRepo}'s role projections,
+ * against the real auth schema in the scope each caller uses, and reads saved invites and their roles back.
  */
 @Tag(INTEGRATION)
 class InvitationRepoIntegrationTest {
@@ -39,6 +48,8 @@ class InvitationRepoIntegrationTest {
     private static final String OTHER_EMAIL = "someone.else@example.com";
     private static final int ONE_ROW = 1;
     private static final Duration STEP = Duration.ofSeconds(1);
+    private static final String THIRD_EMAIL = "third@example.com";
+    private static final int PAGE_LIMIT = 2;
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final InvitationRepo invitationRepo = moduleDatabase.repository(InvitationRepo.class);
@@ -140,6 +151,66 @@ class InvitationRepoIntegrationTest {
     }
 
     /**
+     * {@code findPage} newest first reads only the business's invites, at most the limit, below the upper bound, with
+     * the inviter's names joined in.
+     */
+    @Test
+    void findPageReadsBusinessInvitesNewestFirst() {
+        UUID firstId = saveInvite(EMAIL, businessId);
+        UUID secondId = saveInvite(OTHER_EMAIL, businessId);
+        UUID thirdId = saveInvite(THIRD_EMAIL, businessId);
+        saveInvite(EMAIL, otherBusinessId);
+
+        List<InviteRow> firstPage = findPage(Sort.Direction.DESC, LOWEST_ID, HIGHEST_ID, null);
+        List<InviteRow> secondPage = findPage(Sort.Direction.DESC, LOWEST_ID, secondId, null);
+
+        assertThat(firstPage).extracting(InviteRow::inviteId).containsExactly(thirdId, secondId);
+        assertThat(firstPage.getFirst()).isEqualTo(new InviteRow(thirdId, THIRD_EMAIL,
+                InvitationStatus.PENDING.name(), invitedBy, FIRST_NAME, LAST_NAME, NOW));
+        assertThat(secondPage).extracting(InviteRow::inviteId).containsExactly(firstId);
+    }
+
+    /**
+     * {@code findPage} oldest first reads above the lower bound, and a status keeps only invites in it.
+     */
+    @Test
+    void findPageReadsAboveLowerBoundInStatus() {
+        UUID firstId = saveInvite(EMAIL, businessId);
+        UUID secondId = saveInvite(OTHER_EMAIL, businessId);
+        revoke(secondId, businessId, NOW.plus(STEP));
+
+        List<InviteRow> all = findPage(Sort.Direction.ASC, LOWEST_ID, HIGHEST_ID, null);
+        List<InviteRow> afterFirst = findPage(Sort.Direction.ASC, firstId, HIGHEST_ID, null);
+        List<InviteRow> pending = findPage(Sort.Direction.ASC, LOWEST_ID, HIGHEST_ID, InvitationStatus.PENDING.name());
+
+        assertThat(all).extracting(InviteRow::inviteId).containsExactly(firstId, secondId);
+        assertThat(afterFirst).extracting(InviteRow::inviteId).containsExactly(secondId);
+        assertThat(afterFirst.getFirst().status()).isEqualTo(InvitationStatus.REVOKED);
+        assertThat(pending).extracting(InviteRow::inviteId).containsExactly(firstId);
+    }
+
+    /**
+     * {@code InvitationRoleRepo.findByInvitations} returns the roles of only the listed invites in the business.
+     */
+    @Test
+    void findByInvitationsReadsOnlyListedInvitesInBusiness() {
+        UUID inviteId = saveInvite(EMAIL, businessId);
+        UUID unlistedId = saveInvite(OTHER_EMAIL, businessId);
+        UUID elsewhereId = saveInvite(EMAIL, otherBusinessId);
+        UUID ikejaId = Ids.newId();
+        moduleDatabase.persist(new InvitationRole(Ids.newId(), Role.SALES, businessId, ikejaId, inviteId),
+                new InvitationRole(Ids.newId(), Role.MANAGER, businessId, ALL_LOCATIONS_ID, inviteId),
+                new InvitationRole(Ids.newId(), Role.SALES, businessId, ikejaId, unlistedId),
+                new InvitationRole(Ids.newId(), Role.OWNER, otherBusinessId, ikejaId, elsewhereId));
+
+        List<InviteRoleRow> roles = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> invitationRoleRepo.findByInvitations(businessId, List.of(inviteId, elsewhereId)));
+
+        assertThat(roles).containsExactlyInAnyOrder(new InviteRoleRow(inviteId, ikejaId, Role.SALES.name()),
+                new InviteRoleRow(inviteId, ALL_LOCATIONS_ID, Role.MANAGER.name()));
+    }
+
+    /**
      * The saved invite and role read back through the entities with every column as written.
      */
     @Test
@@ -198,6 +269,21 @@ class InvitationRepoIntegrationTest {
     private Optional<PendingInvite> findPending(UUID inviteId) {
         return moduleDatabase.inTransaction(
                 () -> invitationRepo.findPending(inviteId, InvitationStatus.PENDING.name()));
+    }
+
+    /**
+     * Runs {@code findPage} for {@code businessId}, at most {@code PAGE_LIMIT} rows, in its tenant scope, as
+     * {@code InviteQueryService} calls it.
+     *
+     * @param direction the order by ID
+     * @param lower     the exclusive lower ID bound
+     * @param upper     the exclusive upper ID bound
+     * @param status    the status name to keep, or {@code null} for every status
+     * @return the rows
+     */
+    private List<InviteRow> findPage(Sort.Direction direction, UUID lower, UUID upper, String status) {
+        return moduleDatabase.inTransaction(TenantId.of(businessId), () -> invitationRepo.findPage(
+                Sort.by(direction, ID_ATTRIBUTE), Limit.of(PAGE_LIMIT), lower, upper, status, businessId));
     }
 
     /**

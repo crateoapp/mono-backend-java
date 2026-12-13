@@ -1,0 +1,82 @@
+# Adds the indexes behind the member and invite lists, which page a business's rows by ID (UUIDv7, so by creation
+# time) in either direction. InnoDB builds a secondary index online, without blocking writes.
+databaseChangeLog:
+  - changeSet:
+      id: auth-010-add-membership-business-index
+      author: crateo
+      comment: >-
+        Rollback drops the index; listing members then scans the business's memberships and sorts them.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - indexExists:
+                tableName: membership
+                indexName: ix_membership_business_id
+      changes:
+        - createIndex:
+            tableName: membership
+            indexName: ix_membership_business_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: id
+      rollback:
+        - dropIndex:
+            tableName: membership
+            indexName: ix_membership_business_id
+  - changeSet:
+      id: auth-010-add-invitation-business-index
+      author: crateo
+      comment: >-
+        Rollback drops the index; listing invites of every status then scans the business's invites and sorts them.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - indexExists:
+                tableName: invitation
+                indexName: ix_invitation_business_id
+      changes:
+        - createIndex:
+            tableName: invitation
+            indexName: ix_invitation_business_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: id
+      rollback:
+        - dropIndex:
+            tableName: invitation
+            indexName: ix_invitation_business_id
+  # Filtering by status keeps its own index: replaced and revoked invites pile up over time, so reading by ID alone
+  # would step over them to find the pending ones.
+  - changeSet:
+      id: auth-010-add-invitation-business-status-index
+      author: crateo
+      comment: >-
+        Rollback drops the index; listing invites of one status then scans the business's invites and sorts them.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - indexExists:
+                tableName: invitation
+                indexName: ix_invitation_business_status_id
+      changes:
+        - createIndex:
+            tableName: invitation
+            indexName: ix_invitation_business_status_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: status
+              - column:
+                  name: id
+      rollback:
+        - dropIndex:
+            tableName: invitation
+            indexName: ix_invitation_business_status_id

@@ -2,9 +2,12 @@ package com.crateo.platform.contracts.page;
 
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
+import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFailure;
 import static com.crateo.platform.contracts.page.PageConstants.DEFAULT_PAGE_SIZE;
+import static com.crateo.platform.contracts.page.PageConstants.DEFAULT_SORT_DIRECTION;
 import static com.crateo.platform.contracts.page.PageConstants.FIELD_CURSOR;
+import static com.crateo.platform.contracts.page.PageConstants.FIELD_DIRECTION;
 import static com.crateo.platform.contracts.page.PageConstants.FIELD_SIZE;
 import static com.crateo.platform.contracts.page.PageConstants.MAX_CURSOR_LENGTH;
 import static com.crateo.platform.contracts.page.PageConstants.MAX_PAGE_SIZE;
@@ -17,8 +20,8 @@ import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Unit tests for {@code CursorPageRequest}: the server-side page-size bounds, the cursor length limit and
- * blank cursors meaning the first page.
+ * Unit tests for {@code CursorPageRequest}: the server-side page-size bounds, the cursor length limit, the default
+ * size and direction, and blank cursors meaning the first page.
  */
 class CursorPageRequestTest {
 
@@ -33,8 +36,49 @@ class CursorPageRequestTest {
         CursorPageRequest request = CursorPageRequest.first();
 
         assertThat(request.size()).isEqualTo(DEFAULT_PAGE_SIZE);
+        assertThat(request.direction()).isEqualTo(DEFAULT_SORT_DIRECTION);
         assertThat(request.cursor()).isNull();
         assertThat(request.isFirstPage()).isTrue();
+    }
+
+    /**
+     * Verifies {@code of} fills an omitted size and direction with {@code DEFAULT_PAGE_SIZE} and
+     * {@code DEFAULT_SORT_DIRECTION}, newest first.
+     */
+    @Test
+    void ofFillsOmittedValues() {
+        CursorPageRequest request = CursorPageRequest.of(null, null, null);
+
+        assertThat(request.size()).isEqualTo(DEFAULT_PAGE_SIZE);
+        assertThat(request.direction()).isEqualTo(DEFAULT_SORT_DIRECTION).isEqualTo(SortDirection.DESC);
+        assertThat(request.isFirstPage()).isTrue();
+    }
+
+    /**
+     * Verifies {@code of} keeps the cursor, size and direction a client sent.
+     */
+    @Test
+    void ofKeepsGivenValues() {
+        CursorPageRequest request = CursorPageRequest.of(CURSOR, MAX_PAGE_SIZE, SortDirection.ASC);
+
+        assertThat(request).isEqualTo(new CursorPageRequest(CURSOR, MAX_PAGE_SIZE, SortDirection.ASC));
+    }
+
+    /**
+     * Verifies a request with no direction is rejected with {@code MSG_REQUIRED}.
+     */
+    @Test
+    void rejectsMissingDirection() {
+        assertValidationFailure(() -> new CursorPageRequest(CURSOR, DEFAULT_PAGE_SIZE, null),
+                String.format(MSG_REQUIRED, FIELD_DIRECTION));
+    }
+
+    /**
+     * Verifies a query fetches one row more than the page holds.
+     */
+    @Test
+    void fetchSizeIsOneMoreThanSize() {
+        assertThat(CursorPageRequest.first(MIN_PAGE_SIZE).fetchSize()).isEqualTo(MIN_PAGE_SIZE + 1);
     }
 
     /**

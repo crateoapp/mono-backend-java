@@ -1,10 +1,15 @@
 package com.crateo.auth.core.repo;
 
 import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
+import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
+import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.HIGHEST_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.ID_ATTRIBUTE;
+import static com.crateo.platform.core.persistence.PersistenceConstants.LOWEST_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -13,6 +18,7 @@ import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.Membership;
 import com.crateo.auth.core.entity.MembershipRole;
 import com.crateo.auth.core.enums.MembershipStatus;
+import com.crateo.auth.core.model.MemberRow;
 import com.crateo.auth.core.model.MembershipGrant;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
@@ -26,12 +32,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
 
 /**
  * Runs {@code MembershipRepo}'s queries against the real auth schema: grants of only {@code ACTIVE} memberships of
  * the given user, with at least one role, across every business in the system scope and only one business in that
- * business's tenant scope; the status of an email's or user's membership in one business; the owner lock; and the
- * status change.
+ * business's tenant scope; the status of an email's or user's membership in one business; the owner lock; the
+ * status change; and the page of a business's members in either direction.
  */
 @Tag(INTEGRATION)
 class MembershipRepoIntegrationTest {
@@ -46,6 +54,7 @@ class MembershipRepoIntegrationTest {
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ID = "id";
     private static final String ACTIVE = MembershipStatus.ACTIVE.name();
+    private static final int PAGE_LIMIT = 2;
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final MembershipRepo membershipRepo = moduleDatabase.repository(MembershipRepo.class);
@@ -220,6 +229,62 @@ class MembershipRepoIntegrationTest {
         assertThat(role.getBusinessId()).isEqualTo(businessId);
         assertThat(role.getLocationId()).isEqualTo(locationId);
         assertThat(role.getRole()).isEqualTo(Role.PROCUREMENT);
+    }
+
+    /**
+     * {@code findPage} newest first reads only the business's members, at most the limit, below the upper bound, with
+     * each member's user details joined in.
+     */
+    @Test
+    void findPageReadsBusinessMembersNewestFirst() {
+        UUID clerkId = Ids.newId();
+        moduleDatabase.persist(new AppUser(clerkId, NOW, identity(CLERK_EMAIL), PASSWORD_HASH));
+        UUID firstId = saveMembership(userId, businessId);
+        UUID secondId = saveMembership(otherUserId, businessId);
+        UUID thirdId = saveMembership(clerkId, businessId);
+        saveMembership(userId, otherBusinessId);
+
+        List<MemberRow> firstPage = findPage(Sort.Direction.DESC, LOWEST_ID, HIGHEST_ID, null);
+        List<MemberRow> secondPage = findPage(Sort.Direction.DESC, LOWEST_ID, secondId, null);
+
+        assertThat(firstPage).extracting(MemberRow::membershipId).containsExactly(thirdId, secondId);
+        assertThat(firstPage.getFirst()).isEqualTo(new MemberRow(thirdId, clerkId, FIRST_NAME, LAST_NAME, null,
+                CLERK_EMAIL, ACTIVE, NOW));
+        assertThat(secondPage).extracting(MemberRow::membershipId).containsExactly(firstId);
+    }
+
+    /**
+     * {@code findPage} oldest first reads above the lower bound, and a status keeps only members in it.
+     */
+    @Test
+    void findPageReadsAboveLowerBoundInStatus() {
+        UUID firstId = saveMembership(userId, businessId);
+        UUID secondId = saveMembership(otherUserId, businessId);
+        deactivate(secondId);
+
+        List<MemberRow> all = findPage(Sort.Direction.ASC, LOWEST_ID, HIGHEST_ID, null);
+        List<MemberRow> afterFirst = findPage(Sort.Direction.ASC, firstId, HIGHEST_ID, null);
+        List<MemberRow> active = findPage(Sort.Direction.ASC, LOWEST_ID, HIGHEST_ID, ACTIVE);
+
+        assertThat(all).extracting(MemberRow::membershipId).containsExactly(firstId, secondId);
+        assertThat(afterFirst).extracting(MemberRow::membershipId).containsExactly(secondId);
+        assertThat(afterFirst.getFirst().status()).isEqualTo(MembershipStatus.DEACTIVATED);
+        assertThat(active).extracting(MemberRow::membershipId).containsExactly(firstId);
+    }
+
+    /**
+     * Runs {@code findPage} for {@code businessId}, at most {@code PAGE_LIMIT} rows, in its tenant scope, as
+     * {@code MemberQueryService} calls it.
+     *
+     * @param direction the order by ID
+     * @param lower     the exclusive lower ID bound
+     * @param upper     the exclusive upper ID bound
+     * @param status    the status name to keep, or {@code null} for every status
+     * @return the rows
+     */
+    private List<MemberRow> findPage(Sort.Direction direction, UUID lower, UUID upper, String status) {
+        return moduleDatabase.inTransaction(TenantId.of(businessId), () -> membershipRepo.findPage(
+                Sort.by(direction, ID_ATTRIBUTE), Limit.of(PAGE_LIMIT), lower, upper, status, businessId));
     }
 
     /**

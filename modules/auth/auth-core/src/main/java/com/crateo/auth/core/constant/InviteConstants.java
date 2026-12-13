@@ -31,6 +31,14 @@ public final class InviteConstants {
     public static final String DETAIL_ACCOUNT_FIELD_REQUIRED = "%s is needed to create your account";
 
     /* ---------- Log-safe text ---------- */
+    /** {@code InviteRow.toString}: the email masked, the inviter's names left out. */
+    public static final String INVITE_ROW_TO_STRING_FORMAT =
+            "InviteRow[inviteId=%s, email=%s, status=%s, invitedBy=%s, sentAt=%s]";
+    /** {@code InviteSummaryRes.toString}: the email masked, the inviter's names left out. */
+    public static final String INVITE_SUMMARY_RESPONSE_TO_STRING_FORMAT =
+            "InviteSummaryRes[inviteId=%s, email=%s, status=%s, invitedBy=%s, sentAt=%s, roles=%s]";
+    /** {@code InviterRes.toString}: the names left out. */
+    public static final String INVITER_RESPONSE_TO_STRING_FORMAT = "InviterRes[userId=%s]";
     /** {@code InviteReq.toString}: the email masked. */
     public static final String INVITE_REQUEST_TO_STRING_FORMAT = "InviteReq[email=%s, roles=%s]";
     /** {@code NewInvite.toString}: the email masked, the client IP left out. */

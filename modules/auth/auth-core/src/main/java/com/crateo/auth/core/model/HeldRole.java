@@ -6,8 +6,8 @@ import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
 /**
- * One role a member holds, with their membership. Built by the query of {@code MembershipRoleRepo.findHeld}, which
- * reads the role column as stored, so it arrives as the {@code Role} name.
+ * One role a member holds, with their membership. Built by the queries of {@code MembershipRoleRepo.findHeld} and
+ * {@code findByMemberships}, which read the role column as stored, so it arrives as the {@code Role} name.
  *
  * @param membershipId the member's membership
  * @param locationId   the location, or {@code UserConstants.ALL_LOCATIONS_ID} for every location
