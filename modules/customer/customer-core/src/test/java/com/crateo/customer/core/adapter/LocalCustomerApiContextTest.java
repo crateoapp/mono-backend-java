@@ -14,6 +14,7 @@ import com.crateo.customer.core.repo.BusinessRepo;
 import com.crateo.customer.core.service.BusinessService;
 import com.crateo.customer.core.service.impl.BusinessServiceImpl;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
+import com.crateo.platform.core.outbox.OutboxWriter;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -122,8 +123,34 @@ class LocalCustomerApiContextTest {
     private static ApplicationContextRunner serviceRunner() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
-                .withBean(BusinessServiceImpl.class,
-                        () -> new BusinessServiceImpl(CLOCK, mock(BusinessRepo.class), mock(CommandIdempotency.class)));
+                .withBean(BusinessServiceImpl.class, () -> new BusinessServiceImpl(CLOCK, mock(BusinessRepo.class),
+                        mock(CommandIdempotency.class), mock(OutboxWriter.class)));
+    }
+
+    /**
+     * Verifies {@code BusinessServiceImpl.getSettings} rejects a {@code null} business through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void serviceRejectsNullSettingsBusiness() {
+        serviceRunner().run(context -> {
+            BusinessService businessService = context.getBean(BusinessService.class);
+            assertThatThrownBy(() -> businessService.getSettings(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code BusinessServiceImpl.updateSettings} rejects a {@code null} change through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void serviceRejectsNullSettingsChange() {
+        serviceRunner().run(context -> {
+            BusinessService businessService = context.getBean(BusinessService.class);
+            assertThatThrownBy(() -> businessService.updateSettings(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
     }
 
     /**

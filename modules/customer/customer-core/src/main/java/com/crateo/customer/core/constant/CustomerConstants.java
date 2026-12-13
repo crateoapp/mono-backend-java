@@ -2,14 +2,14 @@ package com.crateo.customer.core.constant;
 
 /**
  * Constants shared across the customer module: its persistence wiring (names prefixed {@code CUSTOMER_} so they never
- * clash with another module's or the platform's when statically imported) and its adapter selection. Columns every
- * module's tables share are in {@code PersistenceConstants}, {@code MODE_LOCAL} in {@code CoreConstants}. Feature
- * constants live next to their feature, e.g. {@code BusinessConstants}.
+ * clash with another module's or the platform's when statically imported) and its adapter selection. The module name
+ * {@code CUSTOMER_MODULE} is in {@code CustomerApiConstants}, columns every module's tables share in
+ * {@code PersistenceConstants}, {@code MODE_LOCAL} in {@code CoreConstants}. Feature constants live next to their
+ * feature, e.g. {@code BusinessConstants}.
  */
 public final class CustomerConstants {
 
     /* ---------- Persistence wiring ---------- */
-    public static final String CUSTOMER_MODULE = "customer";
     public static final String CUSTOMER_CORE_PACKAGE = "com.crateo.customer.core";
     public static final String CUSTOMER_DATA_SOURCE = "customerDataSource";
     public static final String CUSTOMER_LIQUIBASE = "customerLiquibase";

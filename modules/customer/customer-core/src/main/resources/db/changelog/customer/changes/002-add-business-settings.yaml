@@ -1,0 +1,93 @@
+# Adds the business settings (PRD M1 AC6): legal name, TIN, VAT flag, invoice prefix, an address that fits any country,
+# and who last saved them. The logo comes in a later changeSet. MySQL 8 adds these columns in place without copying
+# the table, and the table holds one row per business.
+databaseChangeLog:
+  - changeSet:
+      id: customer-002-add-business-settings
+      author: crateo
+      comment: >-
+        Rollback drops the settings columns and the values saved in them; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - columnExists:
+                tableName: business
+                columnName: legal_name
+      changes:
+        - addColumn:
+            tableName: business
+            columns:
+              - column:
+                  name: legal_name
+                  type: VARCHAR(200)
+                  remarks: the registered legal name; null until the owner first saves the settings
+              - column:
+                  name: tin
+                  type: VARCHAR(20)
+                  remarks: tax identification number, any country's format; required when vat_registered
+              - column:
+                  name: vat_registered
+                  type: BOOLEAN
+                  defaultValueBoolean: false
+                  remarks: whether the business charges VAT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: invoice_prefix
+                  type: VARCHAR(10)
+                  defaultValue: INV
+                  remarks: prefix of invoices issued from now on; issued invoices keep theirs
+                  constraints:
+                    nullable: false
+              - column:
+                  name: address_line1
+                  type: VARCHAR(200)
+                  remarks: street address; null until the owner first saves the settings
+              - column:
+                  name: address_line2
+                  type: VARCHAR(200)
+              - column:
+                  name: city
+                  type: VARCHAR(100)
+              - column:
+                  name: region
+                  type: VARCHAR(100)
+                  remarks: state, province or county, where the country uses one
+              - column:
+                  name: postal_code
+                  type: VARCHAR(20)
+              - column:
+                  name: country_code
+                  type: CHAR(2)
+                  remarks: ISO 3166-1 alpha-2, e.g. NG
+              - column:
+                  name: updated_by
+                  type: BINARY(16)
+                  remarks: the user who last saved the settings (AuthModule app_user id; no cross-schema foreign key)
+      rollback:
+        - dropColumn:
+            tableName: business
+            columns:
+              - column:
+                  name: legal_name
+              - column:
+                  name: tin
+              - column:
+                  name: vat_registered
+              - column:
+                  name: invoice_prefix
+              - column:
+                  name: address_line1
+              - column:
+                  name: address_line2
+              - column:
+                  name: city
+              - column:
+                  name: region
+              - column:
+                  name: postal_code
+              - column:
+                  name: country_code
+              - column:
+                  name: updated_by

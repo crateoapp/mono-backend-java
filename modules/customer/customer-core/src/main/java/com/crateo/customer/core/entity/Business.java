@@ -1,10 +1,30 @@
 package com.crateo.customer.core.entity;
 
-import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_ADDRESS_LINE1;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_ADDRESS_LINE2;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_CITY;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_COUNTRY_CODE;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_CURRENCY;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_INVOICE_PREFIX;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_LEGAL_NAME;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_NAME;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_POSTAL_CODE;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_REGION;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_TIN;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_UPDATED_BY;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_VAT_REGISTERED;
+import static com.crateo.customer.core.constant.BusinessConstants.COUNTRY_CODE_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.CURRENCY_CODE_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_INVOICE_PREFIX;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_ADDRESS_LINE_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_CITY_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_INVOICE_PREFIX_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_LEGAL_NAME_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_POSTAL_CODE_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_REGION_LENGTH;
+import static com.crateo.customer.core.constant.BusinessConstants.MAX_TIN_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.TABLE_BUSINESS;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
@@ -30,10 +50,12 @@ import java.time.Instant;
 import java.util.Currency;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 /**
  * A business, the tenant, mapped to {@code business}. Its {@code id} is the {@code business_id} of every tenant row,
  * so it has no {@code @TenantId} of its own: it is read by {@code id}. The currency is stored as its ISO 4217 code.
+ * The settings are written by {@code BusinessRepo.updateSettings}, so the entity has no setters.
  */
 @Entity
 @Table(name = TABLE_BUSINESS)
@@ -49,8 +71,41 @@ public class Business extends AssignedIdEntity {
     @Column(name = COLUMN_CURRENCY, nullable = false, length = CURRENCY_CODE_LENGTH)
     private String currency;
 
+    @Column(name = COLUMN_LEGAL_NAME, length = MAX_LEGAL_NAME_LENGTH)
+    private @Nullable String legalName;
+
+    @Column(name = COLUMN_TIN, length = MAX_TIN_LENGTH)
+    private @Nullable String tin;
+
+    @Column(name = COLUMN_VAT_REGISTERED, nullable = false)
+    private boolean vatRegistered;
+
+    @Column(name = COLUMN_INVOICE_PREFIX, nullable = false, length = MAX_INVOICE_PREFIX_LENGTH)
+    private String invoicePrefix;
+
+    @Column(name = COLUMN_ADDRESS_LINE1, length = MAX_ADDRESS_LINE_LENGTH)
+    private @Nullable String addressLine1;
+
+    @Column(name = COLUMN_ADDRESS_LINE2, length = MAX_ADDRESS_LINE_LENGTH)
+    private @Nullable String addressLine2;
+
+    @Column(name = COLUMN_CITY, length = MAX_CITY_LENGTH)
+    private @Nullable String city;
+
+    @Column(name = COLUMN_REGION, length = MAX_REGION_LENGTH)
+    private @Nullable String region;
+
+    @Column(name = COLUMN_POSTAL_CODE, length = MAX_POSTAL_CODE_LENGTH)
+    private @Nullable String postalCode;
+
+    @Column(name = COLUMN_COUNTRY_CODE, length = COUNTRY_CODE_LENGTH)
+    private @Nullable String countryCode;
+
     @Column(name = COLUMN_CREATED_BY, nullable = false, updatable = false)
     private UUID createdBy;
+
+    @Column(name = COLUMN_UPDATED_BY)
+    private @Nullable UUID updatedBy;
 
     @Column(name = COLUMN_CREATED_AT, nullable = false, updatable = false)
     private Instant createdAt;
@@ -96,6 +151,7 @@ public class Business extends AssignedIdEntity {
         this.id = id;
         this.name = name;
         this.currency = currency.getCurrencyCode();
+        this.invoicePrefix = DEFAULT_INVOICE_PREFIX;
         this.createdBy = createdBy;
         this.createdAt = now;
         this.updatedAt = now;
@@ -122,6 +178,105 @@ public class Business extends AssignedIdEntity {
      */
     public Currency getCurrency() {
         return Currency.getInstance(currency);
+    }
+
+    /**
+     * Returns the registered legal name, until the owner first saves the settings {@code null}.
+     *
+     * @return the {@code legalName}
+     */
+    public @Nullable String getLegalName() {
+        return legalName;
+    }
+
+    /**
+     * Returns the tax identification number, if the owner gave one.
+     *
+     * @return the {@code tin}
+     */
+    public @Nullable String getTin() {
+        return tin;
+    }
+
+    /**
+     * Returns whether the business charges VAT; {@code false} until the owner says otherwise.
+     *
+     * @return the {@code vatRegistered}
+     */
+    public boolean isVatRegistered() {
+        return vatRegistered;
+    }
+
+    /**
+     * Returns the prefix of invoices issued from now on, {@code DEFAULT_INVOICE_PREFIX} until the owner sets another.
+     *
+     * @return the {@code invoicePrefix}
+     */
+    public String getInvoicePrefix() {
+        return invoicePrefix;
+    }
+
+    /**
+     * Returns the first street address line, until the owner first saves the settings {@code null}.
+     *
+     * @return the {@code addressLine1}
+     */
+    public @Nullable String getAddressLine1() {
+        return addressLine1;
+    }
+
+    /**
+     * Returns the second street address line, if any.
+     *
+     * @return the {@code addressLine2}
+     */
+    public @Nullable String getAddressLine2() {
+        return addressLine2;
+    }
+
+    /**
+     * Returns the city or town, until the owner first saves the settings {@code null}.
+     *
+     * @return the {@code city}
+     */
+    public @Nullable String getCity() {
+        return city;
+    }
+
+    /**
+     * Returns the state, province or county, if the country uses one.
+     *
+     * @return the {@code region}
+     */
+    public @Nullable String getRegion() {
+        return region;
+    }
+
+    /**
+     * Returns the postal code, if the country uses one.
+     *
+     * @return the {@code postalCode}
+     */
+    public @Nullable String getPostalCode() {
+        return postalCode;
+    }
+
+    /**
+     * Returns the ISO 3166-1 alpha-2 country code, until the owner first saves the settings {@code null}.
+     *
+     * @return the {@code countryCode}
+     */
+    public @Nullable String getCountryCode() {
+        return countryCode;
+    }
+
+    /**
+     * Returns the user who last saved the settings, {@code null} until then.
+     *
+     * @return the {@code updatedBy}
+     */
+    public @Nullable UUID getUpdatedBy() {
+        return updatedBy;
     }
 
     /**
