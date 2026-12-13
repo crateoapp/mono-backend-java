@@ -336,13 +336,13 @@ class VerificationResendServiceImplTest {
     }
 
     /**
-     * Verifies one {@code RESEND_VERIFICATION} audit entry with {@code outcome} and {@code auditUser}.
+     * Verifies one async {@code RESEND_VERIFICATION} audit entry with {@code outcome} and {@code auditUser}.
      *
      * @param outcome   the expected outcome
      * @param auditUser the expected user, if any
      */
     private void verifyAudit(AuditOutcome outcome, @Nullable UUID auditUser) {
         verify(securityAuditService).audit(new AuditEntry(AuditAction.RESEND_VERIFICATION, outcome, auditUser, null,
-                CLIENT_IP));
+                CLIENT_IP, true));
     }
 }

@@ -36,6 +36,7 @@ import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.SharedEntityManagerCreator;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.CollectionUtils;
 import org.testcontainers.mysql.MySQLContainer;
@@ -63,6 +64,7 @@ public final class ModuleDatabase {
     private static final String FIELD_ENTITY_PACKAGE = "entityPackage";
 
     private final EntityManager entityManager;
+    private final JpaTransactionManager transactionManager;
     private final TransactionTemplate transaction;
     private final JpaRepositoryFactory repositoryFactory;
     private final List<Class<?>> entitiesChildrenFirst;
@@ -77,7 +79,8 @@ public final class ModuleDatabase {
     private ModuleDatabase(LocalContainerEntityManagerFactoryBean factoryBean, List<Class<?>> entitiesChildrenFirst) {
         EntityManagerFactory entityManagerFactory = Objects.requireNonNull(factoryBean.getObject());
         this.entityManager = SharedEntityManagerCreator.createSharedEntityManager(entityManagerFactory);
-        this.transaction = new TransactionTemplate(new JpaTransactionManager(entityManagerFactory));
+        this.transactionManager = new JpaTransactionManager(entityManagerFactory);
+        this.transaction = new TransactionTemplate(transactionManager);
         this.repositoryFactory = new JpaRepositoryFactory(entityManager);
         this.repositoryFactory.addRepositoryProxyPostProcessor((proxyFactory, repositoryInformation) ->
                 proxyFactory.addAdvice(new PersistenceExceptionTranslationInterceptor(factoryBean)));
@@ -162,6 +165,15 @@ public final class ModuleDatabase {
      */
     public <R> R repository(@NotNull Class<R> type) {
         return TenantContext.callAsSystem(() -> repositoryFactory.getRepository(type));
+    }
+
+    /**
+     * Returns the transaction manager {@code inTransaction} uses, for code under test that opens its own transactions.
+     *
+     * @return the module's transaction manager
+     */
+    public PlatformTransactionManager transactionManager() {
+        return transactionManager;
     }
 
     /**

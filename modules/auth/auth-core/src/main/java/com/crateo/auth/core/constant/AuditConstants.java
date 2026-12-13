@@ -11,6 +11,11 @@ public final class AuditConstants {
     public static final String DEFAULT_AUDIT_IP_RETENTION = "90d";
     public static final long MIN_AUDIT_IP_RETENTION_DAYS = 1L;
 
+    /* ---------- Audit pool ---------- */
+    /** Bean name of the pool that writes async audit entries and entries recorded inside a transaction. */
+    public static final String AUTH_AUDIT_EXECUTOR = "authAuditExecutor";
+    public static final String AUDIT_EXECUTOR_THREAD_PREFIX = "crateo-audit-";
+
     /* ---------- Table and columns ---------- */
     public static final String TABLE_SECURITY_AUDIT_EVENT = "security_audit_event";
     public static final String COLUMN_ACTION = "action";

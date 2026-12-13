@@ -151,8 +151,7 @@ public class SessionServiceImpl implements SessionService {
     }
 
     /**
-     * Writes one audit entry for {@code owner}, or for an unknown user when there is none. Runs in the caller's
-     * system scope.
+     * Writes one async audit entry for {@code owner}, or for an unknown user when there is none.
      *
      * @param action   what was attempted
      * @param outcome  how it ended
@@ -161,10 +160,11 @@ public class SessionServiceImpl implements SessionService {
      */
     private void audit(AuditAction action, AuditOutcome outcome, @Nullable TokenOwner owner, String clientIp) {
         if (Objects.isNull(owner)) {
-            securityAuditService.audit(new AuditEntry(action, outcome, null, null, clientIp));
+            securityAuditService.audit(new AuditEntry(action, outcome, null, null, clientIp, true));
             return;
         }
-        securityAuditService.audit(new AuditEntry(action, outcome, owner.userId(), owner.tenantId().value(), clientIp));
+        securityAuditService.audit(new AuditEntry(action, outcome, owner.userId(), owner.tenantId().value(), clientIp,
+                true));
     }
 
     /**

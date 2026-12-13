@@ -171,13 +171,14 @@ public class VerificationResendServiceImpl implements VerificationResendService 
     }
 
     /**
-     * Writes one {@code RESEND_VERIFICATION} audit entry, in the caller's system scope.
+     * Writes one async {@code RESEND_VERIFICATION} audit entry, in the caller's system scope.
      *
      * @param outcome  how it ended
      * @param userId   the user, when the email has an account
      * @param clientIp the caller's IP address
      */
     private void audit(AuditOutcome outcome, @Nullable UUID userId, String clientIp) {
-        securityAuditService.audit(new AuditEntry(AuditAction.RESEND_VERIFICATION, outcome, userId, null, clientIp));
+        securityAuditService.audit(new AuditEntry(AuditAction.RESEND_VERIFICATION, outcome, userId, null, clientIp,
+                true));
     }
 }

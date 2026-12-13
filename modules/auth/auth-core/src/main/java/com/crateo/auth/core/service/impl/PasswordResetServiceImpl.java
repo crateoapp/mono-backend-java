@@ -174,7 +174,8 @@ public class PasswordResetServiceImpl implements PasswordResetService {
     }
 
     /**
-     * Writes one audit entry for {@code action}, in the caller's system scope.
+     * Writes one audit entry for {@code action}, in the caller's system scope; async for
+     * {@code REQUEST_PASSWORD_RESET}.
      *
      * @param action   what was attempted
      * @param outcome  how it ended
@@ -182,6 +183,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
      * @param clientIp the caller's IP address
      */
     private void audit(AuditAction action, AuditOutcome outcome, @Nullable UUID userId, String clientIp) {
-        securityAuditService.audit(new AuditEntry(action, outcome, userId, null, clientIp));
+        boolean async = action == AuditAction.REQUEST_PASSWORD_RESET;
+        securityAuditService.audit(new AuditEntry(action, outcome, userId, null, clientIp, async));
     }
 }

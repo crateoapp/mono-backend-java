@@ -117,7 +117,7 @@ class PasswordResetServiceImplTest {
 
         verify(rateLimitService).requireIpAllowed(RateLimitScope.PASSWORD_RESET, CLIENT_IP);
         verify(verificationEmailSender).sendPasswordReset(userId, EMAIL, FIRST_NAME);
-        verifyAudit(AuditAction.REQUEST_PASSWORD_RESET, AuditOutcome.SUCCESS, userId);
+        verifyRequestAudit(AuditOutcome.SUCCESS, userId);
     }
 
     /**
@@ -132,7 +132,7 @@ class PasswordResetServiceImplTest {
         assertThat(passwordResetService.requestReset(EMAIL, CLIENT_IP)).isEqualTo(NOW.plus(COOLDOWN_LEFT));
 
         verifyNoInteractions(verificationEmailSender);
-        verifyAudit(AuditAction.REQUEST_PASSWORD_RESET, AuditOutcome.RESEND_COOLDOWN, userId);
+        verifyRequestAudit(AuditOutcome.RESEND_COOLDOWN, userId);
     }
 
     /**
@@ -147,7 +147,7 @@ class PasswordResetServiceImplTest {
         assertThat(passwordResetService.requestReset(EMAIL, CLIENT_IP)).isEqualTo(NOW.plus(COOLDOWN));
 
         verifyNoInteractions(verificationEmailSender);
-        verifyAudit(AuditAction.REQUEST_PASSWORD_RESET, AuditOutcome.NO_ACCOUNT, null);
+        verifyRequestAudit(AuditOutcome.NO_ACCOUNT, null);
     }
 
     /**
@@ -205,7 +205,7 @@ class PasswordResetServiceImplTest {
         passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD);
 
         verify(rateLimitService).clearFailures(EMAIL);
-        verifyAudit(AuditAction.RESET_PASSWORD, AuditOutcome.SUCCESS, userId);
+        verifyResetAudit(AuditOutcome.SUCCESS, userId);
     }
 
     /**
@@ -224,7 +224,7 @@ class PasswordResetServiceImplTest {
 
         assertThat(catchThrowable(() -> passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD)))
                 .isSameAs(refused);
-        verifyAudit(AuditAction.RESET_PASSWORD, AuditOutcome.VERIFICATION_TOKEN_INVALID, null);
+        verifyResetAudit(AuditOutcome.VERIFICATION_TOKEN_INVALID, null);
         verifyNoInteractions(userCredentialService, cachingTemplateService);
     }
 
@@ -275,13 +275,24 @@ class PasswordResetServiceImplTest {
     }
 
     /**
-     * Verifies one audit entry for {@code action} with {@code outcome} and {@code auditUser}.
+     * Verifies one async {@code REQUEST_PASSWORD_RESET} audit entry with {@code outcome} and {@code auditUser}.
      *
-     * @param action    the expected action
      * @param outcome   the expected outcome
      * @param auditUser the expected user, if any
      */
-    private void verifyAudit(AuditAction action, AuditOutcome outcome, @Nullable UUID auditUser) {
-        verify(securityAuditService).audit(new AuditEntry(action, outcome, auditUser, null, CLIENT_IP));
+    private void verifyRequestAudit(AuditOutcome outcome, @Nullable UUID auditUser) {
+        verify(securityAuditService).audit(new AuditEntry(AuditAction.REQUEST_PASSWORD_RESET, outcome, auditUser,
+                null, CLIENT_IP, true));
+    }
+
+    /**
+     * Verifies one sync {@code RESET_PASSWORD} audit entry with {@code outcome} and {@code auditUser}.
+     *
+     * @param outcome   the expected outcome
+     * @param auditUser the expected user, if any
+     */
+    private void verifyResetAudit(AuditOutcome outcome, @Nullable UUID auditUser) {
+        verify(securityAuditService).audit(new AuditEntry(AuditAction.RESET_PASSWORD, outcome, auditUser, null,
+                CLIENT_IP));
     }
 }

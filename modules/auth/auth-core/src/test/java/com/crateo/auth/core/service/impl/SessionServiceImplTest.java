@@ -180,7 +180,7 @@ class SessionServiceImplTest {
 
         assertInvalidRefresh(TOKEN);
         verify(securityAuditService)
-                .audit(new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_UNKNOWN, null, null, CLIENT_IP));
+                .audit(new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_UNKNOWN, null, null, CLIENT_IP, true));
         verifyNoInteractions(membershipService);
         verify(refreshTokenService, never()).rotate(anyString(), any());
     }
@@ -197,8 +197,8 @@ class SessionServiceImplTest {
                 .thenAnswer(inTenantScope(new Rejected(AuditOutcome.NO_ACTIVE_MEMBERSHIP, owner)));
 
         assertInvalidRefresh(TOKEN);
-        verify(securityAuditService).audit(
-                new AuditEntry(AuditAction.REFRESH, AuditOutcome.NO_ACTIVE_MEMBERSHIP, userId, businessId, CLIENT_IP));
+        verify(securityAuditService).audit(new AuditEntry(AuditAction.REFRESH, AuditOutcome.NO_ACTIVE_MEMBERSHIP,
+                userId, businessId, CLIENT_IP, true));
     }
 
     /**
@@ -213,7 +213,7 @@ class SessionServiceImplTest {
 
         assertInvalidRefresh(TOKEN);
         verify(securityAuditService).audit(
-                new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_REUSED, userId, businessId, CLIENT_IP));
+                new AuditEntry(AuditAction.REFRESH, AuditOutcome.TOKEN_REUSED, userId, businessId, CLIENT_IP, true));
     }
 
     /**
@@ -229,7 +229,7 @@ class SessionServiceImplTest {
         sessionService.signOut(TOKEN, CLIENT_IP);
 
         verify(securityAuditService).audit(
-                new AuditEntry(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, userId, businessId, CLIENT_IP));
+                new AuditEntry(AuditAction.SIGN_OUT, AuditOutcome.SUCCESS, userId, businessId, CLIENT_IP, true));
     }
 
     /**

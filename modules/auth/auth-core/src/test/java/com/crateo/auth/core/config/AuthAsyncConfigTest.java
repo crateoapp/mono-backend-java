@@ -1,6 +1,7 @@
 package com.crateo.auth.core.config;
 
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
+import static com.crateo.auth.core.constant.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
 import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
 import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE;
 import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_MAX_POOL_SIZE;
@@ -13,12 +14,13 @@ import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
 /**
- * Unit tests for the two executors {@code AuthAsyncConfig} builds, the sign-up pool and the resend pool: their sizes
- * come from their own settings, and a task either cannot take is dropped quietly instead of throwing at the caller.
+ * Unit tests for the executors {@code AuthAsyncConfig} builds: their sizes come from their own settings; the sign-up
+ * and resend pools drop a task they cannot take, and the audit pool runs it on the caller's thread.
  */
 class AuthAsyncConfigTest {
 
@@ -30,6 +32,10 @@ class AuthAsyncConfigTest {
             "email-verification.executor.core-pool-size", "1",
             "email-verification.executor.max-pool-size", "1",
             "email-verification.executor.queue-capacity", "1");
+    private static final Map<String, String> AUDIT_ONE_THREAD_ONE_SLOT = Map.of(
+            "audit.executor.core-pool-size", "1",
+            "audit.executor.max-pool-size", "1",
+            "audit.executor.queue-capacity", "1");
     private static final long WAIT_SECONDS = 5L;
 
     private final AuthAsyncConfig authAsyncConfig = new AuthAsyncConfig();
@@ -71,6 +77,58 @@ class AuthAsyncConfigTest {
     @Test
     void resendPoolDropsTaskQuietlyWhenFull() throws InterruptedException {
         assertDropsQuietlyWhenFull(authAsyncConfig.authResendExecutor(boundProperties(RESEND_ONE_THREAD_ONE_SLOT)));
+    }
+
+    /**
+     * Verifies the audit pool takes the default sizes, its own thread names, and its own settings.
+     */
+    @Test
+    void auditPoolSizedFromItsOwnSettings() {
+        assertDefaultSizes(authAsyncConfig.authAuditExecutor(boundProperties(RESEND_ONE_THREAD_ONE_SLOT)),
+                AUDIT_EXECUTOR_THREAD_PREFIX);
+    }
+
+    /**
+     * Verifies the audit pool runs a task it cannot queue on the caller's thread instead of dropping it.
+     *
+     * @throws InterruptedException if the test is interrupted while waiting
+     */
+    @Test
+    void auditPoolRunsTaskOnCallerWhenFull() throws InterruptedException {
+        ThreadPoolTaskExecutor executor = authAsyncConfig.authAuditExecutor(boundProperties(AUDIT_ONE_THREAD_ONE_SLOT));
+        executor.initialize();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicReference<Thread> ranOn = new AtomicReference<>();
+        try {
+            executor.execute(() -> {
+                started.countDown();
+                awaitQuietly(release);
+            });
+            assertThat(started.await(WAIT_SECONDS, TimeUnit.SECONDS)).isTrue();
+            executor.execute(() -> { });
+
+            executor.execute(() -> ranOn.set(Thread.currentThread()));
+        } finally {
+            release.countDown();
+            executor.shutdown();
+        }
+        assertThat(ranOn).hasValue(Thread.currentThread());
+    }
+
+    /**
+     * Verifies the audit pool still runs a task, on the caller's thread, once it has shut down.
+     */
+    @Test
+    void auditPoolRunsTaskOnCallerAfterShutdown() {
+        ThreadPoolTaskExecutor executor = authAsyncConfig.authAuditExecutor(boundProperties(Map.of()));
+        executor.initialize();
+        executor.shutdown();
+        AtomicReference<Thread> ranOn = new AtomicReference<>();
+
+        executor.execute(() -> ranOn.set(Thread.currentThread()));
+
+        assertThat(ranOn).hasValue(Thread.currentThread());
     }
 
     /**

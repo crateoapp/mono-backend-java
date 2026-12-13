@@ -254,7 +254,7 @@ public class SignInServiceImpl implements SignInService {
     }
 
     /**
-     * Writes one audit entry, in the caller's system scope.
+     * Writes one async audit entry, in the caller's system scope.
      *
      * @param action     what was attempted
      * @param outcome    how it ended
@@ -264,7 +264,7 @@ public class SignInServiceImpl implements SignInService {
      */
     private void audit(AuditAction action, AuditOutcome outcome, @Nullable UUID userId, @Nullable UUID businessId,
                        String clientIp) {
-        securityAuditService.audit(new AuditEntry(action, outcome, userId, businessId, clientIp));
+        securityAuditService.audit(new AuditEntry(action, outcome, userId, businessId, clientIp, true));
     }
 
     /**
