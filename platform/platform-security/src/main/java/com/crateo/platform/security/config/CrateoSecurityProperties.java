@@ -22,7 +22,7 @@ import org.springframework.validation.annotation.Validated;
  * instead of leaving an endpoint open or every token rejected.
  *
  * @param jwt         how access tokens are checked
- * @param publicPaths the path patterns open without a token, e.g. {@code /api/v1/auth/public/**}; a token sent to
+ * @param publicPaths the path patterns open without a token, e.g. {@code /auth/api/v1/public/**}; a token sent to
  *                    them is ignored, so an expired one never blocks sign-in or refresh
  * @param cors        which browser origins may call the API
  * @param revocation  the immediate-revocation check; on unless turned off
@@ -40,7 +40,7 @@ public record CrateoSecurityProperties(
      * How access tokens are checked.
      *
      * @param jwkSetUri     AuthModule's public keys (JWKS), e.g.
-     *                      {@code http://localhost:8090/api/v1/auth/public/.well-known/jwks.json}
+     *                      {@code http://localhost:8090/auth/api/v1/public/.well-known/jwks.json}
      * @param issuer        the required {@code iss} claim
      * @param audience      the value the {@code aud} claim must contain
      * @param clockSkew     how far a token's {@code exp} and {@code nbf} may be off from this server's clock

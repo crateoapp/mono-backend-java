@@ -247,6 +247,40 @@ class AppUserRepoIntegrationTest {
     }
 
     /**
+     * {@code raiseAuthVersion} raises the authorization version and bumps the update time and version;
+     * {@code findAuthVersionById} then reads the new version.
+     */
+    @Test
+    void raiseAuthVersionRaisesByOne() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH));
+        Instant later = NOW.plus(STEP);
+
+        int changed = moduleDatabase.inTransaction(() -> appUserRepo.raiseAuthVersion(id, later));
+
+        assertThat(changed).isEqualTo(ONE_ROW);
+        AppUser user = moduleDatabase.inTransaction(() -> appUserRepo.findById(id).orElseThrow());
+        assertThat(user.getAuthVersion()).isEqualTo(NEW_USER_AUTH_VERSION + 1);
+        assertThat(user.getUpdatedAt()).isEqualTo(later);
+        assertThat(user.getVersion()).isOne();
+        assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(id)))
+                .contains(NEW_USER_AUTH_VERSION + 1);
+    }
+
+    /**
+     * {@code raiseAuthVersion} changes nothing for an unknown user, and {@code findAuthVersionById} finds nothing.
+     */
+    @Test
+    void raiseAuthVersionIgnoresUnknownUser() {
+        UUID unknown = Ids.newId();
+
+        int changed = moduleDatabase.inTransaction(() -> appUserRepo.raiseAuthVersion(unknown, NOW));
+
+        assertThat(changed).isEqualTo(NO_ROWS_CHANGED);
+        assertThat(moduleDatabase.inTransaction(() -> appUserRepo.findAuthVersionById(unknown))).isEmpty();
+    }
+
+    /**
      * {@code changePassword} changes nothing for an unknown user, and {@code findPasswordChangeById} finds nothing.
      */
     @Test

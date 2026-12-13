@@ -20,7 +20,7 @@ import org.springframework.web.util.WebUtils;
 
 /**
  * Reads and writes the web app's refresh-token cookie: {@code HttpOnly} so page scripts never see it,
- * {@code Secure}, {@code SameSite=Strict}, and sent only to {@code /api/v1/auth/public}.
+ * {@code Secure}, {@code SameSite=Strict}, and sent only to {@code /auth/api/v1/public}.
  *
  * <p>{@code @Validated}: Spring checks the method constraints through a proxy, so this stays a plain non-final class.
  */

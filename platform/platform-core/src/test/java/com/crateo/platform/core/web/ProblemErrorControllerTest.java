@@ -33,7 +33,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class ProblemErrorControllerTest {
 
     private static final String ERROR_PATH = "/error";
-    private static final String FAILED_PATH = "/api/v1/auth/public/sign-in";
+    private static final String FAILED_PATH = "/auth/api/v1/public/sign-in";
     private static final String STATUS_AS_TEXT = "404";
     private static final String NOT_AN_EXCEPTION = "not an exception";
 

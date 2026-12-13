@@ -36,7 +36,13 @@ public enum AuthErrorCode implements ErrorCode {
     MEMBER_DEACTIVATED(HTTP_CONFLICT),
 
     /** The invite was already accepted, revoked or replaced, so it can't be accepted now. */
-    INVITE_NOT_PENDING(HTTP_CONFLICT);
+    INVITE_NOT_PENDING(HTTP_CONFLICT),
+
+    /** A user tried to deactivate their own membership. */
+    CANNOT_DEACTIVATE_SELF(HTTP_CONFLICT),
+
+    /** The member is the business's only active owner, so they can't be deactivated. */
+    LAST_OWNER(HTTP_CONFLICT);
 
     private final int httpStatus;
 

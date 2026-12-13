@@ -109,15 +109,16 @@ class SecurityFilterChainIntegrationTest {
     private static final String REDIS_PORT_PROPERTY = "spring.data.redis.port";
     /** No OpenTelemetry collector runs in tests. */
     private static final String OTLP_METRICS_PROPERTY = "management.otlp.metrics.export.enabled";
-    private static final String WHOAMI_PATH = "/api/v1/probe/whoami";
-    private static final String DENIED_PATH = "/api/v1/probe/denied";
-    private static final String ADJUST_PATH = "/api/v1/probe/stock/{locationId}/adjust";
+    private static final String WHOAMI_PATH = "/probe/api/v1/whoami";
+    private static final String DENIED_PATH = "/probe/api/v1/denied";
+    private static final String ADJUST_PATH = "/probe/api/v1/stock/{locationId}/adjust";
     private static final String CAN_ADJUST_STOCK = "@authz.can('STOCK_ADJUST', #locationId)";
     private static final UUID ASSIGNED_LOCATION = UUID.fromString("0190a1b2-0000-7000-8000-00000000000a");
     private static final UUID OTHER_LOCATION = UUID.fromString("0190a1b2-0000-7000-8000-00000000000b");
-    private static final String PUBLIC_PATH = "/api/v1/probe/public/ping";
-    private static final String PUBLIC_PATTERN = "/api/v1/probe/public/**";
+    private static final String PUBLIC_PATH = "/probe/api/v1/public/ping";
+    private static final String PUBLIC_PATTERN = "/*/api/v1/public/**";
     private static final String OUTSIDE_PATH = "/outside/ping";
+    private static final String UNPREFIXED_PATH = "/api/v1/ping";
     private static final String ALLOWED_ORIGIN = "https://app.crateo.test";
     private static final String OTHER_ORIGIN = "https://evil.example";
     private static final String BEARER_FORMAT = "Bearer %s";
@@ -355,6 +356,17 @@ class SecurityFilterChainIntegrationTest {
     @Test
     void pathOutsideApiIsForbiddenWithToken() throws Exception {
         expectForbidden(mvc.perform(get(OUTSIDE_PATH).header(HttpHeaders.AUTHORIZATION,
+                bearer(TOKENS.sign(claims())))));
+    }
+
+    /**
+     * Verifies an API path without a module segment is refused even with a valid token.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void pathWithoutModuleIsForbiddenWithToken() throws Exception {
+        expectForbidden(mvc.perform(get(UNPREFIXED_PATH).header(HttpHeaders.AUTHORIZATION,
                 bearer(TOKENS.sign(claims())))));
     }
 
@@ -627,12 +639,22 @@ class SecurityFilterChainIntegrationTest {
         }
 
         /**
-         * A route outside {@code /api/v1}, which the chain must refuse.
+         * A route outside {@code /<module>/api/v1}, which the chain must refuse.
          *
          * @return a fixed reply
          */
         @GetMapping(OUTSIDE_PATH)
         String outside() {
+            return PONG;
+        }
+
+        /**
+         * An API route with no module segment, which the chain must refuse.
+         *
+         * @return a fixed reply
+         */
+        @GetMapping(UNPREFIXED_PATH)
+        String unprefixed() {
             return PONG;
         }
     }

@@ -24,7 +24,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 class RefreshCookiesTest {
 
     private static final String COOKIE_NAME = "crateo_refresh";
-    private static final String COOKIE_PATH = "/api/v1/auth";
+    private static final String COOKIE_PATH = "/auth/api/v1/public";
     private static final String OTHER_COOKIE = "theme";
     private static final String TOKEN = "refresh-token-value";
     private static final Duration PAST = Duration.ofMinutes(1);

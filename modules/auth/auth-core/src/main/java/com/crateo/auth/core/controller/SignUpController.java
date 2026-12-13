@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * The client IP is the request's remote address, as for sign-in.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public/sign-up")
 public class SignUpController {
 
     private final SignUpService signUpService;
@@ -38,7 +38,7 @@ public class SignUpController {
      * @param body    the business name, the owner's identity and password
      * @return {@code 202} with no body
      */
-    @PostMapping("/sign-up")
+    @PostMapping
     public ResponseEntity<Void> signUp(HttpServletRequest request, @Valid @RequestBody SignUpReq body) {
         signUpService.signUp(body, request.getRemoteAddr());
         return ResponseEntity.accepted().build();

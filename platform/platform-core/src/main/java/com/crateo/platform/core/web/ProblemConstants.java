@@ -23,6 +23,13 @@ public final class ProblemConstants {
     public static final String MSG_INVALID_VALUE = "is invalid";
     /** Field name reported when an error names no field or parameter. */
     public static final String FIELD_UNNAMED = "request";
+    /** Message of a field whose value names no constant of its enum. */
+    public static final String MSG_ONE_OF = "must be one of %s";
+    public static final String ENUM_NAME_SEPARATOR = ", ";
+    /** Joins nested property names in a field path, e.g. {@code roles[0].role}. */
+    public static final String FIELD_SEPARATOR = ".";
+    /** A list index in a field path, e.g. the {@code [0]} of {@code roles[0].role}. */
+    public static final String INDEX_FORMAT = "[%d]";
 
     /**
      * Not instantiable.

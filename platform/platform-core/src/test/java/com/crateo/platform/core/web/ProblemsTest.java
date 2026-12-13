@@ -26,7 +26,7 @@ import org.springframework.http.ResponseEntity;
 class ProblemsTest {
 
     private static final String DETAIL = "Product already exists";
-    private static final String PATH = "/api/v1/inventory/products";
+    private static final String PATH = "/inventory/api/v1/products";
     private static final String TRACE_ID = "4bf92f3577b34da6a3ce929d0e0e4736";
 
     /**

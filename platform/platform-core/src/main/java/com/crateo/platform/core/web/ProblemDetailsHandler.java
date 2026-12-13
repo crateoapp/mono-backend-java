@@ -3,8 +3,12 @@ package com.crateo.platform.core.web;
 import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INTERNAL_ERROR;
 import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INVALID_REQUEST;
 import static com.crateo.platform.core.web.ProblemConstants.DETAIL_UNREADABLE_BODY;
+import static com.crateo.platform.core.web.ProblemConstants.ENUM_NAME_SEPARATOR;
+import static com.crateo.platform.core.web.ProblemConstants.FIELD_SEPARATOR;
 import static com.crateo.platform.core.web.ProblemConstants.FIELD_UNNAMED;
+import static com.crateo.platform.core.web.ProblemConstants.INDEX_FORMAT;
 import static com.crateo.platform.core.web.ProblemConstants.MSG_INVALID_VALUE;
+import static com.crateo.platform.core.web.ProblemConstants.MSG_ONE_OF;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
@@ -14,9 +18,11 @@ import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Path;
 import jakarta.validation.constraints.NotNull;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.exception.ExceptionUtils;
 import org.jspecify.annotations.Nullable;
@@ -39,6 +45,8 @@ import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 /**
  * Turns every exception that leaves a controller into an RFC 9457 {@code ProblemDetail} with a stable {@code code}
@@ -133,9 +141,8 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
     }
 
     /**
-     * Reports an unreadable request body. When a contract type's guard rejected a value while the JSON was being
-     * read, its {@code CrateoException} is reported as is; otherwise a fixed detail is sent, never the parser's
-     * message.
+     * Reports an unreadable request body. A contract type's guard rejection is reported as is, and an unknown enum
+     * value as a field error listing the allowed values; otherwise a fixed detail is sent, never the parser's message.
      */
     @Override
     protected @Nullable ResponseEntity<Object> handleHttpMessageNotReadable(
@@ -143,6 +150,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
             WebRequest request) {
         ProblemDetail problem = rejectedByGuard(exception)
                 .map(rejected -> Problems.of(rejected.errorCode(), rejected.getMessage()))
+                .or(() -> unknownEnumValue(exception).map(violation -> validationProblem(List.of(violation))))
                 .orElseGet(() -> Problems.of(CommonErrorCode.VALIDATION_FAILED, DETAIL_UNREADABLE_BODY));
         return handleExceptionInternal(exception, problem, headers, status, request);
     }
@@ -177,6 +185,53 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
                 .filter(CrateoException.class::isInstance)
                 .map(CrateoException.class::cast)
                 .findFirst();
+    }
+
+    /**
+     * Returns the violation for a body value that names no constant of its enum, naming the field and the allowed
+     * values but never the rejected value.
+     *
+     * @param exception the unreadable-body exception
+     * @return the violation, or empty when the body failed for another reason
+     */
+    private static Optional<FieldViolation> unknownEnumValue(HttpMessageNotReadableException exception) {
+        return ExceptionUtils.getThrowableList(exception).stream()
+                .filter(InvalidFormatException.class::isInstance)
+                .map(InvalidFormatException.class::cast)
+                .filter(invalid -> Objects.nonNull(invalid.getTargetType()) && invalid.getTargetType().isEnum())
+                .findFirst()
+                .map(invalid -> new FieldViolation(fieldPath(invalid.getPath()),
+                        String.format(MSG_ONE_OF, enumNames(invalid.getTargetType()))));
+    }
+
+    /**
+     * Joins {@code path} into a field path such as {@code roles[0].role}, like Spring's field errors.
+     *
+     * @param path the parser's path to the value
+     * @return the field path, or {@code FIELD_UNNAMED} when the value is the whole body
+     */
+    private static String fieldPath(List<JacksonException.Reference> path) {
+        StringBuilder field = new StringBuilder();
+        for (JacksonException.Reference reference : path) {
+            if (Objects.nonNull(reference.getPropertyName())) {
+                field.append(field.isEmpty() ? StringUtils.EMPTY : FIELD_SEPARATOR).append(reference.getPropertyName());
+            } else {
+                field.append(String.format(INDEX_FORMAT, reference.getIndex()));
+            }
+        }
+        return field.isEmpty() ? FIELD_UNNAMED : field.toString();
+    }
+
+    /**
+     * Lists the constant names of {@code enumType}, comma-separated.
+     *
+     * @param enumType the enum
+     * @return the names, e.g. {@code ACTIVE, DEACTIVATED}
+     */
+    private static String enumNames(Class<?> enumType) {
+        return Arrays.stream(enumType.getEnumConstants())
+                .map(constant -> ((Enum<?>) constant).name())
+                .collect(Collectors.joining(ENUM_NAME_SEPARATOR));
     }
 
     /**
@@ -252,7 +307,7 @@ public class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
      * Returns the request URI path of {@code request}.
      *
      * @param request the current request
-     * @return the path, e.g. {@code /api/v1/inventory/products}
+     * @return the path, e.g. {@code /inventory/api/v1/products}
      */
     private static String requestPath(WebRequest request) {
         return ((ServletWebRequest) request).getRequest().getRequestURI();

@@ -58,8 +58,8 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
  *       token from the {@code Authorization} header, which a browser never adds by itself. The web app's refresh
  *       cookie is {@code SameSite=Strict} and is read only when the request carries {@code X-Crateo-Client: web}, a
  *       header no cross-site form can send and no other origin can add without passing CORS.</li>
- *   <li>The configured public paths are open; the rest of {@code /api/v1/**} needs a valid access token; every other
- *       path is refused, so an endpoint nobody meant to expose stays closed.</li>
+ *   <li>The configured public paths are open; the rest of {@code /<module>/api/v1/**} needs a valid access token;
+ *       every other path is refused, so an endpoint nobody meant to expose stays closed.</li>
  *   <li>Access tokens are RS256 JWTs checked against AuthModule's public keys: signature, issuer, audience and
  *       lifetime, then the Crateo claims and immediate revocation.</li>
  *   <li>An authenticated request then runs as its business, with its user and business in the logging context.</li>
@@ -185,7 +185,7 @@ public class SecurityConfiguration {
     /**
      * Matches any of the public path patterns.
      *
-     * @param patterns the path patterns, e.g. {@code /api/v1/auth/public/**} or {@code /actuator/health/**}
+     * @param patterns the path patterns, e.g. {@code /auth/api/v1/public/**} or {@code /actuator/health/**}
      * @return the matcher
      */
     private static RequestMatcher publicPaths(List<String> patterns) {

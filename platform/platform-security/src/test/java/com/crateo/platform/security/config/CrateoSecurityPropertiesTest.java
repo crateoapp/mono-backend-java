@@ -27,8 +27,8 @@ import org.springframework.context.annotation.Configuration;
  */
 class CrateoSecurityPropertiesTest {
 
-    private static final String JWK_SET_URI = "http://localhost:8090/api/v1/auth/public/.well-known/jwks.json";
-    private static final String PUBLIC_PATH = "/api/v1/auth/public/**";
+    private static final String JWK_SET_URI = "http://localhost:8090/auth/api/v1/public/.well-known/jwks.json";
+    private static final String PUBLIC_PATH = "/*/api/v1/public/**";
     private static final String JWK_SET_URI_PROPERTY = "crateo.security.jwt.jwk-set-uri=";
     private static final String ISSUER_PROPERTY = "crateo.security.jwt.issuer=";
     private static final String AUDIENCE_PROPERTY = "crateo.security.jwt.audience=";

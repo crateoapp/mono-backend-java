@@ -154,18 +154,17 @@ crateo:
     jwt:
       # AuthModule's public keys. In the monolith this is the app itself; after a split, the same path behind the
       # gateway. Keys are fetched on the first request that carries a token, not at startup.
-      jwk-set-uri: ${CRATEO_JWT_JWK_SET_URI:http://localhost:${server.port}/api/v1/auth/public/.well-known/jwks.json}
+      jwk-set-uri: ${CRATEO_JWT_JWK_SET_URI:http://localhost:${server.port}/auth/api/v1/public/.well-known/jwks.json}
       issuer: ${CRATEO_JWT_ISSUER:crateo-auth}
       audience: ${CRATEO_JWT_AUDIENCE:crateo-api}
       clock-skew: ${CRATEO_JWT_CLOCK_SKEW:15s}
       jwk-set-timeout: ${CRATEO_JWT_JWK_SET_TIMEOUT:5s}
     # Open without a token; a token sent here is ignored, so an expired one never blocks sign-in or refresh.
-    # Everything else under /api/v1/** needs a token, and any other path is refused. AuthModule puts every route that
-    # works without a token under /api/v1/auth/public (sign-up, sign-in, refresh, password reset, the JWKS); the rest
-    # of /api/v1/auth (invites, roles, deactivation, switching business) stays protected.
+    # Everything else under /<module>/api/v1/** needs a token, and any other path is refused. Each module puts its
+    # routes that work without a token under /<module>/api/v1/public (AuthModule: sign-up, sign-in, refresh, password
+    # reset, invite acceptance, the JWKS); the rest of the module's routes stay protected.
     public-paths:
-      - /api/v1/auth/public/**
-      - /api/v1/order/share/**
+      - /*/api/v1/public/**
       - /actuator/health/**
     cors:
       # The web app's origins, comma-separated. The mobile app needs none.

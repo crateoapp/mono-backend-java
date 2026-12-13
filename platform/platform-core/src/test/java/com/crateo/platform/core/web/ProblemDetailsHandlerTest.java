@@ -6,6 +6,7 @@ import static com.crateo.platform.core.web.ProblemConstants.DETAIL_INVALID_REQUE
 import static com.crateo.platform.core.web.ProblemConstants.DETAIL_UNREADABLE_BODY;
 import static com.crateo.platform.core.web.ProblemConstants.FIELD_UNNAMED;
 import static com.crateo.platform.core.web.ProblemConstants.MSG_INVALID_VALUE;
+import static com.crateo.platform.core.web.ProblemConstants.MSG_ONE_OF;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_CODE;
 import static com.crateo.platform.core.web.ProblemConstants.PROBLEM_ERRORS;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -48,6 +49,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.mock.http.MockHttpInputMessage;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -62,6 +65,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.ServletWebRequest;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 /**
  * Tests {@code ProblemDetailsHandler} through Spring MVC with a test-only controller that triggers each failure.
@@ -96,6 +100,15 @@ class ProblemDetailsHandlerTest {
     private static final String INVALID_BODY = "{\"name\":\"   \",\"quantity\":0}";
     private static final String SECRET_BODY = "{\"name\":\"" + SECRET_NAME + "\",\"quantity\":0}";
     private static final String MALFORMED_BODY = "{\"name\":";
+    private static final String UNKNOWN_SHADE = "MAUVE";
+    private static final String UNKNOWN_SHADE_JSON = "\"" + UNKNOWN_SHADE + "\"";
+    private static final String UNKNOWN_SHADE_BODY = "{\"items\":[{\"shade\":" + UNKNOWN_SHADE_JSON + "}]}";
+    private static final String TEXT_QUANTITY_BODY = "{\"name\":\"a\",\"quantity\":\"many\"}";
+    private static final String SHADE_FIELD_PATH = "items[0].shade";
+    private static final String SHADE_NAMES = "LIGHT, DARK";
+    private static final String SHADES_PATH = "/test/shades";
+    private static final String SHADE_PATH = "/test/shade";
+    private static final String JSON_FIRST_ERROR_MESSAGE = "$.errors[0].message";
     private static final String BLANK_GUARDED_BODY = "{\"value\":\"   \"}";
     private static final String PLAIN_TEXT = "plain text";
     private static final int MIN_QUANTITY = 1;
@@ -281,6 +294,64 @@ class ProblemDetailsHandlerTest {
     }
 
     /**
+     * Verifies an unknown enum value inside a list is a field error at its indexed path listing the allowed values,
+     * never echoing the rejected value.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unknownEnumValueListsAllowedValues() throws Exception {
+        expectProblem(postJson(SHADES_PATH, UNKNOWN_SHADE_BODY), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_INVALID_REQUEST, SHADES_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(SHADE_FIELD_PATH))
+                .andExpect(jsonPath(JSON_FIRST_ERROR_MESSAGE).value(String.format(MSG_ONE_OF, SHADE_NAMES)))
+                .andExpect(content().string(not(containsString(UNKNOWN_SHADE))));
+    }
+
+    /**
+     * Verifies an unknown enum value that is the whole body is reported against {@code FIELD_UNNAMED}.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unknownEnumBodyIsUnnamed() throws Exception {
+        expectProblem(postJson(SHADE_PATH, UNKNOWN_SHADE_JSON), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_INVALID_REQUEST, SHADE_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(FIELD_UNNAMED));
+    }
+
+    /**
+     * Verifies a badly formatted value of a type other than an enum still gets the fixed unreadable-body detail.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void badNumberGetsFixedDetail() throws Exception {
+        expectProblem(postJson(BODY_PATH, TEXT_QUANTITY_BODY), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_UNREADABLE_BODY, BODY_PATH);
+    }
+
+    /**
+     * Verifies a bad-format error with no target type, which a real request cannot produce, gets the fixed
+     * unreadable-body detail.
+     */
+    @Test
+    void badFormatWithoutTargetTypeGetsFixedDetail() {
+        InvalidFormatException invalid = new InvalidFormatException(null, INTERNAL_MESSAGE, UNKNOWN_SHADE, null);
+        HttpMessageNotReadableException exception = new HttpMessageNotReadableException(INTERNAL_MESSAGE, invalid,
+                new MockHttpInputMessage(new byte[0]));
+        ServletWebRequest request = new ServletWebRequest(
+                new MockHttpServletRequest(HttpMethod.POST.name(), BODY_PATH));
+
+        ResponseEntity<Object> response = new ProblemDetailsHandler().handleHttpMessageNotReadable(exception,
+                new HttpHeaders(), HttpStatus.BAD_REQUEST, request);
+
+        assertThat(response).isNotNull();
+        assertThat(response.getBody()).isInstanceOf(ProblemDetail.class);
+        assertThat(((ProblemDetail) response.getBody()).getDetail()).isEqualTo(DETAIL_UNREADABLE_BODY);
+    }
+
+    /**
      * Verifies a {@code ConstraintViolationException} from a validated service lists the violated properties.
      *
      * @throws Exception when the request fails
@@ -363,7 +434,8 @@ class ProblemDetailsHandlerTest {
             throws NoSuchMethodException {
         MethodParameter parameter = new MethodParameter(
                 TestController.class.getDeclaredMethod(BODY_METHOD, Body.class), 0);
-        ServletWebRequest request = new ServletWebRequest(new MockHttpServletRequest(HttpMethod.POST.name(), BODY_PATH));
+        ServletWebRequest request = new ServletWebRequest(
+                new MockHttpServletRequest(HttpMethod.POST.name(), BODY_PATH));
         return new ProblemDetailsHandler().handleMethodArgumentNotValid(
                 new MethodArgumentNotValidException(parameter, errors), new HttpHeaders(), HttpStatus.BAD_REQUEST,
                 request);
@@ -444,6 +516,27 @@ class ProblemDetailsHandlerTest {
      * @param quantity must be at least one
      */
     record Body(@NotBlank String name, @Min(MIN_QUANTITY) int quantity) {
+    }
+
+    /**
+     * An enum read from a request body.
+     */
+    enum Shade { LIGHT, DARK }
+
+    /**
+     * A list entry holding an enum.
+     *
+     * @param shade the shade
+     */
+    record ShadeItem(Shade shade) {
+    }
+
+    /**
+     * A body with a list of enum-holding entries, for the nested-path case.
+     *
+     * @param items the entries
+     */
+    record Shades(List<ShadeItem> items) {
     }
 
     /**
@@ -535,6 +628,26 @@ class ProblemDetailsHandlerTest {
          */
         @PostMapping(GUARDED_PATH)
         void guarded(@RequestBody Guarded guarded) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts a list of enum-holding entries.
+         *
+         * @param shades the body
+         */
+        @PostMapping(SHADES_PATH)
+        void shades(@RequestBody Shades shades) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts a bare enum as the body.
+         *
+         * @param shade the body
+         */
+        @PostMapping(SHADE_PATH)
+        void shade(@RequestBody Shade shade) {
             /* Never reached with invalid input. */
         }
 

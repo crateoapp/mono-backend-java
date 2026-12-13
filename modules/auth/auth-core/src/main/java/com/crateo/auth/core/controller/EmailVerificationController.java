@@ -20,7 +20,7 @@ import org.springframework.web.bind.annotation.RestController;
  * one. The client IP is the request's remote address, as for sign-in.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public/email")
 public class EmailVerificationController {
 
     private final VerifyEmailService verifyEmailService;
@@ -48,7 +48,7 @@ public class EmailVerificationController {
      * @param body    the token from the link
      * @return {@code 204} with no body
      */
-    @PostMapping("/email/verify")
+    @PostMapping("/verify")
     public ResponseEntity<Void> verify(HttpServletRequest request, @Valid @RequestBody VerifyEmailReq body) {
         verifyEmailService.verify(body.token(), request.getRemoteAddr());
         return ResponseEntity.noContent().build();
@@ -62,7 +62,7 @@ public class EmailVerificationController {
      * @param body    the email
      * @return {@code 202} with when the next link may be asked for as {@code data}
      */
-    @PostMapping("/email/verify/resend")
+    @PostMapping("/verify/resend")
     public ResponseEntity<ApiResult<ResendVerificationRes>> resend(
             HttpServletRequest request,
             @Valid @RequestBody ResendVerificationReq body

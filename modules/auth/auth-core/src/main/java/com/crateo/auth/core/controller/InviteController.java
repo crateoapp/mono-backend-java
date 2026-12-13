@@ -25,7 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
  * request runs in the business's {@code TenantContext} scope, set from the access token.
  */
 @RestController
-@RequestMapping("/api/v1/auth/invites")
+@RequestMapping("/api/v1/invites")
 public class InviteController {
 
     private final InviteService inviteService;

@@ -6,13 +6,6 @@ package com.crateo.auth.core.constant;
  */
 public final class PasswordResetConstants {
 
-    /* ---------- Revocation ---------- */
-    /**
-     * How long the reset waits for Redis to store the user's new authorization version. When Redis is slower, the
-     * user's existing access tokens stay usable until they expire, as when Redis is down.
-     */
-    public static final long AUTH_VERSION_WRITE_TIMEOUT_MILLIS = 500L;
-
     /* ---------- Log-safe descriptions ---------- */
     /** Not a credential: Sonar's {@code S2068} flags it for the word in its name only. */
     @SuppressWarnings("java:S2068")
