@@ -104,6 +104,7 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
 - **Inside `<module>-api`** (`com.crateo.<module>.api`): the ports (`<Module>Api`) and `<Module>ApiConstants` at the root; port records in `dto.command` (`<Verb><Noun>Command`, always with an `idempotencyKey`), `dto.query` (`<Noun>Query`) and `dto.result` (`<Verb><Noun>Result`). Not `Req`/`Res`: those are REST bodies in `-core`.
 - Every service is an interface with an `Impl`, even with one implementation; callers depend on the interface.
 - Records for DTOs, commands, queries and events. No Lombok unless the team decides otherwise.
+- Query parameters go in one DTO bound with `@Valid @ModelAttribute`, never loose `@RequestParam`s. These query DTOs are the one exception to records: they are classes with setters, so a paged list's DTO extends `CursorPageReq` (`platform-core` `web`: `cursor`, `size`, `sortDir`) and adds only its filters. Request bodies stay records.
 - Validate inputs with Jakarta Validation at the API boundary; errors as RFC 9457 `ProblemDetail` with stable error codes.
 - Success bodies use the envelope in `platform-contracts` (`com.crateo.platform.contracts.response`): `ApiResult<T>` (`{"data": …}`) for one value, `ApiPage<T>` (`{"data": […], "page": {"nextCursor", "hasMore"}}`, built from a `CursorPage`) for lists. A `204` has no body. The JWKS endpoint is the only exception, since RFC 7517 fixes its format.
 - Liquibase changelogs at `<module>-core/src/main/resources/db/changelog/<module>/db.changelog-master.yaml`; never edit a merged changeset.

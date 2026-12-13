@@ -42,6 +42,7 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -60,6 +61,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -78,6 +80,9 @@ class ProblemDetailsHandlerTest {
     private static final String MODULE_DOWN_PATH = "/test/module-down";
     private static final String BODY_PATH = "/test/body";
     private static final String PARAM_PATH = "/test/param";
+    private static final String QUERY_PATH = "/test/query";
+    private static final String SORT_DIR_PARAM = "sortDir";
+    private static final String SORT_DIRECTION_NAMES = "ASC, DESC";
     private static final String GUARDED_PATH = "/test/guarded";
     private static final String VIOLATION_PATH = "/test/violation";
     private static final String UNEXPECTED_PATH = "/test/unexpected";
@@ -243,6 +248,78 @@ class ProblemDetailsHandlerTest {
     void fieldErrorWithoutMessageGetsFixedMessage() throws Exception {
         BeanPropertyBindingResult errors = bindingResult();
         errors.addError(new FieldError(OBJECT_NAME, FIELD_NAME, null));
+
+        assertThat(violationsOf(invalidBody(errors)))
+                .containsExactly(new FieldViolation(FIELD_NAME, MSG_INVALID_VALUE));
+    }
+
+    /**
+     * Verifies a query parameter naming no constant of its enum is a field error listing the allowed values, never
+     * echoing the rejected value or the converter's message.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unknownEnumQueryValueListsAllowedValues() throws Exception {
+        expectProblem(mvc.perform(get(QUERY_PATH).param(SORT_DIR_PARAM, UNKNOWN_SHADE)),
+                CommonErrorCode.VALIDATION_FAILED, DETAIL_INVALID_REQUEST, QUERY_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(SORT_DIR_PARAM))
+                .andExpect(jsonPath(JSON_FIRST_ERROR_MESSAGE).value(String.format(MSG_ONE_OF, SORT_DIRECTION_NAMES)))
+                .andExpect(content().string(not(containsString(UNKNOWN_SHADE))));
+    }
+
+    /**
+     * Verifies a query parameter that can't be converted to a number gets {@code MSG_INVALID_VALUE}, never the
+     * rejected value.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void unconvertibleQueryValueGetsFixedMessage() throws Exception {
+        expectProblem(mvc.perform(get(QUERY_PATH).param(SIZE_PARAM, SECRET_NAME)), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_INVALID_REQUEST, QUERY_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(SIZE_PARAM))
+                .andExpect(jsonPath(JSON_FIRST_ERROR_MESSAGE).value(MSG_INVALID_VALUE))
+                .andExpect(content().string(not(containsString(SECRET_NAME))));
+    }
+
+    /**
+     * Verifies a query parameter that breaks its constraint is reported against its field.
+     *
+     * @throws Exception when the request fails
+     */
+    @Test
+    void outOfRangeQueryValueIsNamed() throws Exception {
+        expectProblem(mvc.perform(get(QUERY_PATH).param(SIZE_PARAM, INVALID_SIZE)), CommonErrorCode.VALIDATION_FAILED,
+                DETAIL_INVALID_REQUEST, QUERY_PATH)
+                .andExpect(jsonPath(JSON_FIRST_ERROR_FIELD).value(SIZE_PARAM));
+    }
+
+    /**
+     * Verifies a binding failure that wraps no type mismatch gets {@code MSG_INVALID_VALUE}, not its own message.
+     *
+     * @throws Exception when the test method cannot be found
+     */
+    @Test
+    void bindingFailureWithoutTypeMismatchGetsFixedMessage() throws Exception {
+        BeanPropertyBindingResult errors = bindingResult();
+        errors.addError(new FieldError(OBJECT_NAME, FIELD_NAME, SECRET_NAME, true, null, null, INTERNAL_MESSAGE));
+
+        assertThat(violationsOf(invalidBody(errors)))
+                .containsExactly(new FieldViolation(FIELD_NAME, MSG_INVALID_VALUE));
+    }
+
+    /**
+     * Verifies a type mismatch with no known target type gets {@code MSG_INVALID_VALUE}.
+     *
+     * @throws Exception when the test method cannot be found
+     */
+    @Test
+    void typeMismatchWithoutTargetTypeGetsFixedMessage() throws Exception {
+        FieldError error = new FieldError(OBJECT_NAME, FIELD_NAME, SECRET_NAME, true, null, null, INTERNAL_MESSAGE);
+        error.wrap(new TypeMismatchException(SECRET_NAME, null));
+        BeanPropertyBindingResult errors = bindingResult();
+        errors.addError(error);
 
         assertThat(violationsOf(invalidBody(errors)))
                 .containsExactly(new FieldViolation(FIELD_NAME, MSG_INVALID_VALUE));
@@ -596,6 +673,16 @@ class ProblemDetailsHandlerTest {
          */
         @PostMapping(BODY_PATH)
         void body(@Valid @RequestBody Body body) {
+            /* Never reached with invalid input. */
+        }
+
+        /**
+         * Accepts paging query parameters bound into a validated object.
+         *
+         * @param query the cursor, size and direction
+         */
+        @GetMapping(QUERY_PATH)
+        void query(@Valid @ModelAttribute CursorPageReq query) {
             /* Never reached with invalid input. */
         }
 

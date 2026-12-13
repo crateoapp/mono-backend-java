@@ -1,13 +1,14 @@
 package com.crateo.auth.core.constant;
 
 /**
- * Constants for managing a business's members: changing their status and roles.
+ * Constants for managing a business's members: listing them and changing their status and roles.
  */
 public final class MemberConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_STATUS = "status";
     public static final String FIELD_CHANGED_BY = "changedBy";
+    public static final String FIELD_MEMBER = "member";
 
     /* ---------- Messages ---------- */
     /** The caller named themselves. */
@@ -22,6 +23,12 @@ public final class MemberConstants {
     public static final String MSG_MEMBER_USER_MISSING = "Member %s has no account";
 
     /* ---------- Log-safe text ---------- */
+    /** {@code MemberRow.toString}: the email masked, the names left out. */
+    public static final String MEMBER_ROW_TO_STRING_FORMAT =
+            "MemberRow[membershipId=%s, userId=%s, email=%s, status=%s, joinedAt=%s]";
+    /** {@code MemberRes.toString}: the email masked, the names left out. */
+    public static final String MEMBER_RESPONSE_TO_STRING_FORMAT =
+            "MemberRes[userId=%s, email=%s, status=%s, joinedAt=%s, roles=%s]";
     /** {@code MemberChange.toString}: the client IP left out. */
     public static final String MEMBER_CHANGE_TO_STRING_FORMAT =
             "MemberChange[userId=%s, status=%s, changedBy=%s, businessId=%s]";

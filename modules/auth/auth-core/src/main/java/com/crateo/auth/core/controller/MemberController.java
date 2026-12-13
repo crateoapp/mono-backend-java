@@ -1,10 +1,17 @@
 package com.crateo.auth.core.controller;
 
+import com.crateo.auth.core.dto.request.MemberPageReq;
 import com.crateo.auth.core.dto.request.MemberRolesReq;
 import com.crateo.auth.core.dto.request.MemberStatusReq;
+import com.crateo.auth.core.dto.response.MemberRes;
+import com.crateo.auth.core.model.ListedMember;
 import com.crateo.auth.core.model.MemberChange;
+import com.crateo.auth.core.model.MemberListQuery;
 import com.crateo.auth.core.model.MemberRolesChange;
+import com.crateo.auth.core.service.MemberQueryService;
 import com.crateo.auth.core.service.MemberService;
+import com.crateo.platform.contracts.page.CursorPage;
+import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.security.authentication.CrateoPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -12,6 +19,8 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -28,14 +37,36 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
     private final MemberService memberService;
+    private final MemberQueryService memberQueryService;
 
     /**
      * Creates the controller.
      *
-     * @param memberService changes members' status and roles
+     * @param memberService      changes members' status and roles
+     * @param memberQueryService lists members
      */
-    public MemberController(MemberService memberService) {
+    public MemberController(MemberService memberService, MemberQueryService memberQueryService) {
         this.memberService = memberService;
+        this.memberQueryService = memberQueryService;
+    }
+
+    /**
+     * Lists the business's members a page at a time, newest first unless {@code query.getSortDir()} says otherwise,
+     * each with their roles.
+     *
+     * @param principal the signed-in user and their business
+     * @param query     the cursor, page size, direction and optional status
+     * @return {@code 200} with the page
+     */
+    @GetMapping
+    @PreAuthorize("@authz.can('BUSINESS_MANAGE')")
+    public ResponseEntity<ApiPage<MemberRes>> list(
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @Valid @ModelAttribute MemberPageReq query
+    ) {
+        CursorPage<ListedMember> page = memberQueryService.list(new MemberListQuery(principal.tenant().value(),
+                query.getStatus(), query.pageRequest()));
+        return ResponseEntity.ok(ApiPage.of(page, MemberRes::from));
     }
 
     /**

@@ -2,6 +2,7 @@ package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.entity.MembershipRole;
 import com.crateo.auth.core.model.HeldRole;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -10,8 +11,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Reads and writes {@code MembershipRole} rows in {@code crateo_auth}. {@code findHeld} and {@code deleteByMembership}
- * have no transaction of their own and name the business explicitly; they run in their caller's.
+ * Reads and writes {@code MembershipRole} rows in {@code crateo_auth}. {@code findHeld}, {@code findByMemberships} and
+ * {@code deleteByMembership} have no transaction of their own and name the business explicitly; they run in their
+ * caller's.
  */
 public interface MembershipRoleRepo extends JpaRepository<MembershipRole, UUID> {
 
@@ -27,6 +29,20 @@ public interface MembershipRoleRepo extends JpaRepository<MembershipRole, UUID> 
                 AND m.businessId = :businessId
         """)
     List<HeldRole> findHeld(@Param("userId") UUID userId, @Param("businessId") UUID businessId);
+
+    @Query("""
+            SELECT NEW com.crateo.auth.core.model.HeldRole
+                (r.membershipId, r.locationId, r.role)
+            FROM
+                MembershipRole r
+            WHERE
+                r.membershipId IN :membershipIds
+                AND r.businessId = :businessId
+        """)
+    List<HeldRole> findByMemberships(
+            @Param("businessId") UUID businessId,
+            @Param("membershipIds") Collection<UUID> membershipIds
+    );
 
     @Modifying
     @Query("""

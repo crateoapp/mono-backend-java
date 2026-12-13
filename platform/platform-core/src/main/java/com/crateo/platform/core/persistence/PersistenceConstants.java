@@ -1,9 +1,11 @@
 package com.crateo.platform.core.persistence;
 
+import java.util.UUID;
+
 /**
  * Constants for per-module persistence: the {@code crateo.db} settings and their limits, the JDBC, pool, Liquibase
- * and Hibernate settings each module's wiring uses, the columns and field names every module's tables share, and the
- * module transaction messages.
+ * and Hibernate settings each module's wiring uses, ID cursors, the columns and field names every module's tables
+ * share, and the module transaction messages.
  */
 public final class PersistenceConstants {
 
@@ -41,6 +43,19 @@ public final class PersistenceConstants {
     /** Length of a UUID stored as {@code BINARY(16)}. */
     public static final int UUID_BYTES = 16;
 
+    /* ---------- ID cursors ---------- */
+    /** The entity attribute every ID-paged list sorts by. */
+    public static final String ID_ATTRIBUTE = "id";
+    /** First byte of an ID cursor, recording the direction it was read in. */
+    public static final byte ASC_CURSOR_CODE = 0;
+    public static final byte DESC_CURSOR_CODE = 1;
+    /** Bytes in an ID cursor: the direction byte, then the ID. */
+    public static final int ID_CURSOR_BYTES = 1 + UUID_BYTES;
+    /** Below every UUIDv7 as {@code BINARY(16)} compares, so it bounds the first page from below. */
+    public static final UUID LOWEST_ID = new UUID(0L, 0L);
+    /** Above every UUIDv7 as {@code BINARY(16)} compares, so it bounds the first page from above. */
+    public static final UUID HIGHEST_ID = new UUID(-1L, -1L);
+
     /* ---------- Columns shared by every module's tables ---------- */
     public static final String COLUMN_ID = "id";
     /** The tenant column, first in every tenant table's composite indexes. */
@@ -77,6 +92,8 @@ public final class PersistenceConstants {
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_ID = "id";
     public static final String FIELD_NOW = "now";
+    public static final String FIELD_PAGE_REQUEST = "pageRequest";
+    public static final String FIELD_ID_OF = "idOf";
 
     /**
      * Not instantiable.

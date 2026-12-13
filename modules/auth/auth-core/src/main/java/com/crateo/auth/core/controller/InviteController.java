@@ -1,10 +1,17 @@
 package com.crateo.auth.core.controller;
 
+import com.crateo.auth.core.dto.request.InvitePageReq;
 import com.crateo.auth.core.dto.request.InviteReq;
 import com.crateo.auth.core.dto.response.InviteRes;
+import com.crateo.auth.core.dto.response.InviteSummaryRes;
+import com.crateo.auth.core.model.InviteListQuery;
 import com.crateo.auth.core.model.InviteRevocation;
+import com.crateo.auth.core.model.ListedInvite;
 import com.crateo.auth.core.model.NewInvite;
+import com.crateo.auth.core.service.InviteQueryService;
 import com.crateo.auth.core.service.InviteService;
+import com.crateo.platform.contracts.page.CursorPage;
+import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.contracts.response.ApiResult;
 import com.crateo.platform.security.authentication.CrateoPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
@@ -14,6 +21,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -21,22 +30,44 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Invites to the signed-in user's business, and their withdrawal, for users allowed {@code BUSINESS_MANAGE}. The
- * request runs in the business's {@code TenantContext} scope, set from the access token.
+ * Invites to the signed-in user's business, listing them and their withdrawal, for users allowed
+ * {@code BUSINESS_MANAGE}. The request runs in the business's {@code TenantContext} scope, set from the access token.
  */
 @RestController
 @RequestMapping("/api/v1/invites")
 public class InviteController {
 
     private final InviteService inviteService;
+    private final InviteQueryService inviteQueryService;
 
     /**
      * Creates the controller.
      *
-     * @param inviteService checks and writes invites, and sends their links
+     * @param inviteService      checks and writes invites, and sends their links
+     * @param inviteQueryService lists invites
      */
-    public InviteController(InviteService inviteService) {
+    public InviteController(InviteService inviteService, InviteQueryService inviteQueryService) {
         this.inviteService = inviteService;
+        this.inviteQueryService = inviteQueryService;
+    }
+
+    /**
+     * Lists the business's invites a page at a time, newest first unless {@code query.getSortDir()} says otherwise,
+     * each with its roles.
+     *
+     * @param principal the signed-in user and their business
+     * @param query     the cursor, page size, direction and optional status
+     * @return {@code 200} with the page
+     */
+    @GetMapping
+    @PreAuthorize("@authz.can('BUSINESS_MANAGE')")
+    public ResponseEntity<ApiPage<InviteSummaryRes>> list(
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @Valid @ModelAttribute InvitePageReq query
+    ) {
+        CursorPage<ListedInvite> page = inviteQueryService.list(new InviteListQuery(principal.tenant().value(),
+                query.getStatus(), query.pageRequest()));
+        return ResponseEntity.ok(ApiPage.of(page, InviteSummaryRes::from));
     }
 
     /**
