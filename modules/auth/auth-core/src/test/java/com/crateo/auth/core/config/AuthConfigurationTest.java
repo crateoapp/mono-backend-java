@@ -22,6 +22,7 @@ import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.component.JwtSigner;
 import com.crateo.auth.core.component.SigningKeys;
+import com.crateo.auth.core.controller.AuthController;
 import com.crateo.auth.core.model.IssuedToken;
 import com.crateo.auth.core.model.TokenOwner;
 import com.crateo.auth.core.repo.RefreshTokenRepo;
@@ -29,6 +30,7 @@ import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.web.ModuleRoutePrefix;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
@@ -50,7 +52,8 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 
 /**
- * Unit tests for {@code AuthConfiguration}'s beans: the Argon2 password encoder, the JWT encoder over the active key,
+ * Unit tests for {@code AuthConfiguration}'s beans: the route prefix, the Argon2 password encoder, the JWT encoder
+ * over the active key,
  * the selection-token service, whose decoder accepts only its own audience, issuer and lifetime, and the
  * refresh-token service, whose decoder accepts only its own audience and issuer and leaves expiry to the token's row.
  * Building either token service fails when two of the three audiences are equal.
@@ -70,6 +73,8 @@ class AuthConfigurationTest {
     private static final Duration AFTER_EXPIRY = SELECTION_TTL.plusSeconds(1);
     private static final String OTHER_ISSUER = "https://evil.example";
     private static final TenantId TENANT = TenantId.of(Ids.newId());
+    /** The gateway routes {@code /auth/**} to this module, so the prefix is a contract. */
+    private static final String AUTH_ROUTE_PREFIX = "/auth";
 
     private static RSAKey key;
 
@@ -99,6 +104,17 @@ class AuthConfigurationTest {
         assertThat(hash).startsWith(ARGON2_PREFIX);
         assertThat(passwordEncoder.matches(PASSWORD, hash)).isTrue();
         assertThat(passwordEncoder.matches(WRONG_PASSWORD, hash)).isFalse();
+    }
+
+    /**
+     * Verifies the module's routes are served under {@code /auth}, with the controllers inside the prefixed package.
+     */
+    @Test
+    void routePrefixCoversControllers() {
+        ModuleRoutePrefix moduleRoutePrefix = authConfiguration.authRoutePrefix();
+
+        assertThat(moduleRoutePrefix.prefix()).isEqualTo(AUTH_ROUTE_PREFIX);
+        assertThat(AuthController.class.getPackageName()).startsWith(moduleRoutePrefix.basePackage());
     }
 
     /**

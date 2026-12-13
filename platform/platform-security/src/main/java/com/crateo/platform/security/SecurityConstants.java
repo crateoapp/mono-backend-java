@@ -21,8 +21,11 @@ public final class SecurityConstants {
     public static final String DEFAULT_REVOCATION_TIMEOUT = "250ms";
 
     /* ---------- Routes ---------- */
-    /** Every module's REST routes (AGENTS.md rule 12); anything outside them and the public paths is refused. */
-    public static final String API_PATHS = "/api/v1/**";
+    /**
+     * Every module's REST routes, {@code /<module>/api/v1/**} (AGENTS.md rule 12); anything outside them and the public
+     * paths is refused.
+     */
+    public static final String API_PATHS = "/*/api/v1/**";
 
     /* ---------- Access token (design doc §8) ---------- */
     /** Business ID claim. */

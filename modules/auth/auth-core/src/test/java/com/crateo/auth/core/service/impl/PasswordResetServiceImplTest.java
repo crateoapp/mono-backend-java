@@ -1,6 +1,5 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.AuthTestFixtures.ACCESS_TTL;
 import static com.crateo.auth.core.AuthTestFixtures.AUTH_VERSION;
 import static com.crateo.auth.core.AuthTestFixtures.CLIENT_IP;
 import static com.crateo.auth.core.AuthTestFixtures.CLOCK;
@@ -10,12 +9,7 @@ import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.appUser;
-import static com.crateo.auth.core.AuthTestFixtures.properties;
 import static com.crateo.auth.core.constant.PasswordConstants.DETAIL_SIGN_IN_BUSY;
-import static com.crateo.auth.core.constant.PasswordResetConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
-import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_FORMAT;
-import static com.crateo.platform.core.cache.CacheConstants.CACHE_KEY_PREFIX;
-import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
@@ -30,6 +24,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.api.AuthErrorCode;
+import com.crateo.auth.core.component.AuthVersionStore;
 import com.crateo.auth.core.component.VerificationEmailSender;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
@@ -46,7 +41,6 @@ import com.crateo.auth.core.service.UserCredentialService;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
-import com.crateo.platform.core.cache.CachingTemplateService;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.VerificationErrorCode;
@@ -57,7 +51,6 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
-import org.mockito.Answers;
 import org.mockito.InOrder;
 
 /**
@@ -76,7 +69,6 @@ class PasswordResetServiceImplTest {
     private static final long NEW_AUTH_VERSION = AUTH_VERSION + 1;
     private static final Duration COOLDOWN = Duration.ofSeconds(60);
     private static final Duration COOLDOWN_LEFT = Duration.ofSeconds(42);
-    private static final Duration WRITE_TIMEOUT = Duration.ofMillis(AUTH_VERSION_WRITE_TIMEOUT_MILLIS);
     private static final ResendSlot FREE = new ResendSlot(true, COOLDOWN);
     private static final ResendSlot BUSY = new ResendSlot(false, COOLDOWN_LEFT);
     private static final UsePasswordResetCommand USE_COMMAND = new UsePasswordResetCommand(TOKEN);
@@ -86,19 +78,15 @@ class PasswordResetServiceImplTest {
     private final VerificationApi verificationApi = mock(VerificationApi.class);
     private final RateLimitService rateLimitService = mock(RateLimitService.class);
     private final SecurityAuditService securityAuditService = mock(SecurityAuditService.class);
+    private final AuthVersionStore authVersionStore = mock(AuthVersionStore.class);
     private final UserCredentialService userCredentialService = mock(UserCredentialService.class);
-    /** Real {@code getKey}, so the key under test is the one {@code AuthVersionCheck} reads. */
-    private final CachingTemplateService cachingTemplateService =
-            mock(CachingTemplateService.class, Answers.CALLS_REAL_METHODS);
     private final PasswordEncoderService passwordEncoderService = mock(PasswordEncoderService.class);
     private final VerificationEmailSender verificationEmailSender = mock(VerificationEmailSender.class);
     private final PasswordResetServiceImpl passwordResetService = new PasswordResetServiceImpl(CLOCK, appUserRepo,
-            properties(), verificationApi, rateLimitService, securityAuditService, userCredentialService,
-            cachingTemplateService, passwordEncoderService, verificationEmailSender);
+            verificationApi, authVersionStore, rateLimitService, securityAuditService, userCredentialService,
+            passwordEncoderService, verificationEmailSender);
 
     private final UUID userId = Ids.newId();
-    private final String authVersionKey = String.format(CACHE_KEY_FORMAT, CACHE_KEY_PREFIX,
-            String.format(AUTH_VERSION_KEY_FORMAT, userId));
     private final AppUserModel user = appUser(userId, null);
 
     /**
@@ -168,44 +156,25 @@ class PasswordResetServiceImplTest {
     }
 
     /**
-     * Verifies a confirmation hashes the password before using the token, changes it in the system scope, then has
-     * Redis raise the user's authorization version for one access-token lifetime, forgets the email's sign-in
-     * failures, and is audited as {@code SUCCESS}.
+     * Verifies a confirmation hashes the password before using the token, changes it in the system scope, then raises
+     * the user's authorization version, forgets the email's sign-in failures, and is audited as {@code SUCCESS}.
      */
     @Test
     void confirmChangesPasswordThenRevokesTokens() {
         stubAcceptedToken();
-        when(cachingTemplateService.setIfGreater(NEW_AUTH_VERSION, authVersionKey, ACCESS_TTL, WRITE_TIMEOUT))
-                .thenReturn(true);
 
         passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD);
 
         InOrder order = inOrder(rateLimitService, passwordEncoderService, verificationApi, userCredentialService,
-                cachingTemplateService, securityAuditService);
+                authVersionStore, securityAuditService);
         order.verify(rateLimitService).requireIpAllowed(RateLimitScope.PASSWORD_RESET_CONFIRM, CLIENT_IP);
         order.verify(passwordEncoderService).hash(NEW_PASSWORD);
         order.verify(verificationApi).usePasswordReset(USE_COMMAND);
         order.verify(userCredentialService).changePassword(userId, PASSWORD_HASH);
-        order.verify(cachingTemplateService).setIfGreater(NEW_AUTH_VERSION, authVersionKey, ACCESS_TTL, WRITE_TIMEOUT);
+        order.verify(authVersionStore).raise(userId, NEW_AUTH_VERSION);
         order.verify(rateLimitService).clearFailures(EMAIL);
         order.verify(securityAuditService)
                 .audit(new AuditEntry(AuditAction.RESET_PASSWORD, AuditOutcome.SUCCESS, userId, null, CLIENT_IP));
-    }
-
-    /**
-     * Verifies a failed Redis write is not thrown: the password is already changed, so the failures are still
-     * forgotten and the reset audited as {@code SUCCESS}.
-     */
-    @Test
-    void confirmSucceedsWhenRedisWriteFails() {
-        stubAcceptedToken();
-        when(cachingTemplateService.setIfGreater(NEW_AUTH_VERSION, authVersionKey, ACCESS_TTL, WRITE_TIMEOUT))
-                .thenReturn(false);
-
-        passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD);
-
-        verify(rateLimitService).clearFailures(EMAIL);
-        verifyResetAudit(AuditOutcome.SUCCESS, userId);
     }
 
     /**
@@ -225,7 +194,7 @@ class PasswordResetServiceImplTest {
         assertThat(catchThrowable(() -> passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD)))
                 .isSameAs(refused);
         verifyResetAudit(AuditOutcome.VERIFICATION_TOKEN_INVALID, null);
-        verifyNoInteractions(userCredentialService, cachingTemplateService);
+        verifyNoInteractions(userCredentialService, authVersionStore);
     }
 
     /**
@@ -239,7 +208,7 @@ class PasswordResetServiceImplTest {
 
         assertThat(catchThrowable(() -> passwordResetService.confirmReset(CLIENT_IP, TOKEN, NEW_PASSWORD)))
                 .isSameAs(unavailable);
-        verifyNoInteractions(userCredentialService, cachingTemplateService, securityAuditService);
+        verifyNoInteractions(userCredentialService, authVersionStore, securityAuditService);
     }
 
     /**

@@ -42,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
  * trusted proxy ({@code server.forward-headers-strategy: native}). Success bodies are wrapped in {@code ApiResult}.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public")
 public class AuthController {
 
     private final SignInService signInService;

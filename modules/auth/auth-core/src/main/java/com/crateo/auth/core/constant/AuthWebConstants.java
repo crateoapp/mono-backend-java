@@ -5,7 +5,7 @@ package com.crateo.auth.core.constant;
  * are not here: controllers write them on their mappings.
  *
  * <p>The default refresh-cookie path is hardcoded on purpose (Sonar {@code S1075}): it is the public auth route
- * prefix, fixed by AGENTS.md rule 12 ({@code /api/v1/<module>/**}), not a per-environment setting.
+ * prefix, fixed by AGENTS.md rule 12 ({@code /<module>/api/v1/**}), not a per-environment setting.
  */
 @SuppressWarnings("java:S1075")
 public final class AuthWebConstants {
@@ -16,7 +16,7 @@ public final class AuthWebConstants {
      * Where the browser sends the refresh cookie: the public auth routes, so it reaches refresh and sign-out and no
      * other API. Must stay the prefix of {@code AuthController}'s mapping.
      */
-    public static final String DEFAULT_REFRESH_COOKIE_PATH = "/api/v1/auth/public";
+    public static final String DEFAULT_REFRESH_COOKIE_PATH = "/auth/api/v1/public";
     public static final String DEFAULT_REFRESH_COOKIE_SECURE = "true";
     public static final String SAME_SITE_STRICT = "Strict";
     /** {@code X-Crateo-Client} value of the web app, which gets its refresh token in the cookie, not the body. */

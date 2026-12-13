@@ -1,10 +1,7 @@
 package com.crateo.auth.core.service.impl;
 
-import static com.crateo.auth.core.constant.PasswordResetConstants.AUTH_VERSION_WRITE_TIMEOUT_MILLIS;
-import static com.crateo.platform.security.SecurityConstants.AUTH_VERSION_KEY_FORMAT;
-
+import com.crateo.auth.core.component.AuthVersionStore;
 import com.crateo.auth.core.component.VerificationEmailSender;
-import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.enums.RateLimitScope;
@@ -20,18 +17,14 @@ import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.auth.core.service.UserCredentialService;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.error.CrateoException;
-import com.crateo.platform.core.cache.CachingTemplateService;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.VerificationApi;
 import com.crateo.verification.api.VerificationErrorCode;
 import com.crateo.verification.api.dto.command.UsePasswordResetCommand;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -41,17 +34,13 @@ import org.springframework.stereotype.Service;
 @Service
 public class PasswordResetServiceImpl implements PasswordResetService {
 
-    private static final Logger log = LoggerFactory.getLogger(PasswordResetServiceImpl.class);
-    private static final Duration AUTH_VERSION_WRITE_TIMEOUT = Duration.ofMillis(AUTH_VERSION_WRITE_TIMEOUT_MILLIS);
-
     private final Clock clock;
     private final AppUserRepo appUserRepo;
-    private final AuthProperties properties;
     private final VerificationApi verificationApi;
+    private final AuthVersionStore authVersionStore;
     private final RateLimitService rateLimitService;
     private final SecurityAuditService securityAuditService;
     private final UserCredentialService userCredentialService;
-    private final CachingTemplateService cachingTemplateService;
     private final PasswordEncoderService passwordEncoderService;
     private final VerificationEmailSender verificationEmailSender;
 
@@ -60,35 +49,32 @@ public class PasswordResetServiceImpl implements PasswordResetService {
      *
      * @param clock                   the clock that dates the next allowed email
      * @param appUserRepo             finds the user by email
-     * @param properties              the access-token lifetime, for how long Redis keeps the authorization version
      * @param verificationApi         checks and uses the reset token
+     * @param authVersionStore        refuses the user's older access tokens
      * @param rateLimitService        the IP limits, the per-email cooldown and the sign-in failures
      * @param securityAuditService    the security audit log
      * @param userCredentialService   stores the new password and signs the user out
-     * @param cachingTemplateService  holds the authorization version in Redis
      * @param passwordEncoderService  hashes the new password
      * @param verificationEmailSender sends the link in the background
      */
     public PasswordResetServiceImpl(
             Clock clock,
             AppUserRepo appUserRepo,
-            AuthProperties properties,
             VerificationApi verificationApi,
+            AuthVersionStore authVersionStore,
             RateLimitService rateLimitService,
             SecurityAuditService securityAuditService,
             UserCredentialService userCredentialService,
-            CachingTemplateService cachingTemplateService,
             PasswordEncoderService passwordEncoderService,
             VerificationEmailSender verificationEmailSender
     ) {
         this.clock = clock;
         this.appUserRepo = appUserRepo;
-        this.properties = properties;
         this.verificationApi = verificationApi;
+        this.authVersionStore = authVersionStore;
         this.rateLimitService = rateLimitService;
         this.securityAuditService = securityAuditService;
         this.userCredentialService = userCredentialService;
-        this.cachingTemplateService = cachingTemplateService;
         this.passwordEncoderService = passwordEncoderService;
         this.verificationEmailSender = verificationEmailSender;
     }
@@ -111,7 +97,7 @@ public class PasswordResetServiceImpl implements PasswordResetService {
         UUID userId = useToken(token, clientIp);
         PasswordChange change =
                 TenantContext.callAsSystem(() -> userCredentialService.changePassword(userId, passwordHash));
-        revokeAccessTokens(userId, change.authVersion());
+        authVersionStore.raise(userId, change.authVersion());
         rateLimitService.clearFailures(change.email());
         TenantContext.runAsSystem(() -> audit(AuditAction.RESET_PASSWORD, AuditOutcome.SUCCESS, userId, clientIp));
     }
@@ -152,24 +138,6 @@ public class PasswordResetServiceImpl implements PasswordResetService {
                         AuditOutcome.VERIFICATION_TOKEN_INVALID, null, clientIp));
             }
             throw e;
-        }
-    }
-
-    /**
-     * Has Redis hold {@code authVersion} as {@code userId}'s authorization version for one access-token lifetime, so
-     * every access token issued before is refused; after that, they have all expired. Only ever raises the stored
-     * version, so a slower, older write can't undo a newer one. A failure is logged, not thrown: the password is
-     * already changed.
-     *
-     * @param userId      the user
-     * @param authVersion the version after the change
-     */
-    private void revokeAccessTokens(UUID userId, long authVersion) {
-        String key = cachingTemplateService.getKey(String.format(AUTH_VERSION_KEY_FORMAT, userId));
-        Duration ttl = properties.tokens().accessTtl();
-        if (!cachingTemplateService.setIfGreater(authVersion, key, ttl, AUTH_VERSION_WRITE_TIMEOUT)) {
-            log.warn("Could not store authorization version {} of user {}: older access tokens work until they expire",
-                    authVersion, userId);
         }
     }
 

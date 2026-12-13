@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Inspecting and accepting invites from their link, open without an access token.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public/invites")
 public class InviteAcceptController {
 
     private final InviteAcceptService inviteAcceptService;
@@ -40,7 +40,7 @@ public class InviteAcceptController {
      * @param body    the token from the link
      * @return {@code 200} with the invite's details, or {@code valid=false}, as {@code data}
      */
-    @PostMapping("/invites/inspect")
+    @PostMapping("/inspect")
     public ResponseEntity<ApiResult<InviteInspectionRes>> inspect(
             HttpServletRequest request,
             @Valid @RequestBody InspectInviteReq body
@@ -58,7 +58,7 @@ public class InviteAcceptController {
      * @param body    the token from the link and, for a new account, the names and password
      * @return {@code 200} with the joined business as {@code data}
      */
-    @PostMapping("/invites/accept")
+    @PostMapping("/accept")
     public ResponseEntity<ApiResult<AcceptInviteRes>> accept(
             HttpServletRequest request,
             @Valid @RequestBody AcceptInviteReq body

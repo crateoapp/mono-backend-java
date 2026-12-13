@@ -75,5 +75,14 @@ public enum AuditOutcome {
     MEMBER_DEACTIVATED,
 
     /** The invite to accept or revoke wasn't a pending invite of the business. */
-    INVITE_NOT_PENDING
+    INVITE_NOT_PENDING,
+
+    /** A user tried to deactivate themselves; nothing changed. */
+    SELF_DEACTIVATION,
+
+    /** The member to deactivate is the business's only active owner; nothing changed. */
+    LAST_OWNER,
+
+    /** The user isn't a member of the business. */
+    MEMBER_NOT_FOUND
 }

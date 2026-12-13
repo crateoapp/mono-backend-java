@@ -91,7 +91,7 @@ public final class Problems {
      * {@code traceId} when tracing has put one in the logging context.
      *
      * @param problem     the problem to complete
-     * @param requestPath the request URI path, e.g. {@code /api/v1/inventory/products}
+     * @param requestPath the request URI path, e.g. {@code /inventory/api/v1/products}
      * @return the response with the problem as its body and the problem's status
      */
     public static ResponseEntity<ProblemDetail> respond(@NotNull ProblemDetail problem, @NotNull String requestPath) {

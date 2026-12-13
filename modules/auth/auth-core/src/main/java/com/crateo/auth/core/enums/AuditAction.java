@@ -42,5 +42,11 @@ public enum AuditAction {
     ACCEPT_INVITE,
 
     /** Withdrawing a pending invite. */
-    REVOKE_INVITE
+    REVOKE_INVITE,
+
+    /** Taking a member's access to the business away. */
+    DEACTIVATE_MEMBER,
+
+    /** Giving a deactivated member their access back. */
+    REACTIVATE_MEMBER
 }

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Every module validates access tokens against it.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public/.well-known")
 public class JwksController {
 
     private final SigningKeys signingKeys;
@@ -35,7 +35,7 @@ public class JwksController {
      *
      * @return the JWK set as JSON
      */
-    @GetMapping("/.well-known/jwks.json")
+    @GetMapping("/jwks.json")
     public ResponseEntity<Map<String, Object>> jwks() {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.maxAge(Duration.ofSeconds(JWKS_CACHE_SECONDS)).cachePublic())

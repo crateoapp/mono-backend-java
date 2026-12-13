@@ -41,6 +41,13 @@ public final class TokenConstants {
     /** {@code IssuedToken.toString} format: the expiry, never the token. */
     public static final String ISSUED_TOKEN_TO_STRING_FORMAT = "IssuedToken[value=****, expiresAt=%s]";
 
+    /* ---------- Revocation ---------- */
+    /**
+     * How long a write of a user's new authorization version waits for Redis. When Redis is slower, the user's
+     * existing access tokens stay usable until they expire, as when Redis is down.
+     */
+    public static final long AUTH_VERSION_WRITE_TIMEOUT_MILLIS = 500L;
+
     /* ---------- Refresh tokens ---------- */
     /**
      * Longest refresh token accepted. An RS256 refresh JWT is about 700 characters with a 2048-bit key and about 1,050

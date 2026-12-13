@@ -5,6 +5,7 @@ import static com.crateo.auth.core.AuthTestFixtures.NOW;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
 import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,6 +18,8 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,13 +30,18 @@ import org.junit.jupiter.api.Test;
 /**
  * Runs {@code MembershipRepo}'s queries against the real auth schema: grants of only {@code ACTIVE} memberships of
  * the given user, with at least one role, across every business in the system scope and only one business in that
- * business's tenant scope; and the status of an email's membership in one business.
+ * business's tenant scope; the status of an email's or user's membership in one business; the owner lock; and the
+ * status change.
  */
 @Tag(INTEGRATION)
 class MembershipRepoIntegrationTest {
 
     private static final String OTHER_EMAIL = "someone.else@example.com";
     private static final String UNKNOWN_EMAIL = "nobody@example.com";
+    private static final String CLERK_EMAIL = "clerk@example.com";
+    private static final int ONE_ROW = 1;
+    private static final Instant LATER = NOW.plus(Duration.ofSeconds(1));
+    private static final String DEACTIVATED = MembershipStatus.DEACTIVATED.name();
     private static final String DEACTIVATE_JPQL = "UPDATE Membership m SET m.status = :status WHERE m.id = :id";
     private static final String PARAM_STATUS = "status";
     private static final String PARAM_ID = "id";
@@ -132,6 +140,64 @@ class MembershipRepoIntegrationTest {
     }
 
     /**
+     * {@code lockByRole} returns only the business's active memberships holding the role: not a deactivated owner, a
+     * member with another role, or another business's owner.
+     */
+    @Test
+    void lockByRoleReadsOnlyActiveHolders() {
+        UUID clerkId = Ids.newId();
+        moduleDatabase.persist(new AppUser(clerkId, NOW, identity(CLERK_EMAIL), PASSWORD_HASH));
+        UUID ownerMembershipId = saveMembership(userId, businessId);
+        saveRole(ownerMembershipId, businessId, ALL_LOCATIONS_ID, Role.OWNER);
+        UUID goneOwnerId = saveMembership(otherUserId, businessId);
+        saveRole(goneOwnerId, businessId, ALL_LOCATIONS_ID, Role.OWNER);
+        deactivate(goneOwnerId);
+        saveRole(saveMembership(clerkId, businessId), businessId, locationId, Role.SALES);
+        saveRole(saveMembership(clerkId, otherBusinessId), otherBusinessId, ALL_LOCATIONS_ID, Role.OWNER);
+
+        List<UUID> owners = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> membershipRepo.lockByRole(Role.OWNER.name(), ACTIVE, businessId).stream()
+                        .map(Membership::getId)
+                        .toList());
+
+        assertThat(owners).containsExactly(ownerMembershipId);
+    }
+
+    /**
+     * {@code changeStatus} changes the business's membership only from the given status, bumping its update time and
+     * version, and leaves it alone for another business or once the status moved on.
+     */
+    @Test
+    void changeStatusMovesOnlyMatchingMembership() {
+        UUID membershipId = saveMembership(userId, businessId);
+
+        int otherBusiness = changeStatus(otherBusinessId, ACTIVE, DEACTIVATED);
+        int deactivated = changeStatus(businessId, ACTIVE, DEACTIVATED);
+        int again = changeStatus(businessId, ACTIVE, DEACTIVATED);
+
+        assertThat(otherBusiness).isEqualTo(NO_ROWS_CHANGED);
+        assertThat(deactivated).isEqualTo(ONE_ROW);
+        assertThat(again).isEqualTo(NO_ROWS_CHANGED);
+        Membership membership = moduleDatabase.inTransaction(() -> membershipRepo.findById(membershipId).orElseThrow());
+        assertThat(membership.getStatus()).isEqualTo(MembershipStatus.DEACTIVATED);
+        assertThat(membership.getUpdatedAt()).isEqualTo(LATER);
+        assertThat(membership.getVersion()).isOne();
+    }
+
+    /**
+     * {@code findStatus} reads the user's status in the business, and is empty for a non-member.
+     */
+    @Test
+    void findStatusReadsMembersStatus() {
+        deactivate(saveMembership(userId, businessId));
+
+        assertThat(moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> membershipRepo.findStatus(userId, businessId))).contains(DEACTIVATED);
+        assertThat(moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> membershipRepo.findStatus(otherUserId, businessId))).isEmpty();
+    }
+
+    /**
      * The saved membership and role read back through the entities with every column as written.
      */
     @Test
@@ -185,7 +251,21 @@ class MembershipRepoIntegrationTest {
     }
 
     /**
-     * Sets membership {@code membershipId} to {@code DEACTIVATED}; no entity method does this yet.
+     * Runs {@code changeStatus} of {@code userId} in {@code business} from {@code from} to {@code to} at
+     * {@code LATER}, in the business's tenant scope as {@code MemberRecordService} calls it.
+     *
+     * @param business the business
+     * @param from     the status to change from
+     * @param to       the new status
+     * @return the rows changed
+     */
+    private int changeStatus(UUID business, String from, String to) {
+        return moduleDatabase.inTransaction(TenantId.of(business),
+                () -> membershipRepo.changeStatus(to, LATER, from, userId, business));
+    }
+
+    /**
+     * Sets membership {@code membershipId} to {@code DEACTIVATED} directly, so a test can set up a deactivated member.
      *
      * @param membershipId the membership
      */

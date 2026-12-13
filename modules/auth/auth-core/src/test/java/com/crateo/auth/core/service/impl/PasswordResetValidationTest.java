@@ -6,7 +6,6 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
-import static com.crateo.auth.core.AuthTestFixtures.properties;
 import static com.crateo.auth.core.constant.PasswordConstants.MAX_PASSWORD_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_TOKEN_LENGTH;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -109,8 +108,7 @@ class PasswordResetValidationTest {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(PasswordResetService.class, () -> new PasswordResetServiceImpl(CLOCK, appUserRepo,
-                        properties(), verificationApi, rateLimitService, mock(), mock(), mock(),
-                        passwordEncoderService, mock()))
+                        verificationApi, mock(), rateLimitService, mock(), mock(), passwordEncoderService, mock()))
                 .withBean(UserCredentialService.class,
                         () -> new UserCredentialServiceImpl(CLOCK, appUserRepo, refreshTokenRepo))
                 .withBean(VerificationEmailSender.class, () -> new VerificationEmailSender(verificationApi));

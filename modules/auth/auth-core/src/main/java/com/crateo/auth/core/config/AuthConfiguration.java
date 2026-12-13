@@ -1,5 +1,7 @@
 package com.crateo.auth.core.config;
 
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_CORE_PACKAGE;
+import static com.crateo.auth.core.constant.AuthConstants.AUTH_MODULE;
 import static com.crateo.auth.core.constant.PasswordConstants.ARGON2_ENCODER_ID;
 import static com.crateo.auth.core.constant.PasswordConstants.HASH_BYTES;
 import static com.crateo.auth.core.constant.PasswordConstants.SALT_BYTES;
@@ -12,6 +14,7 @@ import com.crateo.auth.core.service.RefreshTokenService;
 import com.crateo.auth.core.service.SelectionTokenService;
 import com.crateo.auth.core.service.impl.RefreshTokenServiceImpl;
 import com.crateo.auth.core.service.impl.SelectionTokenServiceImpl;
+import com.crateo.platform.core.web.ModuleRoutePrefix;
 import com.crateo.platform.security.authentication.JwtValidators;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -33,8 +36,8 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
 /**
- * Wires AuthModule's token and password beans: the Argon2id password encoder, the JWT encoder that signs with the
- * active key, and the business-selection and refresh token services.
+ * Wires AuthModule's route prefix and its token and password beans: the Argon2id password encoder, the JWT encoder
+ * that signs with the active key, and the business-selection and refresh token services.
  *
  * <p>The selection and refresh tokens' decoders are deliberately not beans: {@code platform-security} injects the one
  * {@code JwtDecoder} by type to check access tokens, and a second one would break that wiring.
@@ -42,6 +45,16 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(AuthProperties.class)
 public class AuthConfiguration {
+
+    /**
+     * Serves AuthModule's controllers under {@code /auth}.
+     *
+     * @return the route prefix
+     */
+    @Bean
+    ModuleRoutePrefix authRoutePrefix() {
+        return new ModuleRoutePrefix(AUTH_MODULE, AUTH_CORE_PACKAGE);
+    }
 
     /**
      * Creates the password encoder: Argon2id at an OWASP-recommended cost (memory, iterations, parallelism from

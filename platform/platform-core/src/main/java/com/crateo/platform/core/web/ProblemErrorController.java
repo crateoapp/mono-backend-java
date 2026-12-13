@@ -82,7 +82,7 @@ public class ProblemErrorController implements ErrorController {
      * recorded none.
      *
      * @param request the error dispatch
-     * @return the path, e.g. {@code /api/v1/auth/public/sign-in}
+     * @return the path, e.g. {@code /auth/api/v1/public/sign-in}
      */
     private static String originalPath(HttpServletRequest request) {
         return attribute(request, RequestDispatcher.ERROR_REQUEST_URI, String.class)

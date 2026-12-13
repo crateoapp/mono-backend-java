@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
  * client IP is the request's remote address, as for sign-in.
  */
 @RestController
-@RequestMapping("/api/v1/auth/public")
+@RequestMapping("/api/v1/public/password/reset")
 public class PasswordResetController {
 
     private final PasswordResetService passwordResetService;
@@ -41,7 +41,7 @@ public class PasswordResetController {
      * @param body    the email
      * @return {@code 202} with when the next link may be asked for as {@code data}
      */
-    @PostMapping("/password/reset")
+    @PostMapping
     public ResponseEntity<ApiResult<PasswordResetRes>> requestReset(
             HttpServletRequest request,
             @Valid @RequestBody PasswordResetReq body
@@ -58,7 +58,7 @@ public class PasswordResetController {
      * @param body    the token from the link and the new password
      * @return {@code 204} with no body
      */
-    @PostMapping("/password/reset/confirm")
+    @PostMapping("/confirm")
     public ResponseEntity<Void> confirmReset(
             HttpServletRequest request,
             @Valid @RequestBody ConfirmPasswordResetReq body
