@@ -1,9 +1,9 @@
 package com.crateo.auth.core.controller;
 
-import com.crateo.auth.core.dto.request.ConfirmPasswordResetReq;
-import com.crateo.auth.core.dto.request.PasswordResetReq;
-import com.crateo.auth.core.dto.response.PasswordResetRes;
-import com.crateo.auth.core.service.PasswordResetService;
+import com.crateo.auth.core.dto.request.password.ConfirmPasswordResetReq;
+import com.crateo.auth.core.dto.request.password.PasswordResetReq;
+import com.crateo.auth.core.dto.response.password.PasswordResetRes;
+import com.crateo.auth.core.service.password.PasswordResetService;
 import com.crateo.platform.contracts.response.ApiResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;

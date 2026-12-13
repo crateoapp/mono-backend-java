@@ -1,12 +1,12 @@
 package com.crateo.auth.core.config;
 
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
-import static com.crateo.auth.core.constant.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_MAX_POOL_SIZE;
-import static com.crateo.auth.core.constant.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_QUEUE_CAPACITY;
-import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.security.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_CORE_POOL_SIZE;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_MAX_POOL_SIZE;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.DEFAULT_SIGN_UP_EXECUTOR_QUEUE_CAPACITY;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.SIGN_UP_EXECUTOR_THREAD_PREFIX;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 

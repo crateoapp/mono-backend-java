@@ -1,6 +1,6 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.UserConstants.TABLE_MEMBERSHIP;
+import static com.crateo.auth.core.constant.user.UserConstants.TABLE_MEMBERSHIP;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;

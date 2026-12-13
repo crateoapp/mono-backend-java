@@ -2,9 +2,9 @@ package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.entity.AppUser;
-import com.crateo.auth.core.model.AppUserModel;
-import com.crateo.auth.core.model.PasswordChange;
-import com.crateo.auth.core.model.SessionUser;
+import com.crateo.auth.core.model.password.PasswordChange;
+import com.crateo.auth.core.model.session.SessionUser;
+import com.crateo.auth.core.model.user.AppUserModel;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,7 +26,7 @@ import org.springframework.data.repository.query.Param;
 public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.AppUserModel
+            SELECT NEW com.crateo.auth.core.model.user.AppUserModel
                 (u.id, u.passwordHash, u.authVersion, u.firstName, u.lastName, u.otherNames, u.email,
                 u.emailVerifiedAt)
             FROM
@@ -59,7 +59,7 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
     @AuthTransactional(readOnly = true)
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.SessionUser
+            SELECT NEW com.crateo.auth.core.model.session.SessionUser
                 (u.authVersion, u.firstName, u.lastName, u.otherNames, u.email)
             FROM
                 AppUser u
@@ -129,7 +129,7 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
     );
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.PasswordChange
+            SELECT NEW com.crateo.auth.core.model.password.PasswordChange
                 (u.email, u.authVersion)
             FROM
                 AppUser u

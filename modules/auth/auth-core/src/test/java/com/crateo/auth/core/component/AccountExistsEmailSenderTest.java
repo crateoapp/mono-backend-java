@@ -5,7 +5,7 @@ import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL_SETTING;
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_FIRST_NAME;
 import static com.crateo.notification.api.NotificationApiConstants.PARAM_SIGN_IN_URL;
 import static org.assertj.core.api.Assertions.assertThat;

@@ -3,7 +3,7 @@ package com.crateo.auth.core.component;
 import static com.crateo.auth.core.constant.AuthWebConstants.SAME_SITE_STRICT;
 
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.auth.core.model.IssuedToken;
+import com.crateo.auth.core.model.session.IssuedToken;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;

@@ -1,11 +1,11 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.SignUpConstants.COLUMN_BUSINESS_NAME;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_NAME;
-import static com.crateo.auth.core.constant.SignUpConstants.TABLE_SIGN_UP;
-import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.COLUMN_BUSINESS_NAME;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.TABLE_SIGN_UP;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
+import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_NAME;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
+import static com.crateo.platform.contracts.Constants.MAX_BUSINESS_NAME_LENGTH;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ATTEMPTS;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;

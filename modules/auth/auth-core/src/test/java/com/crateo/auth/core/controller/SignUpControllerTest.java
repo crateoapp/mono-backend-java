@@ -10,8 +10,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
-import com.crateo.auth.core.dto.request.SignUpReq;
-import com.crateo.auth.core.service.SignUpService;
+import com.crateo.auth.core.dto.request.signup.SignUpReq;
+import com.crateo.auth.core.service.signup.SignUpService;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

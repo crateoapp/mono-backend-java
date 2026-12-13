@@ -1,7 +1,7 @@
 package com.crateo.auth.core.controller;
 
 import static com.crateo.auth.core.constant.AuthWebConstants.JWKS_CACHE_SECONDS;
-import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
+import static com.crateo.auth.core.constant.session.TokenConstants.MIN_RSA_KEY_BITS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;

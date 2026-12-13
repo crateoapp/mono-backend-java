@@ -13,10 +13,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import com.crateo.auth.core.entity.AppUser;
-import com.crateo.auth.core.model.AppUserModel;
-import com.crateo.auth.core.model.PasswordChange;
-import com.crateo.auth.core.model.SessionUser;
-import com.crateo.auth.core.model.UserIdentity;
+import com.crateo.auth.core.model.password.PasswordChange;
+import com.crateo.auth.core.model.session.SessionUser;
+import com.crateo.auth.core.model.user.AppUserModel;
+import com.crateo.auth.core.model.user.UserIdentity;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;

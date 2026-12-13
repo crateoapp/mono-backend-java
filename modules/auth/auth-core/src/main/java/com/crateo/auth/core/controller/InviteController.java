@@ -1,15 +1,15 @@
 package com.crateo.auth.core.controller;
 
-import com.crateo.auth.core.dto.request.InvitePageReq;
-import com.crateo.auth.core.dto.request.InviteReq;
-import com.crateo.auth.core.dto.response.InviteRes;
-import com.crateo.auth.core.dto.response.InviteSummaryRes;
-import com.crateo.auth.core.model.InviteListQuery;
-import com.crateo.auth.core.model.InviteRevocation;
-import com.crateo.auth.core.model.ListedInvite;
-import com.crateo.auth.core.model.NewInvite;
-import com.crateo.auth.core.service.InviteQueryService;
-import com.crateo.auth.core.service.InviteService;
+import com.crateo.auth.core.dto.request.invite.InvitePageReq;
+import com.crateo.auth.core.dto.request.invite.InviteReq;
+import com.crateo.auth.core.dto.response.invite.InviteRes;
+import com.crateo.auth.core.dto.response.invite.InviteSummaryRes;
+import com.crateo.auth.core.model.invite.InviteListQuery;
+import com.crateo.auth.core.model.invite.InviteRevocation;
+import com.crateo.auth.core.model.invite.ListedInvite;
+import com.crateo.auth.core.model.invite.NewInvite;
+import com.crateo.auth.core.service.invite.InviteQueryService;
+import com.crateo.auth.core.service.invite.InviteService;
 import com.crateo.platform.contracts.page.CursorPage;
 import com.crateo.platform.contracts.response.ApiPage;
 import com.crateo.platform.contracts.response.ApiResult;

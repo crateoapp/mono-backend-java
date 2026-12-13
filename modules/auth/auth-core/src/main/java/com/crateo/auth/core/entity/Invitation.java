@@ -1,9 +1,9 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.InviteConstants.COLUMN_INVITED_BY;
-import static com.crateo.auth.core.constant.InviteConstants.FIELD_INVITED_BY;
-import static com.crateo.auth.core.constant.InviteConstants.TABLE_INVITATION;
-import static com.crateo.auth.core.constant.UserConstants.COLUMN_EMAIL;
+import static com.crateo.auth.core.constant.invite.InviteConstants.COLUMN_INVITED_BY;
+import static com.crateo.auth.core.constant.invite.InviteConstants.FIELD_INVITED_BY;
+import static com.crateo.auth.core.constant.invite.InviteConstants.TABLE_INVITATION;
+import static com.crateo.auth.core.constant.user.UserConstants.COLUMN_EMAIL;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;

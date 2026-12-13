@@ -1,14 +1,14 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.TokenConstants.EMPTY;
-import static com.crateo.auth.core.constant.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
-import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_INVALID_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_NO_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_WEAK_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.PEM_ARMOR;
-import static com.crateo.auth.core.constant.TokenConstants.RSA_ALGORITHM;
+import static com.crateo.auth.core.constant.session.TokenConstants.EMPTY;
+import static com.crateo.auth.core.constant.session.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
+import static com.crateo.auth.core.constant.session.TokenConstants.MIN_RSA_KEY_BITS;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_INVALID_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_NO_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_WEAK_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.PEM_ARMOR;
+import static com.crateo.auth.core.constant.session.TokenConstants.RSA_ALGORITHM;
 
 import com.crateo.auth.core.config.AuthProperties.SigningKey;
 import com.crateo.auth.core.config.AuthProperties;

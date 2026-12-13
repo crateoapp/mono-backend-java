@@ -3,8 +3,8 @@ package com.crateo.auth.core.config;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL;
 import static com.crateo.auth.core.AuthTestFixtures.SIGN_IN_URL_SETTING;
 import static com.crateo.auth.core.AuthTestFixtures.boundProperties;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.DEFAULT_RESEND_COOLDOWN;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.MIN_RESEND_COOLDOWN_SECONDS;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.DEFAULT_RESEND_COOLDOWN;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.MIN_RESEND_COOLDOWN_SECONDS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;

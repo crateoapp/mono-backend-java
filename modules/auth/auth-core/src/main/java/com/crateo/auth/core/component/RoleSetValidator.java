@@ -1,12 +1,12 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.RoleConstants.BUSINESS_WIDE_ROLES;
-import static com.crateo.auth.core.constant.RoleConstants.DETAIL_BUSINESS_WIDE_ROLE_ALONE;
-import static com.crateo.auth.core.constant.RoleConstants.DETAIL_DUPLICATE_LOCATION;
-import static com.crateo.auth.core.constant.RoleConstants.DETAIL_LOCATION_REQUIRED;
-import static com.crateo.auth.core.constant.RoleConstants.DETAIL_UNKNOWN_LOCATIONS;
+import static com.crateo.auth.core.constant.role.RoleConstants.BUSINESS_WIDE_ROLES;
+import static com.crateo.auth.core.constant.role.RoleConstants.DETAIL_BUSINESS_WIDE_ROLE_ALONE;
+import static com.crateo.auth.core.constant.role.RoleConstants.DETAIL_DUPLICATE_LOCATION;
+import static com.crateo.auth.core.constant.role.RoleConstants.DETAIL_LOCATION_REQUIRED;
+import static com.crateo.auth.core.constant.role.RoleConstants.DETAIL_UNKNOWN_LOCATIONS;
 
-import com.crateo.auth.core.dto.request.RoleReq;
+import com.crateo.auth.core.dto.request.role.RoleReq;
 import com.crateo.inventory.api.InventoryQueryApi;
 import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.platform.contracts.error.CommonErrorCode;

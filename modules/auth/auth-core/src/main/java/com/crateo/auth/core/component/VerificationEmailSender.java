@@ -1,6 +1,6 @@
 package com.crateo.auth.core.component;
 
-import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
 
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;

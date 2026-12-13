@@ -8,15 +8,15 @@ import static com.crateo.auth.core.AuthTestFixtures.OTHER_NAMES;
 import static com.crateo.auth.core.AuthTestFixtures.PASSWORD_HASH;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
 import static com.crateo.auth.core.AuthTestFixtures.identity;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_IDENTITY;
-import static com.crateo.auth.core.constant.UserConstants.FIELD_PASSWORD_HASH;
+import static com.crateo.auth.core.constant.user.UserConstants.FIELD_IDENTITY;
+import static com.crateo.auth.core.constant.user.UserConstants.FIELD_PASSWORD_HASH;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.auth.core.model.UserIdentity;
+import com.crateo.auth.core.model.user.UserIdentity;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Instant;
 import java.util.UUID;

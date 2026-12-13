@@ -1,13 +1,13 @@
 package com.crateo.auth.core.config;
 
-import static com.crateo.auth.core.constant.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
-import static com.crateo.auth.core.constant.AuditConstants.AUTH_AUDIT_EXECUTOR;
 import static com.crateo.auth.core.constant.AuthConstants.AUTH_ENTITY_MANAGER_FACTORY;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
-import static com.crateo.auth.core.constant.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
-import static com.crateo.auth.core.constant.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
-import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_EXECUTOR_THREAD_PREFIX;
-import static com.crateo.auth.core.constant.SignUpConstants.SIGN_UP_RECOVERY_JOB_NAME;
+import static com.crateo.auth.core.constant.security.AuditConstants.AUDIT_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.security.AuditConstants.AUTH_AUDIT_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.AUTH_RESEND_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.EmailVerificationConstants.RESEND_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.AUTH_SIGN_UP_EXECUTOR;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.SIGN_UP_EXECUTOR_THREAD_PREFIX;
+import static com.crateo.auth.core.constant.signup.SignUpConstants.SIGN_UP_RECOVERY_JOB_NAME;
 
 import java.util.concurrent.RejectedExecutionHandler;
 import org.slf4j.Logger;

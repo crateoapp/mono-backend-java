@@ -1,13 +1,13 @@
 package com.crateo.auth.core.entity;
 
-import static com.crateo.auth.core.constant.AuditConstants.COLUMN_ACTION;
-import static com.crateo.auth.core.constant.AuditConstants.COLUMN_CLIENT_IP;
-import static com.crateo.auth.core.constant.AuditConstants.COLUMN_CLIENT_IP_PURGE_AT;
-import static com.crateo.auth.core.constant.AuditConstants.COLUMN_OUTCOME;
-import static com.crateo.auth.core.constant.AuditConstants.FIELD_ENTRY;
-import static com.crateo.auth.core.constant.AuditConstants.FIELD_IP_RETENTION;
-import static com.crateo.auth.core.constant.AuditConstants.MAX_CLIENT_IP_LENGTH;
-import static com.crateo.auth.core.constant.AuditConstants.TABLE_SECURITY_AUDIT_EVENT;
+import static com.crateo.auth.core.constant.security.AuditConstants.COLUMN_ACTION;
+import static com.crateo.auth.core.constant.security.AuditConstants.COLUMN_CLIENT_IP;
+import static com.crateo.auth.core.constant.security.AuditConstants.COLUMN_CLIENT_IP_PURGE_AT;
+import static com.crateo.auth.core.constant.security.AuditConstants.COLUMN_OUTCOME;
+import static com.crateo.auth.core.constant.security.AuditConstants.FIELD_ENTRY;
+import static com.crateo.auth.core.constant.security.AuditConstants.FIELD_IP_RETENTION;
+import static com.crateo.auth.core.constant.security.AuditConstants.MAX_CLIENT_IP_LENGTH;
+import static com.crateo.auth.core.constant.security.AuditConstants.TABLE_SECURITY_AUDIT_EVENT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
@@ -18,7 +18,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NO
 
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
-import com.crateo.auth.core.model.AuditEntry;
+import com.crateo.auth.core.model.security.AuditEntry;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;

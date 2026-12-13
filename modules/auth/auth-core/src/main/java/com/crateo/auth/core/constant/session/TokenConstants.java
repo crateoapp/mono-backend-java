@@ -1,0 +1,83 @@
+package com.crateo.auth.core.constant.session;
+
+
+import java.util.regex.Pattern;
+
+/**
+ * Constants for tokens: the token settings' defaults and limits, the signing keys, the refresh-token table and its
+ * queries, and the token messages and field names.
+ */
+public final class TokenConstants {
+
+    /* ---------- Settings (crateo.auth.tokens.*, crateo.auth.keys.*) ---------- */
+    /** {@code @DefaultValue} takes text, so the defaults are kept as strings. Design doc §8: 15 minutes. */
+    public static final String DEFAULT_ACCESS_TOKEN_TTL = "15m";
+    /** Design doc §8: 30 days, rotated on every use. */
+    public static final String DEFAULT_REFRESH_TOKEN_TTL = "30d";
+    /** How long a user with several businesses has to pick one after signing in. */
+    public static final String DEFAULT_SELECTION_TOKEN_TTL = "5m";
+    /** A refresh token reused this soon after its rotation is a client retry, not theft: refused, family kept. */
+    public static final String DEFAULT_REFRESH_REUSE_GRACE = "10s";
+    /** Audience of selection tokens; differs from the API's, so one can never pass as an access token. */
+    public static final String DEFAULT_SELECTION_AUDIENCE = "crateo-business-selection";
+    /** Audience of refresh tokens; differs from the other two, so a refresh token passes as neither. */
+    public static final String DEFAULT_REFRESH_AUDIENCE = "crateo-refresh";
+    public static final String DEFAULT_EPHEMERAL_KEY = "false";
+    public static final long MIN_TOKEN_TTL_SECONDS = 1L;
+
+    /* ---------- Signing keys ---------- */
+    public static final String RSA_ALGORITHM = "RSA";
+    /** Smallest RSA key accepted for RS256 (NIST SP 800-57 minimum through 2030). */
+    public static final int MIN_RSA_KEY_BITS = 2048;
+    /** PEM armour and whitespace, including the literal {@code \n} an environment variable may carry. */
+    public static final Pattern PEM_ARMOR = Pattern.compile("-----(?:BEGIN|END) PRIVATE KEY-----|\\\\n|\\s");
+    public static final String EPHEMERAL_KEY_ID_FORMAT = "ephemeral-%s";
+    public static final String EMPTY = "";
+    /** {@code SigningKey.toString} format: the key ID, never the key. */
+    public static final String SIGNING_KEY_TO_STRING_FORMAT = "SigningKey[id=%s, privateKey=****]";
+
+    /* ---------- Access and selection tokens ---------- */
+    public static final String TOKEN_TYPE_BEARER = "Bearer";
+    /** {@code IssuedToken.toString} format: the expiry, never the token. */
+    public static final String ISSUED_TOKEN_TO_STRING_FORMAT = "IssuedToken[value=****, expiresAt=%s]";
+
+    /* ---------- Revocation ---------- */
+    /**
+     * How long a write of a user's new authorization version waits for Redis. When Redis is slower, the user's
+     * existing access tokens stay usable until they expire, as when Redis is down.
+     */
+    public static final long AUTH_VERSION_WRITE_TIMEOUT_MILLIS = 500L;
+
+    /* ---------- Refresh tokens ---------- */
+    /**
+     * Longest refresh token accepted. An RS256 refresh JWT is about 700 characters with a 2048-bit key and about 1,050
+     * with a 4096-bit one; anything longer is refused before it is decoded or hashed.
+     */
+    public static final int MAX_REFRESH_TOKEN_LENGTH = 2048;
+    public static final String TABLE_REFRESH_TOKEN = "refresh_token";
+    public static final String COLUMN_FAMILY_ID = "family_id";
+    public static final String COLUMN_ROTATED_AT = "rotated_at";
+
+    /* ---------- Messages ---------- */
+    public static final String MSG_NO_SIGNING_KEY = "No signing key is configured: set crateo.auth.keys.signing, or "
+            + "crateo.auth.keys.ephemeral=true for local runs and tests";
+    public static final String MSG_INVALID_SIGNING_KEY = "Signing key %s is not a PKCS#8 PEM RSA private key";
+    public static final String MSG_WEAK_SIGNING_KEY = "Signing key %s has %d bits; at least %d are required";
+    public static final String MSG_DUPLICATE_SIGNING_KEY = "More than one signing key is named %s";
+    public static final String MSG_SAME_AUDIENCE =
+            "The access-token, business-selection and refresh audiences must all differ; got %s, %s and %s";
+    public static final String MSG_ACCESS_OWNER_MISMATCH =
+            "Session access of user %s in business %s does not belong to the refresh token's owner";
+    /** Client-visible detail of {@code AUTH_INVALID_REFRESH_TOKEN}. */
+    public static final String DETAIL_INVALID_REFRESH_TOKEN = "Your session has ended; sign in again";
+
+    /* ---------- Field names used in validation messages ---------- */
+    public static final String FIELD_FAMILY_ID = "familyId";
+    public static final String FIELD_GRACE = "grace";
+
+    /**
+     * Not instantiable.
+     */
+    private TokenConstants() {
+    }
+}

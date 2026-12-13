@@ -7,8 +7,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.auth.core.model.AppUserModel;
-import com.crateo.auth.core.model.UserIdentity;
+import com.crateo.auth.core.model.user.AppUserModel;
+import com.crateo.auth.core.model.user.UserIdentity;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.error.ErrorCode;

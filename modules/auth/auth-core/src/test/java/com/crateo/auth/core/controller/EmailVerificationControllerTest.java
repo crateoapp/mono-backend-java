@@ -8,11 +8,11 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.crateo.auth.core.dto.request.ResendVerificationReq;
-import com.crateo.auth.core.dto.request.VerifyEmailReq;
-import com.crateo.auth.core.dto.response.ResendVerificationRes;
-import com.crateo.auth.core.service.VerificationResendService;
-import com.crateo.auth.core.service.VerifyEmailService;
+import com.crateo.auth.core.dto.request.signup.ResendVerificationReq;
+import com.crateo.auth.core.dto.request.signup.VerifyEmailReq;
+import com.crateo.auth.core.dto.response.signup.ResendVerificationRes;
+import com.crateo.auth.core.service.signup.VerificationResendService;
+import com.crateo.auth.core.service.signup.VerifyEmailService;
 import com.crateo.platform.contracts.response.ApiResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

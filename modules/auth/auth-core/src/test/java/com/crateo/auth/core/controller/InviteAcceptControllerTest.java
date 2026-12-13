@@ -11,12 +11,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.crateo.auth.core.dto.request.AcceptInviteReq;
-import com.crateo.auth.core.dto.request.InspectInviteReq;
-import com.crateo.auth.core.dto.response.AcceptInviteRes;
-import com.crateo.auth.core.dto.response.InviteInspectionRes;
-import com.crateo.auth.core.model.InviteInspection;
-import com.crateo.auth.core.service.InviteAcceptService;
+import com.crateo.auth.core.dto.request.invite.AcceptInviteReq;
+import com.crateo.auth.core.dto.request.invite.InspectInviteReq;
+import com.crateo.auth.core.dto.response.invite.AcceptInviteRes;
+import com.crateo.auth.core.dto.response.invite.InviteInspectionRes;
+import com.crateo.auth.core.model.invite.InviteInspection;
+import com.crateo.auth.core.service.invite.InviteAcceptService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.response.ApiResult;
 import java.util.Optional;

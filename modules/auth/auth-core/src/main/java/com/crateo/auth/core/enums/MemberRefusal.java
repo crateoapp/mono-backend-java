@@ -1,7 +1,7 @@
 package com.crateo.auth.core.enums;
 
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_ALREADY_MEMBER;
-import static com.crateo.auth.core.constant.InviteConstants.DETAIL_MEMBER_DEACTIVATED;
+import static com.crateo.auth.core.constant.invite.InviteConstants.DETAIL_ALREADY_MEMBER;
+import static com.crateo.auth.core.constant.invite.InviteConstants.DETAIL_MEMBER_DEACTIVATED;
 
 import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;

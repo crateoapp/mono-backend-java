@@ -1,27 +1,27 @@
 package com.crateo.auth.core.component;
 
 import static com.crateo.auth.core.AuthTestFixtures.pem;
-import static com.crateo.auth.core.constant.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
-import static com.crateo.auth.core.constant.TokenConstants.MIN_RSA_KEY_BITS;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_INVALID_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_NO_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.MSG_WEAK_SIGNING_KEY;
-import static com.crateo.auth.core.constant.TokenConstants.RSA_ALGORITHM;
+import static com.crateo.auth.core.constant.session.TokenConstants.EPHEMERAL_KEY_ID_FORMAT;
+import static com.crateo.auth.core.constant.session.TokenConstants.MIN_RSA_KEY_BITS;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_DUPLICATE_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_INVALID_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_NO_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.MSG_WEAK_SIGNING_KEY;
+import static com.crateo.auth.core.constant.session.TokenConstants.RSA_ALGORITHM;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.config.AuthProperties.SigningKey;
+import com.crateo.auth.core.config.AuthProperties;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.jwk.JWK;
 import com.nimbusds.jose.jwk.KeyUse;
 import com.nimbusds.jose.jwk.RSAKey;
 import java.security.GeneralSecurityException;
-import java.security.KeyPair;
 import java.security.KeyFactory;
+import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
 import java.security.interfaces.RSAPrivateCrtKey;

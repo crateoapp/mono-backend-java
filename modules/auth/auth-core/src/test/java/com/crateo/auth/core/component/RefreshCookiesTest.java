@@ -9,7 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.config.AuthProperties;
-import com.crateo.auth.core.model.IssuedToken;
+import com.crateo.auth.core.model.session.IssuedToken;
 import jakarta.servlet.http.Cookie;
 import java.time.Duration;
 import org.apache.commons.lang3.StringUtils;

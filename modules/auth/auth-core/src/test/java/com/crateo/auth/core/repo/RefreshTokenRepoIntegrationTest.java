@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.RefreshToken;
-import com.crateo.auth.core.model.TokenOwner;
+import com.crateo.auth.core.model.session.TokenOwner;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.util.Sha256;

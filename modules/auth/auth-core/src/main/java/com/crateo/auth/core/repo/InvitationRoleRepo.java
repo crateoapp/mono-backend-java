@@ -1,8 +1,8 @@
 package com.crateo.auth.core.repo;
 
 import com.crateo.auth.core.entity.InvitationRole;
-import com.crateo.auth.core.model.InviteRoleRow;
-import com.crateo.auth.core.model.InvitedRole;
+import com.crateo.auth.core.model.invite.InviteRoleRow;
+import com.crateo.auth.core.model.invite.InvitedRole;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
@@ -17,7 +17,7 @@ import org.springframework.data.repository.query.Param;
 public interface InvitationRoleRepo extends JpaRepository<InvitationRole, UUID> {
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.InvitedRole
+            SELECT NEW com.crateo.auth.core.model.invite.InvitedRole
                 (r.locationId, r.role)
             FROM
                 InvitationRole r
@@ -27,7 +27,7 @@ public interface InvitationRoleRepo extends JpaRepository<InvitationRole, UUID> 
     List<InvitedRole> findByInvitationId(@Param("invitationId") UUID invitationId);
 
     @Query("""
-            SELECT NEW com.crateo.auth.core.model.InviteRoleRow
+            SELECT NEW com.crateo.auth.core.model.invite.InviteRoleRow
                 (r.invitationId, r.locationId, r.role)
             FROM
                 InvitationRole r
