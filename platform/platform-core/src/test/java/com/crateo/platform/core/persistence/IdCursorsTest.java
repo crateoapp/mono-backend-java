@@ -117,7 +117,8 @@ class IdCursorsTest {
      */
     @Test
     void refusesNonBase64Cursor() {
-        assertThatThrownBy(() -> IdCursors.bounds(request(NOT_BASE64, SortDirection.DESC)))
+        CursorPageRequest request = request(NOT_BASE64, SortDirection.DESC);
+        assertThatThrownBy(() -> IdCursors.bounds(request))
                 .isInstanceOf(CrateoException.class)
                 .hasMessage(String.format(MSG_INVALID_FORMAT, FIELD_CURSOR))
                 .hasCauseInstanceOf(IllegalArgumentException.class);

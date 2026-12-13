@@ -1,11 +1,11 @@
 package com.crateo.customer.core.config;
 
+import static com.crateo.customer.api.CustomerApiConstants.CUSTOMER_MODULE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_COMMAND_IDEMPOTENCY;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_CORE_PACKAGE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_DATA_SOURCE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_ENTITY_MANAGER_FACTORY;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_LIQUIBASE;
-import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_MODULE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_OUTBOX_WRITER;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_PROCESSED_EVENTS;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_TRANSACTION_MANAGER;

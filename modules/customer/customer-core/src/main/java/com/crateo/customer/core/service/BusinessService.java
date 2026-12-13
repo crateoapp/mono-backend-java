@@ -3,15 +3,18 @@ package com.crateo.customer.core.service;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.core.model.BusinessSettingsChange;
+import com.crateo.customer.core.model.StoredBusinessSettings;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import java.util.UUID;
 import org.jspecify.annotations.NonNull;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Creates and reads businesses, the tenants.
+ * Creates and reads businesses, the tenants, and reads and saves their settings.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -46,4 +49,31 @@ public interface BusinessService {
      */
     @NonNull
     BusinessResult get(@NotNull @Valid BusinessQuery query);
+
+    /**
+     * Reads the settings of business {@code businessId} in a read-only {@code @CustomerTransactional} transaction, one
+     * query. The caller must already run in that business's {@code TenantContext}.
+     *
+     * @param businessId the business
+     * @return its settings and their version
+     * @throws ConstraintViolationException when {@code businessId} is null
+     * @throws CrateoException              with {@code COMMON_NOT_FOUND} when no such business exists
+     */
+    @NonNull
+    StoredBusinessSettings getSettings(@NotNull UUID businessId);
+
+    /**
+     * Saves {@code change.settings()} in one {@code @CustomerTransactional} transaction, only if the stored settings
+     * are still at {@code change.version()}: the row moves to the next version with {@code change.updatedBy()}, and a
+     * {@code BusinessProfileChanged} event at that version goes to the outbox in the same transaction. The caller must
+     * already run in that business's {@code TenantContext}.
+     *
+     * @param change the business, the version read, the user and the new settings
+     * @return the saved settings at their new version
+     * @throws ConstraintViolationException when {@code change} is null or invalid
+     * @throws CrateoException              with {@code COMMON_CONFLICT} when the settings changed since
+     *                                      {@code change.version()}, or the business does not exist
+     */
+    @NonNull
+    StoredBusinessSettings updateSettings(@NotNull @Valid BusinessSettingsChange change);
 }

@@ -4,6 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
+import com.crateo.customer.core.dto.request.AddressReq;
+import com.crateo.customer.core.dto.request.BusinessSettingsReq;
+import com.crateo.customer.core.model.BusinessAddress;
+import com.crateo.customer.core.model.BusinessSettings;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
@@ -14,14 +18,28 @@ import java.time.ZoneOffset;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 /**
- * Shared values and helpers for CustomerModule's tests: a fixed clock, a business name, and an assertion for
- * {@code CrateoException} validation failures.
+ * Shared values and helpers for CustomerModule's tests: a fixed clock, a business name, a full set of business
+ * settings, and an assertion for {@code CrateoException} validation failures.
  */
 public final class CustomerTestFixtures {
 
     public static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
     public static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     public static final String BUSINESS_NAME = "Okafor Distribution";
+    public static final String LEGAL_NAME = "Okafor Distribution Limited";
+    public static final String TIN = "12345678-0001";
+    public static final String INVOICE_PREFIX = "OKD-24";
+    public static final String LINE1 = "12 Creek Road";
+    public static final String LINE2 = "Block C";
+    public static final String CITY = "Apapa";
+    public static final String REGION = "Lagos";
+    public static final String POSTAL_CODE = "102272";
+    public static final String COUNTRY_CODE = "NG";
+    public static final long VERSION = 3L;
+    public static final BusinessAddress ADDRESS =
+            new BusinessAddress(LINE1, LINE2, CITY, REGION, POSTAL_CODE, COUNTRY_CODE);
+    public static final BusinessSettings SETTINGS =
+            new BusinessSettings(BUSINESS_NAME, LEGAL_NAME, TIN, true, INVOICE_PREFIX, ADDRESS);
 
     /**
      * Not instantiable.
@@ -37,6 +55,24 @@ public final class CustomerTestFixtures {
      */
     public static CreateBusinessCommand createBusinessCommand(String name) {
         return new CreateBusinessCommand(IdempotencyKey.of(Ids.newId()), Ids.newId(), name, Ids.newId());
+    }
+
+    /**
+     * Builds the address request matching {@code ADDRESS}.
+     *
+     * @return the request
+     */
+    public static AddressReq addressReq() {
+        return new AddressReq(LINE1, LINE2, CITY, REGION, POSTAL_CODE, COUNTRY_CODE);
+    }
+
+    /**
+     * Builds the settings request matching {@code SETTINGS} at {@code VERSION}.
+     *
+     * @return the request
+     */
+    public static BusinessSettingsReq settingsReq() {
+        return new BusinessSettingsReq(VERSION, BUSINESS_NAME, LEGAL_NAME, TIN, true, INVOICE_PREFIX, addressReq());
     }
 
     /**

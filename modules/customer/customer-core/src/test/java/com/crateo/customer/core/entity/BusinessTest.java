@@ -5,6 +5,7 @@ import static com.crateo.customer.core.CustomerTestFixtures.BUSINESS_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.NOW;
 import static com.crateo.customer.core.CustomerTestFixtures.assertValidationFailure;
 import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_CURRENCY;
+import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_INVOICE_PREFIX;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
@@ -49,6 +50,27 @@ class BusinessTest {
         assertThat(business.getUpdatedAt()).isEqualTo(NOW);
         assertThat(business.getVersion()).isEqualTo(NEW_VERSION);
         assertThat(business.isNew()).isTrue();
+    }
+
+    /**
+     * Verifies a new business has the default settings: invoice prefix {@code DEFAULT_INVOICE_PREFIX}, not
+     * VAT-registered, and no legal name, TIN, address or last editor.
+     */
+    @Test
+    void startsWithDefaultSettings() {
+        Business business = new Business(ID, NOW, CREATED_BY, DEFAULT_CURRENCY, BUSINESS_NAME);
+
+        assertThat(business.getInvoicePrefix()).isEqualTo(DEFAULT_INVOICE_PREFIX);
+        assertThat(business.isVatRegistered()).isFalse();
+        assertThat(business.getLegalName()).isNull();
+        assertThat(business.getTin()).isNull();
+        assertThat(business.getAddressLine1()).isNull();
+        assertThat(business.getAddressLine2()).isNull();
+        assertThat(business.getCity()).isNull();
+        assertThat(business.getRegion()).isNull();
+        assertThat(business.getPostalCode()).isNull();
+        assertThat(business.getCountryCode()).isNull();
+        assertThat(business.getUpdatedBy()).isNull();
     }
 
     /**

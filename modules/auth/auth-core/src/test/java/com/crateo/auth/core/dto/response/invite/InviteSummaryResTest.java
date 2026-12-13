@@ -55,7 +55,7 @@ class InviteSummaryResTest {
         List<RoleRes> roles = List.of(new RoleRes(Ids.newId(), Role.SALES));
         InviteSummaryRes invite = new InviteSummaryRes(inviteId, EMAIL, InvitationStatus.PENDING, inviter, NOW, roles);
 
-        assertThat(inviter.toString()).isEqualTo(String.format(INVITER_RESPONSE_TO_STRING_FORMAT, userId));
+        assertThat(inviter.toString()).hasToString(String.format(INVITER_RESPONSE_TO_STRING_FORMAT, userId));
         assertThat(invite.toString())
                 .isEqualTo(String.format(INVITE_SUMMARY_RESPONSE_TO_STRING_FORMAT, inviteId, Emails.mask(EMAIL),
                         InvitationStatus.PENDING, inviter, NOW, roles))

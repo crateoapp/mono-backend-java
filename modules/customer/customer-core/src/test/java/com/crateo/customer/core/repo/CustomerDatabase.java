@@ -1,7 +1,7 @@
 package com.crateo.customer.core.repo;
 
+import static com.crateo.customer.api.CustomerApiConstants.CUSTOMER_MODULE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_CORE_PACKAGE;
-import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_MODULE;
 
 import com.crateo.customer.core.entity.Business;
 import com.crateo.platform.test.persistence.ModuleDatabase;

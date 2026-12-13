@@ -4,6 +4,7 @@ import com.crateo.ai.core.AiConstants;
 import com.crateo.ai.core.persistence.AiTransactional;
 import com.crateo.auth.core.config.AuthTransactional;
 import com.crateo.auth.core.constant.AuthConstants;
+import com.crateo.customer.api.CustomerApiConstants;
 import com.crateo.customer.core.config.CustomerTransactional;
 import com.crateo.customer.core.constant.CustomerConstants;
 import com.crateo.inventory.core.config.InventoryTransactional;
@@ -60,7 +61,7 @@ public record ModuleWiring(
                     AuthConstants.AUTH_ENTITY_MANAGER_FACTORY, AuthConstants.AUTH_TRANSACTION_MANAGER,
                     AuthTransactional.class, AuthConstants.AUTH_OUTBOX_WRITER, null,
                     AuthConstants.AUTH_COMMAND_IDEMPOTENCY),
-            new ModuleWiring(CustomerConstants.CUSTOMER_MODULE, CustomerConstants.CUSTOMER_DATA_SOURCE,
+            new ModuleWiring(CustomerApiConstants.CUSTOMER_MODULE, CustomerConstants.CUSTOMER_DATA_SOURCE,
                     CustomerConstants.CUSTOMER_LIQUIBASE, CustomerConstants.CUSTOMER_ENTITY_MANAGER_FACTORY,
                     CustomerConstants.CUSTOMER_TRANSACTION_MANAGER, CustomerTransactional.class,
                     CustomerConstants.CUSTOMER_OUTBOX_WRITER, CustomerConstants.CUSTOMER_PROCESSED_EVENTS,
