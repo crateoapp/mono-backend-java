@@ -13,20 +13,24 @@ import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.Invitation;
 import com.crateo.auth.core.entity.InvitationRole;
 import com.crateo.auth.core.enums.InvitationStatus;
+import com.crateo.auth.core.model.InvitedRole;
+import com.crateo.auth.core.model.PendingInvite;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Runs {@code InvitationRepo}'s replace of a pending invite against the real auth schema, in the business's tenant
- * scope as {@code InviteRecordService} calls it, and reads saved invites and their roles back.
+ * Runs {@code InvitationRepo}'s updates and pending lookup, and {@code InvitationRoleRepo}'s role projection, against
+ * the real auth schema in the scope each caller uses, and reads saved invites and their roles back.
  */
 @Tag(INTEGRATION)
 class InvitationRepoIntegrationTest {
@@ -38,6 +42,7 @@ class InvitationRepoIntegrationTest {
 
     private final ModuleDatabase moduleDatabase = AuthDatabase.get();
     private final InvitationRepo invitationRepo = moduleDatabase.repository(InvitationRepo.class);
+    private final InvitationRoleRepo invitationRoleRepo = moduleDatabase.repository(InvitationRoleRepo.class);
 
     private final UUID invitedBy = Ids.newId();
     private final UUID businessId = Ids.newId();
@@ -77,6 +82,64 @@ class InvitationRepoIntegrationTest {
     }
 
     /**
+     * {@code changeStatus} changes the business's invite only from the given status, bumping its update time and
+     * version, and leaves it alone for another business or once the status moved on.
+     */
+    @Test
+    void changeStatusMovesOnlyMatchingInvite() {
+        UUID inviteId = saveInvite(EMAIL, businessId);
+        Instant later = NOW.plus(STEP);
+
+        int otherBusiness = revoke(inviteId, otherBusinessId, later);
+        int revoked = revoke(inviteId, businessId, later);
+        int again = revoke(inviteId, businessId, later.plus(STEP));
+
+        assertThat(otherBusiness).isEqualTo(NO_ROWS_CHANGED);
+        assertThat(revoked).isEqualTo(ONE_ROW);
+        assertThat(again).isEqualTo(NO_ROWS_CHANGED);
+        Invitation invitation = read(inviteId);
+        assertThat(invitation.getStatus()).isEqualTo(InvitationStatus.REVOKED);
+        assertThat(invitation.getUpdatedAt()).isEqualTo(later);
+        assertThat(invitation.getVersion()).isOne();
+    }
+
+    /**
+     * {@code findPending} projects a pending invite's ID, business and email, and is empty once it is revoked or for
+     * an unknown invite.
+     */
+    @Test
+    void findPendingReadsOnlyPendingInvite() {
+        UUID inviteId = saveInvite(EMAIL, businessId);
+
+        Optional<PendingInvite> pending = findPending(inviteId);
+        revoke(inviteId, businessId, NOW.plus(STEP));
+
+        assertThat(pending).contains(new PendingInvite(inviteId, businessId, EMAIL));
+        assertThat(findPending(inviteId)).isEmpty();
+        assertThat(findPending(Ids.newId())).isEmpty();
+    }
+
+    /**
+     * {@code InvitationRoleRepo.findByInvitationId} projects the location and role name of the invite's roles only.
+     */
+    @Test
+    void findByInvitationIdProjectsOnlyTheInvitesRoles() {
+        UUID inviteId = saveInvite(EMAIL, businessId);
+        UUID otherInviteId = saveInvite(OTHER_EMAIL, businessId);
+        UUID ikejaId = Ids.newId();
+        UUID lekkiId = Ids.newId();
+        moduleDatabase.persist(new InvitationRole(Ids.newId(), Role.SALES, businessId, ikejaId, inviteId),
+                new InvitationRole(Ids.newId(), Role.MANAGER, businessId, lekkiId, inviteId),
+                new InvitationRole(Ids.newId(), Role.SALES, businessId, ikejaId, otherInviteId));
+
+        List<InvitedRole> roles =
+                moduleDatabase.inTransaction(() -> invitationRoleRepo.findByInvitationId(inviteId));
+
+        assertThat(roles).containsExactlyInAnyOrder(new InvitedRole(ikejaId, Role.SALES.name()),
+                new InvitedRole(lekkiId, Role.MANAGER.name()));
+    }
+
+    /**
      * The saved invite and role read back through the entities with every column as written.
      */
     @Test
@@ -110,6 +173,31 @@ class InvitationRepoIntegrationTest {
     private int replacePending(Instant now) {
         return moduleDatabase.inTransaction(TenantId.of(businessId), () -> invitationRepo.replacePending(now, EMAIL,
                 InvitationStatus.PENDING.name(), InvitationStatus.REPLACED.name(), businessId));
+    }
+
+    /**
+     * Runs {@code changeStatus} from {@code PENDING} to {@code REVOKED} for {@code inviteId} in {@code business}, in
+     * the business's tenant scope as {@code InviteService} calls it.
+     *
+     * @param inviteId the invite
+     * @param business the business the revoker acts for
+     * @param now      the update time
+     * @return the rows changed
+     */
+    private int revoke(UUID inviteId, UUID business, Instant now) {
+        return moduleDatabase.inTransaction(TenantId.of(business), () -> invitationRepo.changeStatus(
+                InvitationStatus.REVOKED.name(), now, InvitationStatus.PENDING.name(), inviteId, business));
+    }
+
+    /**
+     * Runs {@code findPending} for {@code inviteId} in the system scope, as {@code InviteAcceptService} calls it.
+     *
+     * @param inviteId the invite
+     * @return the pending invite, or empty
+     */
+    private Optional<PendingInvite> findPending(UUID inviteId) {
+        return moduleDatabase.inTransaction(
+                () -> invitationRepo.findPending(inviteId, InvitationStatus.PENDING.name()));
     }
 
     /**

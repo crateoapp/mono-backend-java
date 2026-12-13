@@ -5,7 +5,9 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.NEW_PASSWORD;
+import static com.crateo.auth.core.constant.PasswordConstants.FIELD_PASSWORD;
 import static com.crateo.auth.core.constant.PasswordConstants.MSG_NEW_PASSWORD_RULE;
+import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_NAME;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import jakarta.validation.ConstraintViolation;
@@ -25,8 +27,6 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class SignUpReqTest {
 
-    private static final String FIELD_PASSWORD = "password";
-    private static final String FIELD_BUSINESS_NAME = "businessName";
     private static final String NO_UPPERCASE = "market-day-2026";
     private static final String NO_DIGIT = "Market-Day-Today";
     private static final String SHORT_PASSWORD = "Market1";

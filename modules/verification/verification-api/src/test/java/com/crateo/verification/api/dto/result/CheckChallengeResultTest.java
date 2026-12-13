@@ -7,58 +7,67 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import java.time.Instant;
+import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code TokenCheckResult}: its two factories, and the rule that {@code expiresAt} is set exactly when
- * the token is valid.
+ * Unit tests for {@code CheckChallengeResult}: its two factories, and the rule that {@code subjectId} and
+ * {@code expiresAt} are set exactly when the token is valid.
  */
-class TokenCheckResultTest {
+class CheckChallengeResultTest {
 
+    private static final UUID SUBJECT_ID = UUID.fromString("0193a5b0-0000-7000-8000-000000000001");
     private static final Instant EXPIRES_AT = Instant.parse("2026-12-12T10:00:00Z");
 
     /**
-     * Verifies {@code accepted} builds a valid result carrying the expiry.
+     * Verifies {@code accepted} builds a valid result carrying the subject and expiry.
      */
     @Test
-    void acceptedCarriesExpiry() {
-        TokenCheckResult result = TokenCheckResult.accepted(EXPIRES_AT);
+    void acceptedCarriesSubjectAndExpiry() {
+        CheckChallengeResult result = CheckChallengeResult.accepted(SUBJECT_ID, EXPIRES_AT);
 
         assertThat(result.valid()).isTrue();
+        assertThat(result.subjectId()).isEqualTo(SUBJECT_ID);
         assertThat(result.expiresAt()).isEqualTo(EXPIRES_AT);
     }
 
     /**
-     * Verifies {@code refused} builds an invalid result with no expiry.
+     * Verifies {@code refused} builds an invalid result with no subject or expiry.
      */
     @Test
-    void refusedHasNoExpiry() {
-        TokenCheckResult result = TokenCheckResult.refused();
+    void refusedHasNoSubjectOrExpiry() {
+        CheckChallengeResult result = CheckChallengeResult.refused();
 
         assertThat(result.valid()).isFalse();
+        assertThat(result.subjectId()).isNull();
         assertThat(result.expiresAt()).isNull();
     }
 
     /**
-     * Verifies a valid result without an expiry, including {@code accepted(null)}, is rejected.
+     * Verifies a valid result missing its subject or expiry, including through {@code accepted}, is rejected.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
-    void rejectsValidWithoutExpiry() {
+    void rejectsValidWithoutSubjectOrExpiry() {
         String detail = String.format(MSG_TOKEN_CHECK_INCONSISTENT, true);
 
-        assertValidationFailure(() -> new TokenCheckResult(true, null), detail);
-        assertValidationFailure(() -> TokenCheckResult.accepted(null), detail);
+        assertValidationFailure(() -> new CheckChallengeResult(true, null, EXPIRES_AT), detail);
+        assertValidationFailure(() -> new CheckChallengeResult(true, SUBJECT_ID, null), detail);
+        assertValidationFailure(() -> CheckChallengeResult.accepted(null, EXPIRES_AT), detail);
+        assertValidationFailure(() -> CheckChallengeResult.accepted(SUBJECT_ID, null), detail);
     }
 
     /**
-     * Verifies an invalid result with an expiry is rejected, since it would reveal a token's lifetime.
+     * Verifies an invalid result with a subject or an expiry is rejected, since it would reveal the token's owner or
+     * lifetime.
      */
     @Test
-    void rejectsInvalidWithExpiry() {
-        assertValidationFailure(() -> new TokenCheckResult(false, EXPIRES_AT),
-                String.format(MSG_TOKEN_CHECK_INCONSISTENT, false));
+    void rejectsInvalidWithSubjectOrExpiry() {
+        String detail = String.format(MSG_TOKEN_CHECK_INCONSISTENT, false);
+
+        assertValidationFailure(() -> new CheckChallengeResult(false, SUBJECT_ID, null), detail);
+        assertValidationFailure(() -> new CheckChallengeResult(false, null, EXPIRES_AT), detail);
     }
 
     /**

@@ -15,7 +15,6 @@ import com.crateo.auth.core.enums.InvitationStatus;
 import com.crateo.auth.core.model.AccountSetup;
 import com.crateo.auth.core.model.NewInvite;
 import com.crateo.auth.core.model.PendingInvite;
-import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.auth.core.repo.AppUserRepo;
 import com.crateo.auth.core.repo.InvitationRepo;
 import com.crateo.auth.core.repo.InvitationRoleRepo;
@@ -89,8 +88,7 @@ public class InviteRecordServiceImpl implements InviteRecordService {
     @Override
     @AuthTransactional
     public UUID acceptAsMember(PendingInvite invite, UUID userId) {
-        Instant now = clock.instant();
-        markAccepted(invite, now);
+        Instant now = markAccepted(invite);
         join(invite, userId, now);
         return userId;
     }
@@ -98,11 +96,9 @@ public class InviteRecordServiceImpl implements InviteRecordService {
     @Override
     @AuthTransactional
     public UUID acceptAsUnverifiedUser(UUID userId, PendingInvite invite, AccountSetup accountSetup) {
-        Instant now = clock.instant();
-        markAccepted(invite, now);
-        UserIdentity identity = accountSetup.identity();
-        appUserRepo.replaceUnverified(now, userId, identity.lastName(), identity.firstName(),
-                accountSetup.passwordHash(), identity.otherNames());
+        Instant now = markAccepted(invite);
+        appUserRepo.replaceUnverified(now, userId, accountSetup.identity().lastName(),
+                accountSetup.identity().firstName(), accountSetup.passwordHash(), accountSetup.identity().otherNames());
         join(invite, userId, now);
         return userId;
     }
@@ -110,43 +106,45 @@ public class InviteRecordServiceImpl implements InviteRecordService {
     @Override
     @AuthTransactional
     public UUID acceptAsNewUser(PendingInvite invite, AccountSetup accountSetup) {
-        Instant now = clock.instant();
-        markAccepted(invite, now);
+        Instant now = markAccepted(invite);
         UUID userId = Ids.newId();
-        appUserRepo.saveAndFlush(new AppUser(userId, now, accountSetup.identity(), accountSetup.passwordHash()));
+        AppUser appUser = new AppUser(userId, now, accountSetup.identity(), accountSetup.passwordHash());
+        appUser.markEmailVerified(now);
+        appUserRepo.saveAndFlush(appUser);
         join(invite, userId, now);
         return userId;
     }
 
     /**
-     * Changes {@code invite} from {@code PENDING} to {@code ACCEPTED}.
+     * Changes {@code invite} from {@code PENDING} to {@code ACCEPTED} now.
      *
      * @param invite the invite
-     * @param now    the change time
+     * @return the change time, for the rest of the accept
      * @throws CrateoException with {@code AUTH_INVITE_NOT_PENDING}
      */
-    private void markAccepted(PendingInvite invite, Instant now) {
+    private Instant markAccepted(PendingInvite invite) {
+        Instant now = clock.instant();
         int changed = invitationRepo.changeStatus(InvitationStatus.ACCEPTED.name(), now,
                 InvitationStatus.PENDING.name(), invite.inviteId(), invite.businessId());
         if (changed == NO_ROWS_CHANGED) {
             throw new CrateoException(AuthErrorCode.INVITE_NOT_PENDING, DETAIL_INVITE_NOT_PENDING);
         }
+        return now;
     }
 
     /**
-     * Marks {@code userId}'s email verified and writes their membership with a copy of {@code invite}'s roles.
+     * Writes {@code userId}'s membership with a copy of {@code invite}'s roles.
      *
      * @param invite the accepted invite
      * @param userId the joining user
      * @param now    the creation time
      */
     private void join(PendingInvite invite, UUID userId, Instant now) {
-        appUserRepo.markEmailVerified(userId, now);
         UUID membershipId = Ids.newId();
         membershipRepo.saveAndFlush(new Membership(membershipId, invite.businessId(), userId, now));
         membershipRoleRepo.saveAll(invitationRoleRepo.findByInvitationId(invite.inviteId()).stream()
-                .map(role -> new MembershipRole(Ids.newId(), membershipId, invite.businessId(), role.getLocationId(),
-                        role.getRole()))
+                .map(role -> new MembershipRole(Ids.newId(), membershipId, invite.businessId(), role.locationId(),
+                        role.role()))
                 .toList());
     }
 }

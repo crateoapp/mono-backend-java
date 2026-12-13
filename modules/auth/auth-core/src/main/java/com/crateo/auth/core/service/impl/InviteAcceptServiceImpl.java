@@ -114,14 +114,13 @@ public class InviteAcceptServiceImpl implements InviteAcceptService {
     public Optional<InviteInspection> inspect(String token, String clientIp) {
         rateLimitService.requireIpAllowed(RateLimitScope.INVITE_ACCEPT, clientIp);
         CheckChallengeResult check = verificationApi.checkToken(new TokenCheckQuery(VerificationPurpose.INVITE, token));
-        return Optional.ofNullable(check.subjectId()).flatMap(this::findPending).map(invite ->
-            new InviteInspection(
-                Objects.requireNonNull(check.expiresAt()),
-                customerApi.getBusiness(new BusinessQuery(invite.businessId())).name(),
-                invite.email(),
-                TenantContext.callAsSystem(() -> appUserRepo.existsVerifiedByEmail(invite.email()))
-            )
-        );
+        return Optional.ofNullable(check.subjectId()).flatMap(this::findPending).map(invite -> {
+            String businessName = customerApi.getBusiness(new BusinessQuery(invite.businessId())).name();
+            boolean accountExists =
+                    TenantContext.callAsSystem(() -> appUserRepo.existsVerifiedByEmail(invite.email()));
+            return new InviteInspection(Objects.requireNonNull(check.expiresAt()), businessName, invite.email(),
+                    accountExists);
+        });
     }
 
     @Override

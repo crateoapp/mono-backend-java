@@ -20,7 +20,7 @@ import org.springframework.data.repository.query.Param;
  * {@code markEmailVerified} changes nothing for a user already verified. {@code changePassword} also raises the
  * authorization version and marks the email verified, since the reset link proved the user owns it; it has no
  * transaction of its own, so its caller reads {@code findPasswordChangeById} in the same one.
- * {@code replaceUnverified} changes nothing once the email is verified.
+ * {@code replaceUnverified} also marks the email verified, and changes nothing once it is.
  */
 public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
@@ -111,6 +111,7 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
                 u.otherNames = :otherNames,
                 u.passwordHash = :passwordHash,
                 u.authVersion = u.authVersion + 1,
+                u.emailVerifiedAt = :now,
                 u.updatedAt = :now,
                 u.version = u.version + 1
             WHERE

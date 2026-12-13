@@ -8,11 +8,13 @@ import static com.crateo.auth.core.AuthTestFixtures.LAST_NAME;
 import static com.crateo.platform.security.SecurityConstants.ALL_LOCATIONS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.core.dto.request.InviteReq;
 import com.crateo.auth.core.dto.request.InviteRoleReq;
 import com.crateo.auth.core.dto.response.InviteRes;
+import com.crateo.auth.core.model.InviteRevocation;
 import com.crateo.auth.core.model.NewInvite;
 import com.crateo.auth.core.service.InviteService;
 import com.crateo.platform.contracts.id.Ids;
@@ -22,6 +24,7 @@ import com.crateo.platform.contracts.security.Role;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.security.authentication.CrateoPrincipal;
 import jakarta.servlet.http.HttpServletRequest;
+import java.lang.reflect.Method;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,13 +35,13 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 
 /**
- * Unit tests for {@code InviteController} called directly, with its service mocked: the invite goes on with the
- * caller's address, the signed-in user and their business, and is answered {@code 202} with the invite's ID; the
- * endpoint asks for {@code BUSINESS_MANAGE}.
+ * Unit tests for {@code InviteController} called directly, with its service mocked: the invite and the revoke go on
+ * with the caller's address, the signed-in user and their business; both endpoints ask for {@code BUSINESS_MANAGE}.
  */
 class InviteControllerTest {
 
     private static final String INVITE = "invite";
+    private static final String REVOKE = "revoke";
     private static final String BUSINESS_MANAGE_CHECK = "@authz.can('BUSINESS_MANAGE')";
 
     private final InviteService inviteService = mock(InviteService.class);
@@ -76,18 +79,50 @@ class InviteControllerTest {
     }
 
     /**
-     * Verifies the endpoint is guarded by the {@code authz} bean's {@code BUSINESS_MANAGE} check, a permission in the
-     * shared vocabulary.
+     * Verifies the revoke is handed on with the invite, the signed-in user, the token's business and the remote
+     * address, and answered {@code 204} with no body.
+     */
+    @Test
+    void revokesInvite() {
+        UUID inviteId = Ids.newId();
+
+        ResponseEntity<Void> response = inviteController.revoke(request, principal, inviteId);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
+        assertThat(response.getBody()).isNull();
+        verify(inviteService).revoke(new InviteRevocation(inviteId, userId, businessId, CLIENT_IP));
+    }
+
+    /**
+     * Verifies the invite endpoint is guarded by the {@code authz} bean's {@code BUSINESS_MANAGE} check, a permission
+     * in the shared vocabulary.
      *
      * @throws NoSuchMethodException if the method is renamed
      */
     @Test
-    void requiresBusinessManage() throws NoSuchMethodException {
-        PreAuthorize preAuthorize = InviteController.class
-                .getMethod(INVITE, HttpServletRequest.class, CrateoPrincipal.class, InviteReq.class)
-                .getAnnotation(PreAuthorize.class);
+    void inviteRequiresBusinessManage() throws NoSuchMethodException {
+        assertBusinessManage(InviteController.class
+                .getMethod(INVITE, HttpServletRequest.class, CrateoPrincipal.class, InviteReq.class));
+    }
 
-        assertThat(preAuthorize.value())
+    /**
+     * Verifies the revoke endpoint is guarded by the same {@code BUSINESS_MANAGE} check.
+     *
+     * @throws NoSuchMethodException if the method is renamed
+     */
+    @Test
+    void revokeRequiresBusinessManage() throws NoSuchMethodException {
+        assertBusinessManage(InviteController.class
+                .getMethod(REVOKE, HttpServletRequest.class, CrateoPrincipal.class, UUID.class));
+    }
+
+    /**
+     * Asserts {@code endpoint}'s {@code PreAuthorize} is the {@code BUSINESS_MANAGE} check.
+     *
+     * @param endpoint the controller method
+     */
+    private static void assertBusinessManage(Method endpoint) {
+        assertThat(endpoint.getAnnotation(PreAuthorize.class).value())
                 .isEqualTo(BUSINESS_MANAGE_CHECK)
                 .contains(Permission.BUSINESS_MANAGE.name());
     }

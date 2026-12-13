@@ -30,6 +30,7 @@ import org.hibernate.cfg.QuerySettings;
 import org.hibernate.cfg.SchemaToolingSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.support.SQLErrorCodeSQLExceptionTranslator;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
@@ -129,7 +130,9 @@ public class ModulePersistenceFactory {
 
     /**
      * Creates the {@code EntityManagerFactory} for {@code module}, scanning only {@code packageToScan} for entities so
-     * a module can never map another module's tables.
+     * a module can never map another module's tables. Its dialect translates SQL errors by the database's error codes,
+     * so a unique-key clash surfaces as {@code DuplicateKeyException} rather than the broader
+     * {@code DataIntegrityViolationException}.
      *
      * @param module        the module name, used as the persistence unit name
      * @param dataSource    the module's own pool
@@ -144,7 +147,9 @@ public class ModulePersistenceFactory {
         factory.setPersistenceUnitName(module);
         factory.setDataSource(dataSource);
         factory.setPackagesToScan(packageToScan);
-        factory.setJpaVendorAdapter(new HibernateJpaVendorAdapter());
+        HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();
+        vendorAdapter.getJpaDialect().setJdbcExceptionTranslator(new SQLErrorCodeSQLExceptionTranslator(dataSource));
+        factory.setJpaVendorAdapter(vendorAdapter);
         factory.setJpaPropertyMap(hibernateProperties);
         return factory;
     }

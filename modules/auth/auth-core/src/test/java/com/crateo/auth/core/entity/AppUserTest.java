@@ -18,12 +18,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.auth.core.model.UserIdentity;
 import com.crateo.platform.contracts.id.Ids;
+import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code AppUser}'s constructor: a new user takes every part of its identity and starts with the email
- * unverified, and missing parts are refused.
+ * Unit tests for {@code AppUser}: a new user takes every part of its identity and starts with the email unverified,
+ * missing parts are refused, and {@code markEmailVerified} sets the verified time.
  */
 class AppUserTest {
 
@@ -48,6 +49,33 @@ class AppUserTest {
         assertThat(appUser.getEmailVerifiedAt()).isNull();
         assertThat(appUser.getCreatedAt()).isEqualTo(NOW);
         assertThat(appUser.getUpdatedAt()).isEqualTo(NOW);
+    }
+
+    /**
+     * Verifies {@code markEmailVerified} sets the verified and updated times, keeping the created time.
+     */
+    @Test
+    void marksEmailVerified() {
+        AppUser appUser = new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH);
+        Instant verifiedAt = NOW.plusSeconds(1);
+
+        appUser.markEmailVerified(verifiedAt);
+
+        assertThat(appUser.getEmailVerifiedAt()).isEqualTo(verifiedAt);
+        assertThat(appUser.getUpdatedAt()).isEqualTo(verifiedAt);
+        assertThat(appUser.getCreatedAt()).isEqualTo(NOW);
+    }
+
+    /**
+     * Verifies {@code markEmailVerified} without a time is refused, leaving the email unverified.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void refusesVerifyWithoutTime() {
+        AppUser appUser = new AppUser(id, NOW, identity(EMAIL), PASSWORD_HASH);
+
+        assertValidationFailure(() -> appUser.markEmailVerified(null), String.format(MSG_REQUIRED, FIELD_NOW));
+        assertThat(appUser.getEmailVerifiedAt()).isNull();
     }
 
     /**

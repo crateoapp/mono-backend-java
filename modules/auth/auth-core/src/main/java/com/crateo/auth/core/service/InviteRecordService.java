@@ -37,7 +37,7 @@ public interface InviteRecordService {
      * @return {@code userId}
      * @throws ConstraintViolationException when an argument is invalid
      * @throws CrateoException              with {@code AUTH_INVITE_NOT_PENDING}
-     * @throws org.springframework.dao.DataIntegrityViolationException when the user is already a member
+     * @throws org.springframework.dao.DuplicateKeyException when the user is already a member
      */
     UUID acceptAsMember(@NotNull @Valid PendingInvite invite, @NotNull UUID userId);
 
@@ -51,7 +51,7 @@ public interface InviteRecordService {
      * @return {@code userId}
      * @throws ConstraintViolationException when an argument is invalid
      * @throws CrateoException              with {@code AUTH_INVITE_NOT_PENDING}
-     * @throws org.springframework.dao.DataIntegrityViolationException when the user is already a member
+     * @throws org.springframework.dao.DuplicateKeyException when the user is already a member
      */
     UUID acceptAsUnverifiedUser(
             @NotNull UUID userId,
@@ -67,7 +67,7 @@ public interface InviteRecordService {
      * @return the new user's ID (UUIDv7)
      * @throws ConstraintViolationException when an argument is invalid
      * @throws CrateoException              with {@code AUTH_INVITE_NOT_PENDING}
-     * @throws org.springframework.dao.DataIntegrityViolationException when the email already has an account
+     * @throws org.springframework.dao.DuplicateKeyException when the email already has an account
      */
     UUID acceptAsNewUser(@NotNull @Valid PendingInvite invite, @NotNull @Valid AccountSetup accountSetup);
 }

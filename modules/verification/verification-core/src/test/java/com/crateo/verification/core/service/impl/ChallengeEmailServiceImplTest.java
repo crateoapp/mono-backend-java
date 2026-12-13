@@ -23,14 +23,14 @@ import static com.crateo.verification.core.VerificationTestFixtures.TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.inviteCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_INVITE;
+import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;
 import static com.crateo.verification.core.constant.ChallengeConstants.VERIFICATION_URL_FORMAT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -44,11 +44,15 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.verification.api.dto.command.StartEmailVerificationCommand;
-import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.command.StartInviteCommand;
+import com.crateo.verification.api.dto.command.StartPasswordResetCommand;
 import com.crateo.verification.api.dto.result.StartChallengeResult;
+import com.crateo.verification.api.enums.VerificationPurpose;
 import com.crateo.verification.core.component.VerificationTokens;
+import com.crateo.verification.core.model.ChallengeIssue;
+import com.crateo.verification.core.model.IdempotentRequest;
 import com.crateo.verification.core.service.VerificationChallengeService;
+import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -60,11 +64,11 @@ import org.springframework.dao.QueryTimeoutException;
  * Unit tests for {@code ChallengeEmailServiceImpl}: a first call stores the challenge in the system scope, then,
  * outside it, queues the email with the link and keyed by the challenge; a repeat sends nothing, since its token was
  * never stored; a caller holding a business's scope is refused before anything happens. Password reset and invite run
- * the same flow with their own challenge, template, parameters and page.
+ * the same flow with their own purpose, operation, template, parameters and page.
  */
 class ChallengeEmailServiceImplTest {
 
-    private static final int CHALLENGE_ID_ARGUMENT = 0;
+    private static final int ISSUE_ARGUMENT = 0;
     private static final String DATABASE_DOWN = "database down";
     private static final EmailTemplate TEMPLATE = EmailTemplate.EMAIL_VERIFICATION_ACCOUNT_EXISTS;
 
@@ -74,9 +78,10 @@ class ChallengeEmailServiceImplTest {
     private final ChallengeEmailServiceImpl challengeEmailServiceImpl = new ChallengeEmailServiceImpl(
             PROPERTIES, notificationApi, verificationTokens, verificationChallengeService);
     private final UUID userId = Ids.newId();
+    private final UUID inviteId = Ids.newId();
     private final StartEmailVerificationCommand command = startCommand(userId);
     private final StartPasswordResetCommand resetCommand = resetCommand(userId);
-    private final StartInviteCommand inviteCommand = inviteCommand(Ids.newId());
+    private final StartInviteCommand inviteCommand = inviteCommand(inviteId);
 
     /**
      * Verifies no test leaves a scope on the thread.
@@ -88,30 +93,21 @@ class ChallengeEmailServiceImplTest {
     }
 
     /**
-     * Verifies a first call stores the challenge with the token's hash in the system scope, then queues the email
-     * outside that scope, with the given template rather than a fixed one (here
-     * {@code EMAIL_VERIFICATION_ACCOUNT_EXISTS}), keyed by the stored challenge, to the user's address, with their
-     * first name and the link: the page's URL with the token in the fragment.
+     * Verifies a first call stores an email-verification challenge for the user under
+     * {@code OPERATION_START_EMAIL_VERIFICATION} in the system scope, then queues the email outside that scope, with
+     * the given template rather than a fixed one (here {@code EMAIL_VERIFICATION_ACCOUNT_EXISTS}), keyed by the stored
+     * challenge, to the user's address, with their first name and the link: the page's URL with the token in the
+     * fragment.
      */
     @Test
     void firstCallStoresChallengeThenQueuesEmail() {
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issueEmailVerification(any(), eq(command), aryEq(TOKEN_HASH)))
-                .thenAnswer(invocation -> {
-                    assertThat(TenantContext.isSystem()).isTrue();
-                    return new StartChallengeResult(invocation.getArgument(CHALLENGE_ID_ARGUMENT),
-                            NOW.plus(TTL));
-                });
-        when(notificationApi.sendEmail(any())).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isFalse();
-            return new SendEmailResult(Ids.newId());
-        });
+        stubFirstIssue(TTL);
 
         StartChallengeResult result = challengeEmailServiceImpl.startEmailVerification(command, TEMPLATE);
 
-        ArgumentCaptor<SendEmailCommand> sent = ArgumentCaptor.forClass(SendEmailCommand.class);
-        verify(notificationApi).sendEmail(sent.capture());
-        SendEmailCommand email = sent.getValue();
+        assertIssued(VerificationPurpose.EMAIL_VERIFICATION, userId,
+                new IdempotentRequest(OPERATION_START_EMAIL_VERIFICATION, command.idempotencyKey(), command));
+        SendEmailCommand email = sentEmail();
         assertThat(email.idempotencyKey()).isEqualTo(IdempotencyKey.of(result.challengeId()));
         assertThat(email.template()).isEqualTo(TEMPLATE);
         assertThat(email.recipient()).isEqualTo(EMAIL);
@@ -126,10 +122,7 @@ class ChallengeEmailServiceImplTest {
      */
     @Test
     void repeatSendsNothing() {
-        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(TTL));
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issueEmailVerification(any(), eq(command), aryEq(TOKEN_HASH)))
-                .thenReturn(stored);
+        StartChallengeResult stored = stubRepeatIssue(TTL);
 
         StartChallengeResult result = challengeEmailServiceImpl.startEmailVerification(command, TEMPLATE);
 
@@ -143,8 +136,7 @@ class ChallengeEmailServiceImplTest {
     @Test
     void storeFailureSendsNothing() {
         when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issueEmailVerification(any(), eq(command), aryEq(TOKEN_HASH)))
-                .thenThrow(new QueryTimeoutException(DATABASE_DOWN));
+        when(verificationChallengeService.issueChallenge(any())).thenThrow(new QueryTimeoutException(DATABASE_DOWN));
 
         assertThatThrownBy(() -> challengeEmailServiceImpl.startEmailVerification(command, TEMPLATE))
                 .isInstanceOf(QueryTimeoutException.class);
@@ -166,35 +158,25 @@ class ChallengeEmailServiceImplTest {
     }
 
     /**
-     * Verifies a first password reset stores a reset challenge in the system scope, then queues the
-     * {@code PASSWORD_RESET} email outside it, keyed by the challenge, with the first name and the reset page's link.
+     * Verifies a first password reset stores a reset challenge for the user under
+     * {@code OPERATION_START_PASSWORD_RESET}, then queues the {@code PASSWORD_RESET} email, keyed by the challenge,
+     * with the first name and the reset page's link.
      */
     @Test
     void firstResetStoresChallengeThenQueuesResetEmail() {
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issuePasswordReset(any(), eq(resetCommand), aryEq(TOKEN_HASH)))
-                .thenAnswer(invocation -> {
-                    assertThat(TenantContext.isSystem()).isTrue();
-                    return new StartChallengeResult(invocation.getArgument(CHALLENGE_ID_ARGUMENT),
-                            NOW.plus(RESET_TTL));
-                });
-        when(notificationApi.sendEmail(any())).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isFalse();
-            return new SendEmailResult(Ids.newId());
-        });
+        stubFirstIssue(RESET_TTL);
 
         StartChallengeResult result = challengeEmailServiceImpl.startPasswordReset(resetCommand);
 
-        ArgumentCaptor<SendEmailCommand> sent = ArgumentCaptor.forClass(SendEmailCommand.class);
-        verify(notificationApi).sendEmail(sent.capture());
-        SendEmailCommand email = sent.getValue();
+        assertIssued(VerificationPurpose.PASSWORD_RESET, userId,
+                new IdempotentRequest(OPERATION_START_PASSWORD_RESET, resetCommand.idempotencyKey(), resetCommand));
+        SendEmailCommand email = sentEmail();
         assertThat(email.idempotencyKey()).isEqualTo(IdempotencyKey.of(result.challengeId()));
         assertThat(email.template()).isEqualTo(EmailTemplate.PASSWORD_RESET);
         assertThat(email.recipient()).isEqualTo(EMAIL);
         assertThat(email.params()).isEqualTo(Map.of(PARAM_FIRST_NAME, FIRST_NAME,
                 PARAM_RESET_URL, String.format(VERIFICATION_URL_FORMAT, RESET_URL, TOKEN)));
         assertThat(result.expiresAt()).isEqualTo(NOW.plus(RESET_TTL));
-        verify(verificationChallengeService, never()).issueEmailVerification(any(), any(), any());
     }
 
     /**
@@ -202,39 +184,26 @@ class ChallengeEmailServiceImplTest {
      */
     @Test
     void repeatResetSendsNothing() {
-        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(RESET_TTL));
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issuePasswordReset(any(), eq(resetCommand), aryEq(TOKEN_HASH)))
-                .thenReturn(stored);
+        StartChallengeResult stored = stubRepeatIssue(RESET_TTL);
 
         assertThat(challengeEmailServiceImpl.startPasswordReset(resetCommand)).isSameAs(stored);
         verifyNoInteractions(notificationApi);
     }
 
     /**
-     * Verifies a first invite stores an invite challenge in the system scope, then queues the {@code INVITE} email
-     * outside it, keyed by the challenge, to the invitee, with the inviter's and business's names and the invite
-     * page's link.
+     * Verifies a first invite stores an invite challenge for the invite under {@code OPERATION_START_INVITE}, then
+     * queues the {@code INVITE} email, keyed by the challenge, to the invitee, with the inviter's and business's names
+     * and the invite page's link.
      */
     @Test
     void firstInviteStoresChallengeThenQueuesInviteEmail() {
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issueInvite(any(), eq(inviteCommand), aryEq(TOKEN_HASH)))
-                .thenAnswer(invocation -> {
-                    assertThat(TenantContext.isSystem()).isTrue();
-                    return new StartChallengeResult(invocation.getArgument(CHALLENGE_ID_ARGUMENT),
-                            NOW.plus(INVITE_TTL));
-                });
-        when(notificationApi.sendEmail(any())).thenAnswer(invocation -> {
-            assertThat(TenantContext.isSystem()).isFalse();
-            return new SendEmailResult(Ids.newId());
-        });
+        stubFirstIssue(INVITE_TTL);
 
         StartChallengeResult result = challengeEmailServiceImpl.startInvite(inviteCommand);
 
-        ArgumentCaptor<SendEmailCommand> sent = ArgumentCaptor.forClass(SendEmailCommand.class);
-        verify(notificationApi).sendEmail(sent.capture());
-        SendEmailCommand email = sent.getValue();
+        assertIssued(VerificationPurpose.INVITE, inviteId,
+                new IdempotentRequest(OPERATION_START_INVITE, inviteCommand.idempotencyKey(), inviteCommand));
+        SendEmailCommand email = sentEmail();
         assertThat(email.idempotencyKey()).isEqualTo(IdempotencyKey.of(result.challengeId()));
         assertThat(email.template()).isEqualTo(EmailTemplate.INVITE);
         assertThat(email.recipient()).isEqualTo(EMAIL);
@@ -249,12 +218,71 @@ class ChallengeEmailServiceImplTest {
      */
     @Test
     void repeatInviteSendsNothing() {
-        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(INVITE_TTL));
-        when(verificationTokens.generate()).thenReturn(TOKEN);
-        when(verificationChallengeService.issueInvite(any(), eq(inviteCommand), aryEq(TOKEN_HASH)))
-                .thenReturn(stored);
+        StartChallengeResult stored = stubRepeatIssue(INVITE_TTL);
 
         assertThat(challengeEmailServiceImpl.startInvite(inviteCommand)).isSameAs(stored);
         verifyNoInteractions(notificationApi);
+    }
+
+    /**
+     * Makes {@code TOKEN} the generated token, and {@code issueChallenge} store this call's challenge, checking it
+     * runs in the system scope, and the email queue check it runs outside that scope.
+     *
+     * @param ttl how long the stored challenge works
+     */
+    private void stubFirstIssue(Duration ttl) {
+        when(verificationTokens.generate()).thenReturn(TOKEN);
+        when(verificationChallengeService.issueChallenge(any())).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isTrue();
+            ChallengeIssue issue = invocation.getArgument(ISSUE_ARGUMENT);
+            return new StartChallengeResult(issue.challengeId(), NOW.plus(ttl));
+        });
+        when(notificationApi.sendEmail(any())).thenAnswer(invocation -> {
+            assertThat(TenantContext.isSystem()).isFalse();
+            return new SendEmailResult(Ids.newId());
+        });
+    }
+
+    /**
+     * Makes {@code TOKEN} the generated token, and {@code issueChallenge} return a first call's stored result, as on
+     * a repeat.
+     *
+     * @param ttl how long the stored challenge works
+     * @return the stored result
+     */
+    private StartChallengeResult stubRepeatIssue(Duration ttl) {
+        StartChallengeResult stored = new StartChallengeResult(Ids.newId(), NOW.plus(ttl));
+        when(verificationTokens.generate()).thenReturn(TOKEN);
+        when(verificationChallengeService.issueChallenge(any())).thenReturn(stored);
+        return stored;
+    }
+
+    /**
+     * Asserts the one {@code issueChallenge} call stored a {@code purpose} challenge for {@code subjectId} with
+     * {@code TOKEN_HASH}, under {@code idempotentRequest}.
+     *
+     * @param purpose           the expected purpose
+     * @param subjectId         the expected subject
+     * @param idempotentRequest the expected operation, key and request
+     */
+    private void assertIssued(VerificationPurpose purpose, UUID subjectId, IdempotentRequest idempotentRequest) {
+        ArgumentCaptor<ChallengeIssue> issued = ArgumentCaptor.forClass(ChallengeIssue.class);
+        verify(verificationChallengeService).issueChallenge(issued.capture());
+        ChallengeIssue issue = issued.getValue();
+        assertThat(issue.purpose()).isEqualTo(purpose);
+        assertThat(issue.subjectId()).isEqualTo(subjectId);
+        assertThat(issue.tokenHash()).isEqualTo(TOKEN_HASH);
+        assertThat(issue.idempotentRequest()).isEqualTo(idempotentRequest);
+    }
+
+    /**
+     * Returns the one email queued with {@code NotificationApi.sendEmail}.
+     *
+     * @return the queued email
+     */
+    private SendEmailCommand sentEmail() {
+        ArgumentCaptor<SendEmailCommand> sent = ArgumentCaptor.forClass(SendEmailCommand.class);
+        verify(notificationApi).sendEmail(sent.capture());
+        return sent.getValue();
     }
 }

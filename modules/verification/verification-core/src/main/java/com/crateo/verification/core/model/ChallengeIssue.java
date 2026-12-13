@@ -59,12 +59,18 @@ public record ChallengeIssue(
      */
     @Override
     public boolean equals(@Nullable Object other) {
-        return other instanceof ChallengeIssue that
-                && challengeId.equals(that.challengeId)
-                && purpose == that.purpose
-                && subjectId.equals(that.subjectId)
-                && Arrays.equals(tokenHash, that.tokenHash)
-                && idempotentRequest.equals(that.idempotentRequest);
+        return other instanceof ChallengeIssue(
+                UUID otherChallengeId,
+                VerificationPurpose otherPurpose,
+                UUID otherSubjectId,
+                byte[] otherTokenHash,
+                IdempotentRequest otherIdempotentRequest
+        )
+                && challengeId.equals(otherChallengeId)
+                && purpose == otherPurpose
+                && subjectId.equals(otherSubjectId)
+                && Arrays.equals(tokenHash, otherTokenHash)
+                && idempotentRequest.equals(otherIdempotentRequest);
     }
 
     /**
