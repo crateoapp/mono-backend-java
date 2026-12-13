@@ -2,9 +2,9 @@ package com.crateo.verification.core.constant;
 
 /**
  * Constants for verification challenges: the {@code verification_challenge} table and its columns, token generation,
- * the links, the idempotent operations, the cleanup job, the settings' defaults and limits, and the
- * messages. Columns shared with other modules' tables ({@code user_id}, {@code token_hash}, {@code expires_at},
- * {@code revoked_at}) are in {@code PersistenceConstants}.
+ * the links, the idempotent operations, the cleanup job, and the settings' defaults and limits. The token-refused
+ * message is in {@code VerificationApiConstants}. Columns shared with other modules' tables ({@code user_id},
+ * {@code token_hash}, {@code expires_at}, {@code revoked_at}) are in {@code PersistenceConstants}.
  */
 public final class ChallengeConstants {
 
@@ -15,6 +15,19 @@ public final class ChallengeConstants {
     /** Who the token is for: a user, or an invite for {@code INVITE}. */
     public static final String COLUMN_SUBJECT_ID = "subject_id";
     public static final String FIELD_SUBJECT_ID = "subjectId";
+    public static final String FIELD_IDEMPOTENT_REQUEST = "idempotentRequest";
+
+    /* ---------- Messages ---------- */
+    public static final String MSG_IDEMPOTENT_REQUEST_MISMATCH =
+            "idempotentRequest must be set exactly when runIdempotently, but runIdempotently was %s";
+
+    /* ---------- Masking ---------- */
+    /** {@code ChallengeIssue.toString}: never the token hash. */
+    public static final String CHALLENGE_ISSUE_TO_STRING_FORMAT =
+            "ChallengeIssue[challengeId=%s, purpose=%s, subjectId=%s, tokenHash=****, idempotentRequest=%s]";
+    /** {@code ChallengeUse.toString}: never the token. */
+    public static final String CHALLENGE_USE_TO_STRING_FORMAT =
+            "ChallengeUse[purpose=%s, token=****, runIdempotently=%s, idempotentRequest=%s]";
 
     /* ---------- Tokens ---------- */
     /** Random bytes per token: 256 bits, so guessing one is not feasible. Base64url makes them 43 characters. */
@@ -34,13 +47,13 @@ public final class ChallengeConstants {
     public static final long MIN_TOKEN_TTL_MINUTES = 5L;
 
     /* ---------- Idempotent operations ---------- */
-    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issueEmailVerification}. */
+    /** {@code CommandIdempotency} operation of issuing an email-verification challenge. */
     public static final String OPERATION_START_EMAIL_VERIFICATION = "verification.start-email-verification";
-    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issuePasswordReset}. */
+    /** {@code CommandIdempotency} operation of issuing a password-reset challenge. */
     public static final String OPERATION_START_PASSWORD_RESET = "verification.start-password-reset";
-    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.issueInvite}. */
+    /** {@code CommandIdempotency} operation of issuing an invite challenge. */
     public static final String OPERATION_START_INVITE = "verification.start-invite";
-    /** {@code CommandIdempotency} operation of {@code VerificationChallengeService.verifyEmail}. */
+    /** {@code CommandIdempotency} operation of using an email-verification token. */
     public static final String OPERATION_VERIFY_EMAIL = "verification.verify-email";
 
     /* ---------- Cleanup job ---------- */
@@ -52,10 +65,6 @@ public final class ChallengeConstants {
     public static final String DEFAULT_VERIFICATION_CLEANUP_CRON = "0 45 3 * * *";
     /** How long a challenge is kept after it expires, for support questions about a link. */
     public static final String DEFAULT_CHALLENGE_RETENTION = "7d";
-
-    /* ---------- Messages ---------- */
-    /** Client-visible detail of {@code VERIFICATION_TOKEN_INVALID}. */
-    public static final String DETAIL_TOKEN_INVALID = "This link is invalid or has expired";
 
     /**
      * Not instantiable.

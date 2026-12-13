@@ -36,5 +36,11 @@ public enum AuditAction {
     RESET_PASSWORD,
 
     /** Inviting someone to join a business with roles there. */
-    INVITE_USER
+    INVITE_USER,
+
+    /** Accepting an invite with its link. */
+    ACCEPT_INVITE,
+
+    /** Withdrawing a pending invite. */
+    REVOKE_INVITE
 }

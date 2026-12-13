@@ -45,7 +45,7 @@ databaseChangeLog:
               - column:
                   name: status
                   type: VARCHAR(64)
-                  remarks: PENDING, ACCEPTED or REPLACED
+                  remarks: PENDING, ACCEPTED, REPLACED or REVOKED
                   constraints:
                     nullable: false
               - column:

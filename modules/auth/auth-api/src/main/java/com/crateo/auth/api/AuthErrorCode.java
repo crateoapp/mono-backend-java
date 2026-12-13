@@ -26,11 +26,17 @@ public enum AuthErrorCode implements ErrorCode {
     /** Too many sign-ins are being checked at once; the client should retry shortly. */
     SIGN_IN_BUSY(HTTP_SERVICE_UNAVAILABLE),
 
-    /** An invite named the email of someone already an active member of the business. */
+    /** An invite, or its acceptance, named the email of someone already an active member of the business. */
     ALREADY_MEMBER(HTTP_CONFLICT),
 
-    /** An invite named the email of a deactivated member of the business, who must be reactivated instead. */
-    MEMBER_DEACTIVATED(HTTP_CONFLICT);
+    /**
+     * An invite, or its acceptance, named the email of a deactivated member of the business, who must be reactivated
+     * instead.
+     */
+    MEMBER_DEACTIVATED(HTTP_CONFLICT),
+
+    /** The invite was already accepted, revoked or replaced, so it can't be accepted now. */
+    INVITE_NOT_PENDING(HTTP_CONFLICT);
 
     private final int httpStatus;
 

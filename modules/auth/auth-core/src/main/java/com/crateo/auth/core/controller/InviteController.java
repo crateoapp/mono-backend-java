@@ -2,6 +2,7 @@ package com.crateo.auth.core.controller;
 
 import com.crateo.auth.core.dto.request.InviteReq;
 import com.crateo.auth.core.dto.response.InviteRes;
+import com.crateo.auth.core.model.InviteRevocation;
 import com.crateo.auth.core.model.NewInvite;
 import com.crateo.auth.core.service.InviteService;
 import com.crateo.platform.contracts.response.ApiResult;
@@ -12,14 +13,16 @@ import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Invites to the signed-in user's business, for users allowed {@code BUSINESS_MANAGE}. The request runs in the
- * business's {@code TenantContext} scope, set from the access token.
+ * Invites to the signed-in user's business, and their withdrawal, for users allowed {@code BUSINESS_MANAGE}. The
+ * request runs in the business's {@code TenantContext} scope, set from the access token.
  */
 @RestController
 @RequestMapping("/api/v1/auth/invites")
@@ -55,5 +58,25 @@ public class InviteController {
         UUID inviteId = inviteService.invite(new NewInvite(body.email(), body.roles(), request.getRemoteAddr(),
                 principal.userId(), principal.firstName(), principal.tenant().value()));
         return ResponseEntity.accepted().body(ApiResult.of(new InviteRes(inviteId)));
+    }
+
+    /**
+     * Withdraws the business's pending invite {@code inviteId}.
+     *
+     * @param request   the request, for the client IP
+     * @param principal the signed-in user and their business
+     * @param inviteId  the invite
+     * @return {@code 204} with no body
+     */
+    @DeleteMapping("/{inviteId}")
+    @PreAuthorize("@authz.can('BUSINESS_MANAGE')")
+    public ResponseEntity<Void> revoke(
+            HttpServletRequest request,
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @PathVariable UUID inviteId
+    ) {
+        inviteService.revoke(new InviteRevocation(inviteId, principal.userId(), principal.tenant().value(),
+                request.getRemoteAddr()));
+        return ResponseEntity.noContent().build();
     }
 }

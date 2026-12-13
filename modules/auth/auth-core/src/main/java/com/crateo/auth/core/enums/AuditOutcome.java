@@ -45,7 +45,8 @@ public enum AuditOutcome {
     EMAIL_UNVERIFIED,
 
     /**
-     * The email-verification or password-reset link was unknown, expired, already used or replaced by a newer one.
+     * The email-verification, password-reset or invite link was unknown, expired, already used or replaced by a newer
+     * one, or its invite was no longer pending.
      */
     VERIFICATION_TOKEN_INVALID,
 
@@ -67,9 +68,12 @@ public enum AuditOutcome {
     /** A password-reset link was asked for an email with no account; nothing was sent, and the caller wasn't told. */
     NO_ACCOUNT,
 
-    /** An invite named the email of someone already an active member of the business; nothing was sent. */
+    /** An invite, or its acceptance, named an active member's email; nothing changed. */
     ALREADY_MEMBER,
 
-    /** An invite named the email of a deactivated member of the business; nothing was sent. */
-    MEMBER_DEACTIVATED
+    /** An invite, or its acceptance, named a deactivated member's email; nothing changed. */
+    MEMBER_DEACTIVATED,
+
+    /** The invite to accept or revoke wasn't a pending invite of the business. */
+    INVITE_NOT_PENDING
 }

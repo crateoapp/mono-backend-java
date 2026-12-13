@@ -1,6 +1,7 @@
 package com.crateo.verification.core.service.impl;
 
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
+import static com.crateo.verification.api.VerificationApiConstants.DETAIL_TOKEN_INVALID;
 import static com.crateo.verification.core.VerificationTestFixtures.CLOCK;
 import static com.crateo.verification.core.VerificationTestFixtures.INVITE_TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
@@ -12,7 +13,6 @@ import static com.crateo.verification.core.VerificationTestFixtures.TTL;
 import static com.crateo.verification.core.VerificationTestFixtures.inviteCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.resetCommand;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;
-import static com.crateo.verification.core.constant.ChallengeConstants.DETAIL_TOKEN_INVALID;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_EMAIL_VERIFICATION;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_INVITE;
 import static com.crateo.verification.core.constant.ChallengeConstants.OPERATION_START_PASSWORD_RESET;

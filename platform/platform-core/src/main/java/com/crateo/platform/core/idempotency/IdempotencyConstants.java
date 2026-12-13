@@ -25,6 +25,7 @@ public final class IdempotencyConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_REQUEST = "request";
+    public static final String FIELD_OPERATION = "operation";
 
     /**
      * Not instantiable.

@@ -8,6 +8,7 @@ import com.crateo.auth.core.model.SessionUser;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -19,6 +20,7 @@ import org.springframework.data.repository.query.Param;
  * {@code markEmailVerified} changes nothing for a user already verified. {@code changePassword} also raises the
  * authorization version and marks the email verified, since the reset link proved the user owns it; it has no
  * transaction of its own, so its caller reads {@code findPasswordChangeById} in the same one.
+ * {@code replaceUnverified} changes nothing once the email is verified.
  */
 public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
 
@@ -42,6 +44,17 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
                 u.email = :email
         """)
     boolean existsByEmail(@Param("email") String email);
+
+    @Query("""
+            SELECT
+                CASE WHEN COUNT(u) > 0 THEN TRUE ELSE FALSE END
+            FROM
+                AppUser u
+            WHERE
+                u.email = :email
+                AND u.emailVerifiedAt IS NOT NULL
+        """)
+    boolean existsVerifiedByEmail(@Param("email") String email);
 
     @AuthTransactional(readOnly = true)
     @Query("""
@@ -86,6 +99,31 @@ public interface AppUserRepo extends JpaRepository<AppUser, UUID> {
             @Param("now") Instant now,
             @Param("userId") UUID userId,
             @Param("passwordHash") String passwordHash
+    );
+
+    @Modifying
+    @Query("""
+            UPDATE
+                AppUser u
+            SET
+                u.firstName = :firstName,
+                u.lastName = :lastName,
+                u.otherNames = :otherNames,
+                u.passwordHash = :passwordHash,
+                u.authVersion = u.authVersion + 1,
+                u.updatedAt = :now,
+                u.version = u.version + 1
+            WHERE
+                u.id = :userId
+                AND u.emailVerifiedAt IS NULL
+        """)
+    int replaceUnverified(
+            @Param("now") Instant now,
+            @Param("userId") UUID userId,
+            @Param("lastName") String lastName,
+            @Param("firstName") String firstName,
+            @Param("passwordHash") String passwordHash,
+            @Param("otherNames") @Nullable String otherNames
     );
 
     @Query("""

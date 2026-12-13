@@ -1,5 +1,6 @@
 package com.crateo.auth.core.service;
 
+import com.crateo.auth.core.model.InviteRevocation;
 import com.crateo.auth.core.model.NewInvite;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
@@ -9,7 +10,7 @@ import java.util.UUID;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Invites people to join a business with roles at its locations; every invite and refusal is audited.
+ * Invites people to join a business with roles at its locations, and withdraws invites; every outcome is audited.
  */
 @Validated
 public interface InviteService {
@@ -26,4 +27,13 @@ public interface InviteService {
      *                                      {@code AUTH_ALREADY_MEMBER} or {@code AUTH_MEMBER_DEACTIVATED}
      */
     UUID invite(@NotNull @Valid NewInvite newInvite);
+
+    /**
+     * Marks the business's pending invite {@code REVOKED}, so its link is refused.
+     *
+     * @param revocation the invite, and the user, business and client IP withdrawing it
+     * @throws ConstraintViolationException when {@code revocation} is null or invalid
+     * @throws CrateoException              with {@code COMMON_NOT_FOUND} when no pending invite of the business matches
+     */
+    void revoke(@NotNull @Valid InviteRevocation revocation);
 }
