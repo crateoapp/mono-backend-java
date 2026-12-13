@@ -48,5 +48,8 @@ public enum AuditAction {
     DEACTIVATE_MEMBER,
 
     /** Giving a deactivated member their access back. */
-    REACTIVATE_MEMBER
+    REACTIVATE_MEMBER,
+
+    /** Replacing the roles a member holds in the business. */
+    CHANGE_MEMBER_ROLES
 }

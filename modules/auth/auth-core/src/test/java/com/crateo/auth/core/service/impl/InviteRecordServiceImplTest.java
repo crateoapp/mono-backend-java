@@ -23,7 +23,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crateo.auth.api.AuthErrorCode;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.entity.AppUser;
 import com.crateo.auth.core.entity.Invitation;
 import com.crateo.auth.core.entity.InvitationRole;
@@ -82,8 +82,8 @@ class InviteRecordServiceImplTest {
     @Test
     @SuppressWarnings("unchecked")
     void replacesPendingThenWritesInviteAndRoles() {
-        NewInvite newInvite = newInvite(List.of(new InviteRoleReq(ikejaId, Role.MANAGER),
-                new InviteRoleReq(apapaId, Role.SALES)));
+        NewInvite newInvite = newInvite(List.of(new RoleReq(ikejaId, Role.MANAGER),
+                new RoleReq(apapaId, Role.SALES)));
         InOrder inOrder = inOrder(invitationRepo, invitationRoleRepo);
 
         UUID inviteId = inviteRecordService.create(newInvite);
@@ -115,7 +115,7 @@ class InviteRecordServiceImplTest {
     @Test
     @SuppressWarnings("unchecked")
     void storesBusinessWideRoleAtAllLocations() {
-        inviteRecordService.create(newInvite(List.of(new InviteRoleReq(null, Role.ACCOUNTANT))));
+        inviteRecordService.create(newInvite(List.of(new RoleReq(null, Role.ACCOUNTANT))));
 
         ArgumentCaptor<List<InvitationRole>> roles = ArgumentCaptor.forClass(List.class);
         verify(invitationRoleRepo).saveAll(roles.capture());
@@ -246,7 +246,7 @@ class InviteRecordServiceImplTest {
      * @param roles the roles
      * @return the invite
      */
-    private NewInvite newInvite(List<InviteRoleReq> roles) {
+    private NewInvite newInvite(List<RoleReq> roles) {
         return new NewInvite(EMAIL, roles, CLIENT_IP, invitedBy, FIRST_NAME, businessId);
     }
 }

@@ -1,6 +1,7 @@
 package com.crateo.auth.core.service;
 
 import com.crateo.auth.core.model.MemberChange;
+import com.crateo.auth.core.model.MemberRolesChange;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -23,4 +24,18 @@ public interface MemberService {
      *                                      {@code COMMON_NOT_FOUND} when the user isn't a member of the business
      */
     void changeStatus(@NotNull @Valid MemberChange change);
+
+    /**
+     * Replaces the member's roles; roles equal to the held ones are left as they are. After a change the member's
+     * access tokens are refused and their cached access dropped, so their next refresh carries the new roles.
+     *
+     * @param change the member, new roles, business and caller
+     * @throws ConstraintViolationException when {@code change} is null or invalid
+     * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when the roles break a role rule
+     *                                      or name a location that isn't the business's active one,
+     *                                      {@code AUTH_LAST_OWNER} when they drop the only active owner's
+     *                                      {@code OWNER}, or {@code COMMON_NOT_FOUND} when the user isn't a member
+     *                                      of the business
+     */
+    void changeRoles(@NotNull @Valid MemberRolesChange change);
 }

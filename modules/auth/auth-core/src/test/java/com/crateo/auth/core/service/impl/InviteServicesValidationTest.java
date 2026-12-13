@@ -11,7 +11,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 
 import com.crateo.auth.core.dto.request.AcceptInviteReq;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.model.AccountSetup;
 import com.crateo.auth.core.model.NewInvite;
 import com.crateo.auth.core.model.PendingInvite;
@@ -118,7 +118,7 @@ class InviteServicesValidationTest {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(InviteService.class, () -> new InviteServiceImpl(mock(), mock(), invitationRepo, mock(),
-                        rateLimitService, mock(), mock(), mock(), mock()))
+                        mock(), rateLimitService, mock(), mock(), mock()))
                 .withBean(InviteRecordService.class, () -> new InviteRecordServiceImpl(mock(), mock(),
                         invitationRepo, mock(), mock(), mock()))
                 .withBean(InviteAcceptService.class, () -> new InviteAcceptServiceImpl(mock(), mock(), invitationRepo,
@@ -132,7 +132,7 @@ class InviteServicesValidationTest {
      */
     @SuppressWarnings("DataFlowIssue")
     private static NewInvite roleless() {
-        return new NewInvite(EMAIL, List.of(new InviteRoleReq(Ids.newId(), null)), CLIENT_IP, Ids.newId(),
+        return new NewInvite(EMAIL, List.of(new RoleReq(Ids.newId(), null)), CLIENT_IP, Ids.newId(),
                 FIRST_NAME, Ids.newId());
     }
 

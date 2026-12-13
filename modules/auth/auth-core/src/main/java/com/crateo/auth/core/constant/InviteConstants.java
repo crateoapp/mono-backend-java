@@ -1,11 +1,8 @@
 package com.crateo.auth.core.constant;
 
-import com.crateo.platform.contracts.security.Role;
-import java.util.Set;
-
 /**
- * Constants for invites: the tables and columns, the role rules, and the messages. The per-business limit's settings
- * are in {@code RateLimitConstants}.
+ * Constants for invites: the tables and columns, and the messages. The role rules are in {@code RoleConstants}, the
+ * per-business limit's settings in {@code RateLimitConstants}.
  */
 public final class InviteConstants {
 
@@ -15,31 +12,13 @@ public final class InviteConstants {
     public static final String COLUMN_INVITED_BY = "invited_by";
     public static final String COLUMN_INVITATION_ID = "invitation_id";
 
-    /* ---------- Role rules ---------- */
-    /** Fewest role entries one invite may hold. */
-    public static final int MIN_INVITE_ROLES = 1;
-    /** Most role entries one invite may hold, so one invite gives roles at no more than 10 locations. */
-    public static final int MAX_INVITE_ROLES = 10;
-    /** Roles that apply at every location: an invite giving one holds only that entry, with no location. */
-    public static final Set<Role> BUSINESS_WIDE_ROLES = Set.of(Role.OWNER, Role.ACCOUNTANT);
-
     /* ---------- Field names used in validation messages ---------- */
-    public static final String FIELD_ROLES = "roles";
     public static final String FIELD_INVITED_BY = "invitedBy";
     public static final String FIELD_INVITATION_ID = "invitationId";
     public static final String FIELD_REVOKED_BY = "revokedBy";
     public static final String FIELD_INVITE = "invite";
 
     /* ---------- Messages ---------- */
-    /** An {@code OWNER} or {@code ACCOUNTANT} entry came with a location or with other entries. */
-    public static final String DETAIL_BUSINESS_WIDE_ROLE_ALONE =
-            "%s applies at every location: it must be the invite's only role, with no locationId";
-    /** A location-scoped role came without a location. */
-    public static final String DETAIL_LOCATION_REQUIRED = "%s needs a locationId";
-    /** Two entries named the same location. */
-    public static final String DETAIL_DUPLICATE_LOCATION = "A location may appear only once in an invite";
-    /** A location is unknown, inactive or another business's; the detail never says which. */
-    public static final String DETAIL_UNKNOWN_LOCATIONS = "One or more locations were not found";
     /** The email already belongs to an active member of the business. */
     public static final String DETAIL_ALREADY_MEMBER = "This person is already a member of the business";
     /** The email belongs to a deactivated member of the business. */

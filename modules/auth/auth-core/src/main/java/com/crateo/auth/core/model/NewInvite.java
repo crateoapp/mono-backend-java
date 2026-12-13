@@ -1,17 +1,17 @@
 package com.crateo.auth.core.model;
 
 import static com.crateo.auth.core.constant.InviteConstants.FIELD_INVITED_BY;
-import static com.crateo.auth.core.constant.InviteConstants.FIELD_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.MAX_INVITE_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.MIN_INVITE_ROLES;
 import static com.crateo.auth.core.constant.InviteConstants.NEW_INVITE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT_IP;
+import static com.crateo.auth.core.constant.RoleConstants.FIELD_ROLES;
+import static com.crateo.auth.core.constant.RoleConstants.MAX_ROLE_ENTRIES;
+import static com.crateo.auth.core.constant.RoleConstants.MIN_ROLE_ENTRIES;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_INVITER_NAME;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.Guards;
 import jakarta.validation.Valid;
@@ -34,7 +34,7 @@ import java.util.UUID;
  */
 public record NewInvite(
         @NotBlank @Size(max = MAX_EMAIL_LENGTH) String email,
-        @NotEmpty @Size(max = MAX_INVITE_ROLES) List<@NotNull @Valid InviteRoleReq> roles,
+        @NotEmpty @Size(max = MAX_ROLE_ENTRIES) List<@NotNull @Valid RoleReq> roles,
         @NotBlank String clientIp,
         @NotNull UUID invitedBy,
         @NotBlank @Size(max = MAX_FIRST_NAME_LENGTH) String inviterName,
@@ -51,13 +51,13 @@ public record NewInvite(
      *                                                             {@code inviterName} is too long, {@code email} is
      *                                                             not shaped like an email address, or
      *                                                             {@code roles} holds fewer than one or more than
-     *                                                             {@code MAX_INVITE_ROLES}
+     *                                                             {@code MAX_ROLE_ENTRIES}
      * @throws NullPointerException when {@code roles} holds a null entry
      */
     public NewInvite {
         email = Emails.normalize(email);
         Guards.requireNonNull(roles, FIELD_ROLES);
-        Guards.requireBetween(roles.size(), MIN_INVITE_ROLES, MAX_INVITE_ROLES, FIELD_ROLES);
+        Guards.requireBetween(roles.size(), MIN_ROLE_ENTRIES, MAX_ROLE_ENTRIES, FIELD_ROLES);
         Guards.requireNotBlank(clientIp, FIELD_CLIENT_IP);
         Guards.requireNonNull(invitedBy, FIELD_INVITED_BY);
         Guards.requireNotBlank(inviterName, FIELD_INVITER_NAME);

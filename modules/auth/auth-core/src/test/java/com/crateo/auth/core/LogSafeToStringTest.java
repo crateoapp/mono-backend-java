@@ -30,10 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.crateo.auth.core.config.AuthProperties;
 import com.crateo.auth.core.dto.request.ConfirmPasswordResetReq;
 import com.crateo.auth.core.dto.request.InviteReq;
-import com.crateo.auth.core.dto.request.InviteRoleReq;
 import com.crateo.auth.core.dto.request.PasswordResetReq;
 import com.crateo.auth.core.dto.request.RefreshReq;
 import com.crateo.auth.core.dto.request.ResendVerificationReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.dto.request.SelectBusinessReq;
 import com.crateo.auth.core.dto.request.SignInReq;
 import com.crateo.auth.core.dto.request.SignUpReq;
@@ -113,7 +113,7 @@ class LogSafeToStringTest {
      */
     @Test
     void inviteRequestMasksEmail() {
-        List<InviteRoleReq> roles = List.of(new InviteRoleReq(null, Role.ACCOUNTANT));
+        List<RoleReq> roles = List.of(new RoleReq(null, Role.ACCOUNTANT));
 
         assertThat(new InviteReq(EMAIL, roles).toString())
                 .isEqualTo(String.format(INVITE_REQUEST_TO_STRING_FORMAT, Emails.mask(EMAIL), roles))

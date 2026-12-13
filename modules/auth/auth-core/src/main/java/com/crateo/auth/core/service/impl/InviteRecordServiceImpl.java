@@ -1,7 +1,6 @@
 package com.crateo.auth.core.service.impl;
 
 import static com.crateo.auth.core.constant.InviteConstants.DETAIL_INVITE_NOT_PENDING;
-import static com.crateo.auth.core.constant.UserConstants.ALL_LOCATIONS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 
 import com.crateo.auth.api.AuthErrorCode;
@@ -25,7 +24,6 @@ import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 
@@ -80,7 +78,7 @@ public class InviteRecordServiceImpl implements InviteRecordService {
                 newInvite.businessId()));
         invitationRoleRepo.saveAll(newInvite.roles().stream()
                 .map(role -> new InvitationRole(Ids.newId(), role.role(), newInvite.businessId(),
-                        Objects.requireNonNullElse(role.locationId(), ALL_LOCATIONS_ID), invitationId))
+                        role.storedLocationId(), invitationId))
                 .toList());
         return invitationId;
     }

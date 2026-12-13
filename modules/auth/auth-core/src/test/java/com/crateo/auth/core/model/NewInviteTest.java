@@ -5,11 +5,11 @@ import static com.crateo.auth.core.AuthTestFixtures.EMAIL;
 import static com.crateo.auth.core.AuthTestFixtures.FIRST_NAME;
 import static com.crateo.auth.core.AuthTestFixtures.assertValidationFailure;
 import static com.crateo.auth.core.constant.InviteConstants.FIELD_INVITED_BY;
-import static com.crateo.auth.core.constant.InviteConstants.FIELD_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.MAX_INVITE_ROLES;
-import static com.crateo.auth.core.constant.InviteConstants.MIN_INVITE_ROLES;
 import static com.crateo.auth.core.constant.InviteConstants.NEW_INVITE_TO_STRING_FORMAT;
 import static com.crateo.auth.core.constant.RateLimitConstants.FIELD_CLIENT_IP;
+import static com.crateo.auth.core.constant.RoleConstants.FIELD_ROLES;
+import static com.crateo.auth.core.constant.RoleConstants.MAX_ROLE_ENTRIES;
+import static com.crateo.auth.core.constant.RoleConstants.MIN_ROLE_ENTRIES;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
@@ -22,7 +22,7 @@ import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAM
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
-import com.crateo.auth.core.dto.request.InviteRoleReq;
+import com.crateo.auth.core.dto.request.RoleReq;
 import com.crateo.auth.core.util.Emails;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.security.Role;
@@ -46,7 +46,7 @@ class NewInviteTest {
 
     private final UUID invitedBy = Ids.newId();
     private final UUID businessId = Ids.newId();
-    private final List<InviteRoleReq> roles = List.of(new InviteRoleReq(Ids.newId(), Role.SALES));
+    private final List<RoleReq> roles = List.of(new RoleReq(Ids.newId(), Role.SALES));
 
     /**
      * Verifies the email is trimmed and lower-cased, and every other part is kept.
@@ -68,12 +68,12 @@ class NewInviteTest {
      */
     @Test
     void keepsUnmodifiableCopyOfRoles() {
-        List<InviteRoleReq> source = new ArrayList<>(roles);
+        List<RoleReq> source = new ArrayList<>(roles);
 
         NewInvite newInvite = new NewInvite(EMAIL, source, CLIENT_IP, invitedBy, FIRST_NAME, businessId);
-        source.add(new InviteRoleReq(Ids.newId(), Role.MANAGER));
-        List<InviteRoleReq> kept = newInvite.roles();
-        InviteRoleReq extra = roles.getFirst();
+        source.add(new RoleReq(Ids.newId(), Role.MANAGER));
+        List<RoleReq> kept = newInvite.roles();
+        RoleReq extra = roles.getFirst();
 
         assertThat(kept).isEqualTo(roles);
         assertThatExceptionOfType(UnsupportedOperationException.class).isThrownBy(() -> kept.add(extra));
@@ -96,16 +96,16 @@ class NewInviteTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void refusesInvalidRoles() {
-        List<InviteRoleReq> none = List.of();
-        List<InviteRoleReq> tooMany = Collections.nCopies(MAX_INVITE_ROLES + 1, roles.getFirst());
-        List<InviteRoleReq> withNull = Collections.singletonList(null);
+        List<RoleReq> none = List.of();
+        List<RoleReq> tooMany = Collections.nCopies(MAX_ROLE_ENTRIES + 1, roles.getFirst());
+        List<RoleReq> withNull = Collections.singletonList(null);
 
         assertValidationFailure(() -> new NewInvite(EMAIL, null, CLIENT_IP, invitedBy, FIRST_NAME, businessId),
                 String.format(MSG_REQUIRED, FIELD_ROLES));
         assertValidationFailure(() -> new NewInvite(EMAIL, none, CLIENT_IP, invitedBy, FIRST_NAME, businessId),
-                String.format(MSG_BETWEEN, FIELD_ROLES, MIN_INVITE_ROLES, MAX_INVITE_ROLES, NO_ROLES));
+                String.format(MSG_BETWEEN, FIELD_ROLES, MIN_ROLE_ENTRIES, MAX_ROLE_ENTRIES, NO_ROLES));
         assertValidationFailure(() -> new NewInvite(EMAIL, tooMany, CLIENT_IP, invitedBy, FIRST_NAME, businessId),
-                String.format(MSG_BETWEEN, FIELD_ROLES, MIN_INVITE_ROLES, MAX_INVITE_ROLES, tooMany.size()));
+                String.format(MSG_BETWEEN, FIELD_ROLES, MIN_ROLE_ENTRIES, MAX_ROLE_ENTRIES, tooMany.size()));
         assertThatExceptionOfType(NullPointerException.class)
                 .isThrownBy(() -> new NewInvite(EMAIL, withNull, CLIENT_IP, invitedBy, FIRST_NAME, businessId));
     }

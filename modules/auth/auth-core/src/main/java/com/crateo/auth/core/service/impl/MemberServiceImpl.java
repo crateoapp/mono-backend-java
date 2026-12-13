@@ -4,10 +4,12 @@ import static com.crateo.auth.core.constant.MemberConstants.DETAIL_CANNOT_DEACTI
 
 import com.crateo.auth.api.AuthErrorCode;
 import com.crateo.auth.core.component.AuthVersionStore;
+import com.crateo.auth.core.component.RoleSetValidator;
 import com.crateo.auth.core.enums.AuditAction;
 import com.crateo.auth.core.enums.AuditOutcome;
 import com.crateo.auth.core.model.AuditEntry;
 import com.crateo.auth.core.model.MemberChange;
+import com.crateo.auth.core.model.MemberRolesChange;
 import com.crateo.auth.core.service.MemberRecordService;
 import com.crateo.auth.core.service.MemberService;
 import com.crateo.auth.core.service.MembershipService;
@@ -15,6 +17,7 @@ import com.crateo.auth.core.service.SecurityAuditService;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import java.util.OptionalLong;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +33,7 @@ public class MemberServiceImpl implements MemberService {
     private static final Logger log = LoggerFactory.getLogger(MemberServiceImpl.class);
 
     private final AuthVersionStore authVersionStore;
+    private final RoleSetValidator roleSetValidator;
     private final MembershipService membershipService;
     private final MemberRecordService memberRecordService;
     private final SecurityAuditService securityAuditService;
@@ -37,18 +41,21 @@ public class MemberServiceImpl implements MemberService {
     /**
      * Creates the service.
      *
-     * @param authVersionStore     refuses a deactivated member's access tokens
+     * @param authVersionStore     refuses a changed member's access tokens
+     * @param roleSetValidator     checks new roles and their locations
      * @param membershipService    drops a member's cached access
-     * @param memberRecordService  writes the status change
+     * @param memberRecordService  writes the change
      * @param securityAuditService the security audit log
      */
     public MemberServiceImpl(
             AuthVersionStore authVersionStore,
+            RoleSetValidator roleSetValidator,
             MembershipService membershipService,
             MemberRecordService memberRecordService,
             SecurityAuditService securityAuditService
     ) {
         this.authVersionStore = authVersionStore;
+        this.roleSetValidator = roleSetValidator;
         this.membershipService = membershipService;
         this.memberRecordService = memberRecordService;
         this.securityAuditService = securityAuditService;
@@ -65,6 +72,22 @@ public class MemberServiceImpl implements MemberService {
         }
     }
 
+    @Override
+    public void changeRoles(MemberRolesChange change) {
+        roleSetValidator.requireValidShape(change.roles());
+        roleSetValidator.requireActiveLocations(change.roles(), change.businessId());
+        OptionalLong authVersion = auditRefusals(() -> memberRecordService.changeRoles(change),
+                outcome -> audit(outcome, change));
+        if (authVersion.isEmpty()) {
+            return;
+        }
+        authVersionStore.raise(change.userId(), authVersion.getAsLong());
+        membershipService.evictAccess(change.userId());
+        audit(AuditOutcome.SUCCESS, change);
+        log.info("User {} changed the roles of member {} of business {} to {}", change.changedBy(), change.userId(),
+                change.businessId(), change.roles());
+    }
+
     /**
      * Refuses self-deactivation, deactivates the member and refuses their access tokens.
      *
@@ -78,8 +101,8 @@ public class MemberServiceImpl implements MemberService {
             audit(AuditAction.DEACTIVATE_MEMBER, AuditOutcome.SELF_DEACTIVATION, change);
             throw new CrateoException(AuthErrorCode.CANNOT_DEACTIVATE_SELF, DETAIL_CANNOT_DEACTIVATE_SELF);
         }
-        OptionalLong authVersion =
-                auditRefusals(AuditAction.DEACTIVATE_MEMBER, change, () -> memberRecordService.deactivate(change));
+        OptionalLong authVersion = auditRefusals(() -> memberRecordService.deactivate(change),
+                outcome -> audit(AuditAction.DEACTIVATE_MEMBER, outcome, change));
         if (authVersion.isEmpty()) {
             return false;
         }
@@ -98,8 +121,8 @@ public class MemberServiceImpl implements MemberService {
      * @throws CrateoException with {@code COMMON_NOT_FOUND}
      */
     private boolean reactivate(MemberChange change) {
-        boolean reactivated =
-                auditRefusals(AuditAction.REACTIVATE_MEMBER, change, () -> memberRecordService.reactivate(change));
+        boolean reactivated = auditRefusals(() -> memberRecordService.reactivate(change),
+                outcome -> audit(AuditAction.REACTIVATE_MEMBER, outcome, change));
         if (!reactivated) {
             return false;
         }
@@ -113,20 +136,19 @@ public class MemberServiceImpl implements MemberService {
      * Runs {@code write} and audits its {@code AUTH_LAST_OWNER} or {@code COMMON_NOT_FOUND} refusal before
      * rethrowing it.
      *
-     * @param action what was attempted
-     * @param change the change
-     * @param write  the status write
-     * @param <T>    the write's result
+     * @param write the member write
+     * @param audit writes the audit entry for an outcome
+     * @param <T>   the write's result
      * @return the write's result
      */
-    private <T> T auditRefusals(AuditAction action, MemberChange change, Supplier<T> write) {
+    private static <T> T auditRefusals(Supplier<T> write, Consumer<AuditOutcome> audit) {
         try {
             return write.get();
         } catch (CrateoException e) {
             if (e.errorCode() == AuthErrorCode.LAST_OWNER) {
-                audit(action, AuditOutcome.LAST_OWNER, change);
+                audit.accept(AuditOutcome.LAST_OWNER);
             } else if (e.errorCode() == CommonErrorCode.NOT_FOUND) {
-                audit(action, AuditOutcome.MEMBER_NOT_FOUND, change);
+                audit.accept(AuditOutcome.MEMBER_NOT_FOUND);
             }
             throw e;
         }
@@ -142,5 +164,16 @@ public class MemberServiceImpl implements MemberService {
     private void audit(AuditAction action, AuditOutcome outcome, MemberChange change) {
         securityAuditService.audit(new AuditEntry(action, outcome, change.changedBy(), change.businessId(),
                 change.clientIp()));
+    }
+
+    /**
+     * Writes one {@code CHANGE_MEMBER_ROLES} audit entry for {@code change}'s caller, business and client IP.
+     *
+     * @param outcome how it ended
+     * @param change  the change
+     */
+    private void audit(AuditOutcome outcome, MemberRolesChange change) {
+        securityAuditService.audit(new AuditEntry(AuditAction.CHANGE_MEMBER_ROLES, outcome, change.changedBy(),
+                change.businessId(), change.clientIp()));
     }
 }
