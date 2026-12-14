@@ -4,15 +4,20 @@ import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
 import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
 import com.crateo.inventory.api.dto.result.FindActiveLocationsResult;
+import com.crateo.inventory.core.model.LocationEdit;
+import com.crateo.inventory.core.model.LocationListQuery;
+import com.crateo.inventory.core.model.LocationStatusChange;
+import com.crateo.inventory.core.model.NewLocation;
+import com.crateo.inventory.core.model.StoredLocation;
 import com.crateo.platform.contracts.error.CrateoException;
+import com.crateo.platform.contracts.page.CursorPage;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import org.jspecify.annotations.NonNull;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Creates and reads locations, a business's warehouses and branches.
+ * Creates, lists, changes and reads locations, a business's warehouses and branches.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -34,7 +39,6 @@ public interface LocationService {
      *                                      a different command
      * @throws IllegalStateException        when no tenant scope is active
      */
-    @NonNull
     CreateDefaultLocationResult createDefault(@NotNull @Valid CreateDefaultLocationCommand command);
 
     /**
@@ -47,6 +51,57 @@ public interface LocationService {
      * @throws ConstraintViolationException when {@code query} is null or invalid
      * @throws IllegalStateException        when no tenant scope is active
      */
-    @NonNull
     FindActiveLocationsResult findActive(@NotNull @Valid ActiveLocationsQuery query);
+
+    /**
+     * Adds an active location with a new UUIDv7 and the name trimmed, each run of whitespace in it made one space, in
+     * one {@code @InventoryTransactional} transaction. The caller must already run in
+     * {@code newLocation.businessId()}'s {@code TenantContext}.
+     *
+     * @param newLocation the business, the user, the name and the type
+     * @return the location at its first version
+     * @throws ConstraintViolationException when {@code newLocation} is null or invalid
+     * @throws CrateoException              with {@code COMMON_CONFLICT} when the business already has a location of
+     *                                      that name, ignoring case and accents
+     */
+    StoredLocation create(@NotNull @Valid NewLocation newLocation);
+
+    /**
+     * Returns one page of the current tenant's locations, by creation in the page request's direction, in a read-only
+     * {@code @InventoryTransactional} transaction.
+     *
+     * @param query the filters and the page asked for
+     * @return the page
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when the cursor is not one this list
+     *                                      returned, or was read in the other direction
+     */
+    CursorPage<StoredLocation> list(@NotNull @Valid LocationListQuery query);
+
+    /**
+     * Renames location {@code edit.locationId()} to the name normalized as {@code create} does and sets its type, in
+     * one {@code @InventoryTransactional} transaction, only if it is still at {@code edit.version()}.
+     *
+     * @param edit the location, the version read, the user, the name and the type
+     * @return the location at its new version
+     * @throws ConstraintViolationException when {@code edit} is null or invalid
+     * @throws CrateoException              with {@code COMMON_NOT_FOUND} when the current tenant has no such
+     *                                      location; with {@code COMMON_CONFLICT} when it changed since
+     *                                      {@code edit.version()}, or another location has the name
+     */
+    StoredLocation update(@NotNull @Valid LocationEdit edit);
+
+    /**
+     * Deactivates or reactivates location {@code change.locationId()} in one {@code @InventoryTransactional}
+     * transaction, only if it is still at {@code change.version()}. A location already in the asked state is returned
+     * as it is. Stock on hand is not checked yet: the stock ledger adds that refusal.
+     *
+     * @param change the location, the version read, the user and the new state
+     * @return the location, at its new version if it changed
+     * @throws ConstraintViolationException when {@code change} is null or invalid
+     * @throws CrateoException              with {@code COMMON_NOT_FOUND} when the current tenant has no such
+     *                                      location; with {@code COMMON_CONFLICT} when it changed since
+     *                                      {@code change.version()}
+     */
+    StoredLocation changeStatus(@NotNull @Valid LocationStatusChange change);
 }

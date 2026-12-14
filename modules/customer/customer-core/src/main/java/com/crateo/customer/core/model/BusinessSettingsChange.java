@@ -1,10 +1,10 @@
 package com.crateo.customer.core.model;
 
 import static com.crateo.customer.core.constant.BusinessConstants.FIELD_SETTINGS;
-import static com.crateo.customer.core.constant.BusinessConstants.FIELD_UPDATED_BY;
-import static com.crateo.customer.core.constant.BusinessConstants.FIELD_VERSION;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_UPDATED_BY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_VERSION;
 
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;

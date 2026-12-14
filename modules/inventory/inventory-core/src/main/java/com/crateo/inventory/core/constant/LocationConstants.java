@@ -2,7 +2,8 @@ package com.crateo.inventory.core.constant;
 
 /**
  * Constants for locations (warehouses and branches): the default location every business starts with, the
- * {@code location} table and its columns, field names, and the idempotent operation that creates the default.
+ * {@code location} table and its columns, field names, messages, and the idempotent operation that creates the
+ * default.
  */
 public final class LocationConstants {
 
@@ -19,6 +20,15 @@ public final class LocationConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TYPE = "type";
+
+    /* ---------- Messages ---------- */
+    /** Detail of the {@code COMMON_NOT_FOUND} error for a location the business does not have. */
+    public static final String DETAIL_LOCATION_NOT_FOUND = "Location %s was not found";
+    /** Detail of the {@code COMMON_CONFLICT} error when the location changed since the version the caller saw. */
+    public static final String DETAIL_LOCATION_CHANGED =
+            "Location %s changed since version %d; reload it and try again";
+    /** Detail of the {@code COMMON_CONFLICT} error for a name another of the business's locations has. */
+    public static final String DETAIL_LOCATION_NAME_TAKEN = "A location named %s already exists";
 
     /* ---------- Idempotent operations ---------- */
     /** {@code CommandIdempotency} operation of {@code LocationService.createDefault}. */

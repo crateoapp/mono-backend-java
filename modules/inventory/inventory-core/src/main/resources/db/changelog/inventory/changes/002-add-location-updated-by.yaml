@@ -1,0 +1,27 @@
+# Adds who last changed a location (renamed, retyped, deactivated or reactivated), so every update is attributable.
+# MySQL 8 adds a nullable column in place without copying the table, and a business has only a few locations.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-002-add-location-updated-by
+      author: crateo
+      comment: >-
+        Rollback drops updated_by, so who last changed each location is lost; it cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - columnExists:
+                tableName: location
+                columnName: updated_by
+      changes:
+        - addColumn:
+            tableName: location
+            columns:
+              - column:
+                  name: updated_by
+                  type: BINARY(16)
+                  remarks: the user who last changed the location (AuthModule app_user id; no cross-schema foreign key)
+      rollback:
+        - dropColumn:
+            tableName: location
+            columnName: updated_by
