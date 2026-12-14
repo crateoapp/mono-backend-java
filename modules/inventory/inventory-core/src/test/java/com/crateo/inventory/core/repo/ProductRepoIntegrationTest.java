@@ -16,6 +16,9 @@ import static com.crateo.inventory.core.InventoryTestFixtures.category;
 import static com.crateo.inventory.core.InventoryTestFixtures.packUnit;
 import static com.crateo.inventory.core.constant.ProductConstants.BASE_UNIT_QTY;
 import static com.crateo.inventory.core.constant.ProductConstants.COST_SCALE;
+import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PACK_QTY_TAKEN;
+import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PRODUCT_CHANGED;
+import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_UNIT_NAME_TAKEN;
 import static com.crateo.inventory.core.constant.ProductConstants.UX_PRODUCT_BUSINESS_BARCODE;
 import static com.crateo.inventory.core.constant.ProductConstants.UX_PRODUCT_BUSINESS_SKU;
 import static com.crateo.platform.contracts.money.MoneyConstants.DEFAULT_CURRENCY;
@@ -26,11 +29,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.entity.Category;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductPriceChange;
 import com.crateo.inventory.core.entity.ProductUnit;
 import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.inventory.core.model.NewPackUnit;
 import com.crateo.inventory.core.model.NewUnit;
 import com.crateo.inventory.core.model.ProductDetails;
 import com.crateo.inventory.core.model.ProductEdit;
@@ -38,8 +43,12 @@ import com.crateo.inventory.core.model.ProductIdView;
 import com.crateo.inventory.core.model.ProductListQuery;
 import com.crateo.inventory.core.model.StoredProduct;
 import com.crateo.inventory.core.model.StoredUnit;
+import com.crateo.inventory.core.model.UnitEdit;
+import com.crateo.inventory.core.model.UnitStatusChange;
 import com.crateo.inventory.core.repo.specs.ProductSpecs;
 import com.crateo.inventory.core.service.impl.ProductServiceImpl;
+import com.crateo.inventory.core.service.impl.ProductUnitServiceImpl;
+import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.page.CursorPage;
 import com.crateo.platform.contracts.page.CursorPageRequest;
@@ -54,6 +63,7 @@ import java.sql.SQLIntegrityConstraintViolationException;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.apache.commons.lang3.Strings;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,9 +73,9 @@ import org.junit.jupiter.api.Test;
 /**
  * Runs {@code ProductRepo}, {@code ProductSpecs} and {@code ProductPriceChangeRepo} against the real inventory schema:
  * the round trip with units, tenant isolation, the unique SKU, barcode and unit indexes and the names MySQL reports
- * for them, the category foreign key, the filtered ID page, and {@code ProductServiceImpl}'s list and cost change on
- * real repositories. Starting the database also validates the product mappings against changeSets
- * {@code inventory-005} to {@code inventory-007}.
+ * for them, the category foreign key, the filtered ID page, {@code ProductServiceImpl}'s list and cost change, and
+ * {@code ProductUnitServiceImpl}'s unit changes with their version and price log, on real repositories. Starting the
+ * database also validates the product mappings against changeSets {@code inventory-005} to {@code inventory-007}.
  */
 @Tag(INTEGRATION)
 class ProductRepoIntegrationTest {
@@ -80,6 +90,7 @@ class ProductRepoIntegrationTest {
     private static final String OTHER_PACK_NAME = "Pack";
     private static final long OTHER_PACK_QTY = 12L;
     private static final long NEW_COST_PRICE = 27_500L;
+    private static final long NEW_SELL_PRICE = 720_000L;
     private static final long CHANGED_VERSION = 1L;
     private static final int PAGE_SIZE = 10;
     private static final int SMALL_PAGE_SIZE = 2;
@@ -91,8 +102,11 @@ class ProductRepoIntegrationTest {
     private final CategoryRepo categoryRepo = moduleDatabase.repository(CategoryRepo.class);
     private final ProductPriceChangeRepo productPriceChangeRepo =
             moduleDatabase.repository(ProductPriceChangeRepo.class);
+    private final ProductLoader productLoader = new ProductLoader(productRepo);
     private final ProductServiceImpl productServiceImpl =
-            new ProductServiceImpl(CLOCK, productRepo, categoryRepo, productPriceChangeRepo);
+            new ProductServiceImpl(CLOCK, productRepo, categoryRepo, productPriceChangeRepo, productLoader);
+    private final ProductUnitServiceImpl productUnitServiceImpl =
+            new ProductUnitServiceImpl(CLOCK, productRepo, productPriceChangeRepo, productLoader);
 
     private final UUID businessId = Ids.newId();
     private final UUID otherBusinessId = Ids.newId();
@@ -324,6 +338,125 @@ class ProductRepoIntegrationTest {
             assertThat(change.getNewPrice()).isEqualTo(newCost);
             assertThat(change.getCreatedBy()).isEqualTo(updatedBy);
         });
+    }
+
+    /**
+     * Verifies {@code ProductUnitServiceImpl.addUnit}, on the real repositories, inserts the pack unit and moves the
+     * product's version on, so a later read sees both.
+     */
+    @Test
+    void serviceAddUnitInsertsItAndMovesTheVersion() {
+        UUID id = Ids.newId();
+        save(businessId, product(id, businessId, details(SKU_A, null, null), baseUnit(), packUnit()));
+        NewPackUnit newPackUnit = new NewPackUnit(id, VERSION, updatedBy,
+                new NewUnit(OTHER_PACK_NAME, OTHER_PACK_QTY, null));
+
+        StoredProduct saved = inScope(() -> productUnitServiceImpl.addUnit(newPackUnit));
+        Product found = inScope(() -> productRepo.findWithUnitsById(id)).orElseThrow();
+
+        assertThat(saved.version()).isEqualTo(CHANGED_VERSION);
+        assertThat(found.getVersion()).isEqualTo(CHANGED_VERSION);
+        assertThat(found.getUpdatedBy()).isEqualTo(updatedBy);
+        assertThat(found.getUnits()).extracting(ProductUnit::getName)
+                .containsExactlyInAnyOrder(BASE_UNIT_NAME, PACK_UNIT_NAME, OTHER_PACK_NAME);
+    }
+
+    /**
+     * Verifies {@code addUnit} refuses a name another unit of the product has in another case with
+     * {@code CONFLICT}, read from MySQL's own error, and leaves the product as it was.
+     */
+    @Test
+    void serviceAddUnitRefusesANameInAnotherCase() {
+        UUID id = Ids.newId();
+        save(businessId, product(id, businessId, details(SKU_A, null, null), baseUnit(), packUnit()));
+        NewPackUnit newPackUnit = new NewPackUnit(id, VERSION, updatedBy,
+                new NewUnit(PACK_NAME_OTHER_CASE, OTHER_PACK_QTY, null));
+
+        Throwable thrown = catchThrowable(() -> inScope(() -> productUnitServiceImpl.addUnit(newPackUnit)));
+        Product found = inScope(() -> productRepo.findWithUnitsById(id)).orElseThrow();
+
+        assertThat(thrown).isInstanceOf(CrateoException.class)
+                .hasMessage(String.format(DETAIL_UNIT_NAME_TAKEN, id, PACK_NAME_OTHER_CASE));
+        assertThat(found.getVersion()).isEqualTo(VERSION);
+        assertThat(found.getUnits()).hasSize(TWO_UNITS);
+    }
+
+    /**
+     * Verifies {@code addUnit} refuses the quantity of a deactivated unit with {@code CONFLICT}: inactive units keep
+     * their quantity, so the user reactivates the old unit instead.
+     */
+    @Test
+    void serviceAddUnitRefusesTheQuantityOfAnInactiveUnit() {
+        UUID id = Ids.newId();
+        Product product = product(id, businessId, details(SKU_A, null, null), baseUnit(), packUnit());
+        save(businessId, product);
+        UUID packUnitId = product.getUnits().getLast().getId();
+        inScope(() -> productUnitServiceImpl.changeUnitStatus(new UnitStatusChange(id, packUnitId, VERSION,
+                updatedBy, false)));
+        NewPackUnit newPackUnit = new NewPackUnit(id, CHANGED_VERSION, createdBy,
+                new NewUnit(OTHER_PACK_NAME, PACK_QTY, null));
+
+        Throwable thrown = catchThrowable(() -> inScope(() -> productUnitServiceImpl.addUnit(newPackUnit)));
+
+        assertThat(thrown).isInstanceOf(CrateoException.class)
+                .hasMessage(String.format(DETAIL_PACK_QTY_TAKEN, id, PACK_QTY));
+    }
+
+    /**
+     * Verifies {@code updateUnit}, on the real repositories, stores the new name and price, moves the product's
+     * version on, and inserts one price change row naming the unit, both prices and the user.
+     */
+    @Test
+    void serviceUpdateUnitRecordsThePriceChange() {
+        UUID id = Ids.newId();
+        Product product = product(id, businessId, details(SKU_A, null, null), baseUnit(), packUnit());
+        save(businessId, product);
+        UUID packUnitId = product.getUnits().getLast().getId();
+        UnitEdit edit = new UnitEdit(id, packUnitId, VERSION, updatedBy, OTHER_PACK_NAME, NEW_SELL_PRICE);
+
+        StoredProduct saved = inScope(() -> productUnitServiceImpl.updateUnit(edit));
+        List<ProductPriceChange> changes = inScope(productPriceChangeRepo::findAll);
+
+        assertThat(saved.version()).isEqualTo(CHANGED_VERSION);
+        assertThat(saved.units()).extracting(StoredUnit::name, StoredUnit::sellPrice)
+                .contains(tuple(OTHER_PACK_NAME, NEW_SELL_PRICE));
+        assertThat(changes).singleElement().satisfies(change -> {
+            assertThat(change.getProductId()).isEqualTo(id);
+            assertThat(change.getUnitId()).isEqualTo(packUnitId);
+            assertThat(change.getOldPrice()).isEqualByComparingTo(BigDecimal.valueOf(PACK_SELL_PRICE));
+            assertThat(change.getNewPrice()).isEqualByComparingTo(BigDecimal.valueOf(NEW_SELL_PRICE));
+            assertThat(change.getCreatedBy()).isEqualTo(updatedBy);
+        });
+    }
+
+    /**
+     * Verifies a unit change made on top of a version another change has already moved past is {@code CONFLICT}.
+     */
+    @Test
+    void serviceUnitChangeOnAStaleVersionIsAConflict() {
+        UUID id = Ids.newId();
+        Product product = product(id, businessId, details(SKU_A, null, null), baseUnit(), packUnit());
+        save(businessId, product);
+        UUID packUnitId = product.getUnits().getLast().getId();
+        inScope(() -> productUnitServiceImpl.updateUnit(new UnitEdit(id, packUnitId, VERSION, updatedBy,
+                OTHER_PACK_NAME, null)));
+
+        Throwable thrown = catchThrowable(() -> inScope(() -> productUnitServiceImpl.changeUnitStatus(
+                new UnitStatusChange(id, packUnitId, VERSION, createdBy, false))));
+
+        assertThat(thrown).isInstanceOf(CrateoException.class)
+                .hasMessage(String.format(DETAIL_PRODUCT_CHANGED, id, VERSION));
+    }
+
+    /**
+     * Runs {@code work} in a transaction in this business's tenant scope.
+     *
+     * @param work the work
+     * @param <T>  the result type
+     * @return its result
+     */
+    private <T> T inScope(Supplier<T> work) {
+        return moduleDatabase.inTransaction(TenantId.of(businessId), work);
     }
 
     /**

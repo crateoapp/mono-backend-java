@@ -5,6 +5,7 @@ import static com.crateo.inventory.core.InventoryTestFixtures.BASE_SELL_PRICE;
 import static com.crateo.inventory.core.InventoryTestFixtures.BASE_UNIT_NAME;
 import static com.crateo.inventory.core.InventoryTestFixtures.COST_PRICE;
 import static com.crateo.inventory.core.InventoryTestFixtures.NOW;
+import static com.crateo.inventory.core.InventoryTestFixtures.PACK_UNIT_NAME;
 import static com.crateo.inventory.core.InventoryTestFixtures.PRODUCT_NAME;
 import static com.crateo.inventory.core.InventoryTestFixtures.REORDER_POINT;
 import static com.crateo.inventory.core.InventoryTestFixtures.SKU;
@@ -16,6 +17,7 @@ import static com.crateo.inventory.core.constant.ProductConstants.BASE_UNIT_QTY;
 import static com.crateo.inventory.core.constant.ProductConstants.COST_SCALE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_COST_PRICE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_DETAILS;
+import static com.crateo.inventory.core.constant.ProductConstants.FIELD_UNIT_ID;
 import static com.crateo.inventory.core.constant.ProductConstants.MIN_AMOUNT;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
@@ -30,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.inventory.core.model.NewUnit;
 import com.crateo.inventory.core.model.ProductDetails;
 import com.crateo.platform.contracts.id.Ids;
 import java.math.BigDecimal;
@@ -56,6 +59,9 @@ class ProductTest {
     private static final long NEW_VERSION = 0L;
     private static final int TWO_UNITS = 2;
     private static final Instant LATER = NOW.plusSeconds(60);
+    private static final String OTHER_PACK_NAME = "Pack";
+    private static final long OTHER_PACK_QTY = 6L;
+    private static final long ONE_UNIT = 1L;
 
     /**
      * Verifies a new product holds its details, currency and cost at {@code COST_SCALE}, starts active without units,
@@ -208,6 +214,53 @@ class ProductTest {
         assertValidationFailure(() -> product.changeActive(false, null, LATER),
                 String.format(MSG_REQUIRED, FIELD_UPDATED_BY));
         assertThat(product.isActive()).isTrue();
+    }
+
+    /**
+     * Verifies {@code findUnit} finds a unit by ID, gives nothing for another ID, and refuses a {@code null} one.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void findUnitFindsByItsId() {
+        Product product = product(COST_PRICE);
+        UUID unitId = Ids.newId();
+        product.addUnit(unitId, packUnit());
+
+        assertThat(product.findUnit(unitId)).hasValueSatisfying(unit ->
+                assertThat(unit.getName()).isEqualTo(PACK_UNIT_NAME));
+        assertThat(product.findUnit(Ids.newId())).isEmpty();
+        assertValidationFailure(() -> product.findUnit(null), String.format(MSG_REQUIRED, FIELD_UNIT_ID));
+    }
+
+    /**
+     * Verifies {@code activePackUnits} counts only the active pack units, never the base unit.
+     */
+    @Test
+    void activePackUnitsLeavesOutBaseAndInactiveUnits() {
+        Product product = product(COST_PRICE);
+        UUID inactiveId = Ids.newId();
+        product.addUnit(Ids.newId(), baseUnit());
+        product.addUnit(Ids.newId(), packUnit());
+        product.addUnit(inactiveId, new NewUnit(OTHER_PACK_NAME, OTHER_PACK_QTY, null));
+        product.findUnit(inactiveId).orElseThrow().changeActive(false);
+
+        assertThat(product.activePackUnits()).isEqualTo(ONE_UNIT);
+    }
+
+    /**
+     * Verifies {@code touch} records the user and the time, and refuses a {@code null} user or time.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void touchRecordsTheChange() {
+        Product product = product(COST_PRICE);
+
+        product.touch(UPDATED_BY, LATER);
+
+        assertThat(product.getUpdatedBy()).isEqualTo(UPDATED_BY);
+        assertThat(product.getUpdatedAt()).isEqualTo(LATER);
+        assertValidationFailure(() -> product.touch(null, LATER), String.format(MSG_REQUIRED, FIELD_UPDATED_BY));
+        assertValidationFailure(() -> product.touch(UPDATED_BY, null), String.format(MSG_REQUIRED, FIELD_NOW));
     }
 
     /**

@@ -37,6 +37,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductPriceChange;
 import com.crateo.inventory.core.entity.ProductUnit;
@@ -106,7 +107,8 @@ class ProductServiceImplTest {
     private final CategoryRepo categoryRepo = mock(CategoryRepo.class);
     private final ProductPriceChangeRepo productPriceChangeRepo = mock(ProductPriceChangeRepo.class);
     private final ProductServiceImpl productServiceImpl =
-            new ProductServiceImpl(CLOCK, productRepo, categoryRepo, productPriceChangeRepo);
+            new ProductServiceImpl(CLOCK, productRepo, categoryRepo, productPriceChangeRepo,
+                    new ProductLoader(productRepo));
 
     /**
      * Verifies {@code create} checks the category, then saves and flushes the product with its details and unit
