@@ -7,6 +7,7 @@ import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.notification.core.config.NotificationTransactional;
 import com.crateo.order.core.persistence.OrderTransactional;
 import com.crateo.report.core.persistence.ReportTransactional;
+import com.crateo.storage.core.config.StorageTransactional;
 import com.crateo.transaction.core.persistence.TransactionTransactional;
 import com.crateo.verification.core.config.VerificationTransactional;
 import org.springframework.transaction.annotation.Isolation;
@@ -93,6 +94,14 @@ final class TransactionalProbes {
      */
     @VerificationTransactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     void verification() {
+        /* Never called: only the annotation is read. */
+    }
+
+    /**
+     * Carries {@code @StorageTransactional} with non-default attributes.
+     */
+    @StorageTransactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    void storage() {
         /* Never called: only the annotation is read. */
     }
 }

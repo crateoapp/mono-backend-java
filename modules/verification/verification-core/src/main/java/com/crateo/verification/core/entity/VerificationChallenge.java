@@ -1,19 +1,19 @@
 package com.crateo.verification.core.entity;
 
 import static com.crateo.platform.contracts.Constants.FIELD_EXPIRES_AT;
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_EXPIRES_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_PURPOSE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_REVOKED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_TOKEN_HASH;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.core.constant.ChallengeConstants.COLUMN_CONSUMED_AT;
-import static com.crateo.verification.core.constant.ChallengeConstants.COLUMN_PURPOSE;
 import static com.crateo.verification.core.constant.ChallengeConstants.COLUMN_SUBJECT_ID;
 import static com.crateo.verification.core.constant.ChallengeConstants.FIELD_SUBJECT_ID;
 import static com.crateo.verification.core.constant.ChallengeConstants.TABLE_VERIFICATION_CHALLENGE;

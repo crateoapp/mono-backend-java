@@ -11,6 +11,7 @@ CREATE DATABASE IF NOT EXISTS crateo_report        CHARACTER SET utf8mb4 COLLATE
 CREATE DATABASE IF NOT EXISTS crateo_ai            CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE DATABASE IF NOT EXISTS crateo_notification  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 CREATE DATABASE IF NOT EXISTS crateo_verification  CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+CREATE DATABASE IF NOT EXISTS crateo_storage       CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 
 CREATE USER IF NOT EXISTS 'crateo_auth'@'%'         IDENTIFIED BY 'crateo_auth_local';
 CREATE USER IF NOT EXISTS 'crateo_customer'@'%'     IDENTIFIED BY 'crateo_customer_local';
@@ -21,6 +22,7 @@ CREATE USER IF NOT EXISTS 'crateo_report'@'%'       IDENTIFIED BY 'crateo_report
 CREATE USER IF NOT EXISTS 'crateo_ai'@'%'           IDENTIFIED BY 'crateo_ai_local';
 CREATE USER IF NOT EXISTS 'crateo_notification'@'%' IDENTIFIED BY 'crateo_notification_local';
 CREATE USER IF NOT EXISTS 'crateo_verification'@'%' IDENTIFIED BY 'crateo_verification_local';
+CREATE USER IF NOT EXISTS 'crateo_storage'@'%'      IDENTIFIED BY 'crateo_storage_local';
 
 GRANT ALL PRIVILEGES ON crateo_auth.*         TO 'crateo_auth'@'%';
 GRANT ALL PRIVILEGES ON crateo_customer.*     TO 'crateo_customer'@'%';
@@ -31,6 +33,7 @@ GRANT ALL PRIVILEGES ON crateo_report.*       TO 'crateo_report'@'%';
 GRANT ALL PRIVILEGES ON crateo_ai.*           TO 'crateo_ai'@'%';
 GRANT ALL PRIVILEGES ON crateo_notification.* TO 'crateo_notification'@'%';
 GRANT ALL PRIVILEGES ON crateo_verification.* TO 'crateo_verification'@'%';
+GRANT ALL PRIVILEGES ON crateo_storage.*      TO 'crateo_storage'@'%';
 
 -- Debezium: reads the binlog for the outbox tables only.
 CREATE USER IF NOT EXISTS 'debezium'@'%' IDENTIFIED BY 'debezium_local';

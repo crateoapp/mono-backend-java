@@ -17,6 +17,8 @@ import com.crateo.report.core.ReportConstants;
 import com.crateo.report.core.persistence.ReportTransactional;
 import com.crateo.transaction.core.TransactionConstants;
 import com.crateo.transaction.core.persistence.TransactionTransactional;
+import com.crateo.storage.core.config.StorageTransactional;
+import com.crateo.storage.core.constant.StorageConstants;
 import com.crateo.verification.core.config.VerificationTransactional;
 import com.crateo.verification.core.constant.VerificationConstants;
 import jakarta.validation.constraints.NotBlank;
@@ -55,7 +57,7 @@ public record ModuleWiring(
         @Nullable String commandIdempotency
 ) {
 
-    /** All nine modules, in the order AGENTS.md lists them. */
+    /** All ten modules, in the order AGENTS.md lists them. */
     public static final List<ModuleWiring> ALL = List.of(
             new ModuleWiring(AuthConstants.AUTH_MODULE, AuthConstants.AUTH_DATA_SOURCE, AuthConstants.AUTH_LIQUIBASE,
                     AuthConstants.AUTH_ENTITY_MANAGER_FACTORY, AuthConstants.AUTH_TRANSACTION_MANAGER,
@@ -99,7 +101,11 @@ public record ModuleWiring(
                     VerificationConstants.VERIFICATION_LIQUIBASE,
                     VerificationConstants.VERIFICATION_ENTITY_MANAGER_FACTORY,
                     VerificationConstants.VERIFICATION_TRANSACTION_MANAGER, VerificationTransactional.class,
-                    null, null, VerificationConstants.VERIFICATION_COMMAND_IDEMPOTENCY));
+                    null, null, VerificationConstants.VERIFICATION_COMMAND_IDEMPOTENCY),
+            new ModuleWiring(StorageConstants.STORAGE_MODULE, StorageConstants.STORAGE_DATA_SOURCE,
+                    StorageConstants.STORAGE_LIQUIBASE, StorageConstants.STORAGE_ENTITY_MANAGER_FACTORY,
+                    StorageConstants.STORAGE_TRANSACTION_MANAGER, StorageTransactional.class,
+                    null, null, StorageConstants.STORAGE_COMMAND_IDEMPOTENCY));
 
     /**
      * Returns the module name, used as the parameterized test's display name.

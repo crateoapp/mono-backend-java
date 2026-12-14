@@ -66,6 +66,7 @@ public final class Constants {
     public static final String FIELD_BUSINESS_NAME = "businessName";
     public static final String FIELD_TOKEN_HASH = "tokenHash";
     public static final String FIELD_EXPIRES_AT = "expiresAt";
+    public static final String FIELD_PURPOSE = "purpose";
 
     /* ---------- Message templates (String.format) ---------- */
 

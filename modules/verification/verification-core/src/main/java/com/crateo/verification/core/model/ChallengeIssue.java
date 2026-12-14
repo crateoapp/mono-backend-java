@@ -1,9 +1,9 @@
 package com.crateo.verification.core.model;
 
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_CHALLENGE_ID;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.core.constant.ChallengeConstants.CHALLENGE_ISSUE_TO_STRING_FORMAT;
 import static com.crateo.verification.core.constant.ChallengeConstants.FIELD_IDEMPOTENT_REQUEST;
 import static com.crateo.verification.core.constant.ChallengeConstants.FIELD_SUBJECT_ID;
@@ -17,6 +17,8 @@ import jakarta.validation.constraints.Size;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.UUID;
+
+import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -88,6 +90,7 @@ public record ChallengeIssue(
      *
      * @return the masked description
      */
+    @NonNull
     @Override
     public String toString() {
         return String.format(CHALLENGE_ISSUE_TO_STRING_FORMAT, challengeId, purpose, subjectId, idempotentRequest);

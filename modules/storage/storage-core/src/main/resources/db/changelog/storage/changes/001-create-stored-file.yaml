@@ -1,0 +1,71 @@
+# Creates stored_file: one row per file a business keeps in S3 (logos now; invoice PDFs and CSV imports later). The
+# object's key is <business_id>/<id>, so the row needs no key column.
+databaseChangeLog:
+  - changeSet:
+      id: storage-001-create-stored-file
+      author: crateo
+      comment: >-
+        Rollback drops the table and every file record in it; they cannot be restored from the rollback, and the S3
+        objects they describe are not deleted.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: stored_file
+      changes:
+        - createTable:
+            tableName: stored_file
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7, also the last part of the S3 object key
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: purpose
+                  type: VARCHAR(64)
+                  remarks: what the file is for, e.g. BUSINESS_LOGO
+                  constraints:
+                    nullable: false
+              - column:
+                  name: content_type
+                  type: VARCHAR(100)
+                  remarks: read from the file's bytes, never from the client
+                  constraints:
+                    nullable: false
+              - column:
+                  name: size_bytes
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sha256
+                  type: BINARY(32)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: BINARY(16)
+                  remarks: the user who stored the file (AuthModule app_user id; no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: deleted_at
+                  type: DATETIME(6)
+                  remarks: set when the file is deleted; the S3 object is removed right after
+      rollback:
+        - dropTable:
+            tableName: stored_file

@@ -10,9 +10,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
 /**
- * SHA-256 of text, for values that are already high-entropy (refresh tokens, verification tokens) or only need to be
- * pseudonymous for a short time (rate-limit keys). Never for passwords: AuthModule's {@code PasswordEncoderService}
- * hashes those.
+ * SHA-256 of text or bytes, for values that are already high-entropy (refresh tokens, verification tokens), only need
+ * to be pseudonymous for a short time (rate-limit keys), or fingerprint content (stored files). Never for passwords:
+ * AuthModule's {@code PasswordEncoderService} hashes those.
  */
 public final class Sha256 {
 
@@ -30,7 +30,18 @@ public final class Sha256 {
      * @throws IllegalStateException when the JVM has no SHA-256, which every Java platform must provide
      */
     public static byte[] digest(@NotNull String text) {
-        return newDigest().digest(text.getBytes(StandardCharsets.UTF_8));
+        return digest(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Same as {@code digest(String)}, but of {@code bytes} as they are, e.g. a stored file's content.
+     *
+     * @param bytes the input
+     * @return the 32-byte digest
+     * @throws IllegalStateException when the JVM has no SHA-256
+     */
+    public static byte[] digest(@NotNull byte[] bytes) {
+        return newDigest().digest(bytes);
     }
 
     /**

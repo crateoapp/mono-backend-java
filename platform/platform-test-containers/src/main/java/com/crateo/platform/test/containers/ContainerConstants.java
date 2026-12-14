@@ -19,6 +19,15 @@ public final class ContainerConstants {
     public static final String REDIS_IMAGE = "redis:7.4-alpine";
     public static final int REDIS_PORT = 6379;
 
+    /** The same S3 emulator as {@code compose.yaml}. */
+    public static final String S3MOCK_IMAGE = "adobe/s3mock:5.2.3";
+    public static final int S3MOCK_PORT = 9090;
+    /** The line S3Mock logs once it serves requests. */
+    public static final String S3MOCK_STARTED_LOG = ".*Started S3MockApplication.*";
+    public static final int ONCE = 1;
+    /** A container's HTTP endpoint on the host: host, then mapped port. */
+    public static final String HTTP_ENDPOINT_FORMAT = "http://%s:%d";
+
     /**
      * Not instantiable.
      */

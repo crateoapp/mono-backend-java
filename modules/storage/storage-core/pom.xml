@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.crateo</groupId>
+        <artifactId>crateo-backend</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+        <relativePath>../../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>storage-core</artifactId>
+    <name>Crateo :: Storage :: Core</name>
+    <description>Files in Amazon S3 (logos, later invoice PDFs and CSV imports): checks each file for its purpose, stores it, records it, and signs short-lived download links. Private implementation; other modules must not depend on it.</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>storage-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-core</artifactId>
+        </dependency>
+        <!-- Other modules' public APIs this module may call: none. -->
+        <!-- S3 client and presigner; synchronous only, so the async Netty client is left out. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>platform-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -53,6 +53,10 @@
             <groupId>com.crateo</groupId>
             <artifactId>verification-core</artifactId>
         </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>storage-core</artifactId>
+        </dependency>
         <!--
             Already on the classpath through the cores; declared directly (default scope, so runtime is unchanged) only
             because JaCoCo's report-aggregate reads direct dependencies, and their coverage belongs in the one report.
@@ -104,6 +108,10 @@
         <dependency>
             <groupId>com.crateo</groupId>
             <artifactId>verification-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>storage-api</artifactId>
         </dependency>
         <!-- OpenAPI spec + Swagger UI; the web and mobile API clients are generated from it -->
         <dependency>

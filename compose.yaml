@@ -15,7 +15,7 @@ services:
       - "3306:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      - ./infra/mysql/init:/docker-entrypoint-initdb.d:ro # creates the 9 module schemas, users and the debezium user
+      - ./infra/mysql/init:/docker-entrypoint-initdb.d:ro # creates the 10 module schemas, users and the debezium user
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot_local"]
       interval: 10s
@@ -81,6 +81,20 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # S3 emulator for StorageModule (run the app with CRATEO_S3_ENDPOINT=http://localhost:9090). It creates the bucket
+  # at startup and ignores credentials. Files survive restarts in the s3-data volume.
+  s3mock:
+    image: adobe/s3mock:5.2.3
+    environment:
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: crateo-files
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: "true"
+    ports:
+      - "9090:9090"
+    volumes:
+      - s3-data:/s3mockroot
+
 volumes:
   mysql-data:
   es-data:
+  s3-data:

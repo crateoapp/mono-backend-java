@@ -36,6 +36,8 @@
         <springdoc.version>3.2.1</springdoc.version>
         <archunit.version>1.5.1</archunit.version>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <!-- AWS SDK for Java v2 (StorageModule's S3 client and presigner), imported as a BOM -->
+        <awssdk.version>2.60.4</awssdk.version>
 
         <!-- Build plugins not managed by Spring Boot -->
         <jacoco.version>0.8.16</jacoco.version>
@@ -122,6 +124,8 @@
         <module>modules/notification/notification-core</module>
         <module>modules/verification/verification-api</module>
         <module>modules/verification/verification-core</module>
+        <module>modules/storage/storage-api</module>
+        <module>modules/storage/storage-core</module>
         <module>crateo-app</module>
     </modules>
 
@@ -242,6 +246,23 @@
                 <groupId>com.crateo</groupId>
                 <artifactId>verification-core</artifactId>
                 <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.crateo</groupId>
+                <artifactId>storage-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.crateo</groupId>
+                <artifactId>storage-core</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>software.amazon.awssdk</groupId>
+                <artifactId>bom</artifactId>
+                <version>${awssdk.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
             </dependency>
 
             <dependency>

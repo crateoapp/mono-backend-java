@@ -74,8 +74,9 @@ crateo:
     ai: { mode: local }
     notification: { mode: local }
     verification: { mode: local }
+    storage: { mode: local }
 
-  # One MySQL server, one schema + user per module (see infra/mysql/init). Pools stay small: 9 x 5 = 45 connections.
+  # One MySQL server, one schema + user per module (see infra/mysql/init). Pools stay small: 10 x 5 = 50 connections.
   # Local passwords match the init script; production values come from the environment (AWS Secrets Manager).
   db:
     host: ${CRATEO_DB_HOST:localhost}
@@ -126,6 +127,10 @@ crateo:
         schema: crateo_verification
         username: ${CRATEO_DB_VERIFICATION_USER:crateo_verification}
         password: ${CRATEO_DB_VERIFICATION_PASSWORD:crateo_verification_local}
+      storage:
+        schema: crateo_storage
+        username: ${CRATEO_DB_STORAGE_USER:crateo_storage}
+        password: ${CRATEO_DB_STORAGE_PASSWORD:crateo_storage_local}
 
   # Nightly deletion of expired outbox_event, processed_event and idempotency_record rows, in every module that has
   # them. Every instance schedules it; a Redis lock (crateo:platform:job:RETENTION) lets only one instance run it.
@@ -235,3 +240,16 @@ crateo:
       # name and password, and an existing one to sign in. Set it to the production web app's page in each environment.
       url: ${CRATEO_INVITE_URL:http://localhost:5173/accept-invite}
       ttl: 7d
+
+  # StorageModule: files (business logos; later invoice PDFs and CSV imports) in one private S3 bucket, reached only
+  # through signed download links. In AWS, credentials come from the ECS task role.
+  storage:
+    s3:
+      bucket: ${CRATEO_S3_BUCKET:crateo-files}
+      region: ${CRATEO_S3_REGION:us-east-1}
+      # A local S3 emulator (compose.yaml's s3mock: http://localhost:9090). Empty means AWS; set it only locally.
+      endpoint: ${CRATEO_S3_ENDPOINT:}
+      presign-ttl: 15m
+      # Where public files (logos) are served from. Empty means the bucket's own URL (or the emulator's); set it only
+      # when a CDN serves the bucket's keys at the same paths.
+      public-base-url: ${CRATEO_STORAGE_PUBLIC_BASE_URL:}

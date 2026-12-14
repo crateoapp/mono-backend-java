@@ -13,7 +13,7 @@
 
     <artifactId>platform-test-containers</artifactId>
     <name>Crateo :: Platform :: Test Containers</name>
-    <description>Test support with no platform dependency, so platform-core's own tests can use it: the integration tag and the shared MySQL and Redis containers. Add it with test scope only.</description>
+    <description>Test support with no platform dependency, so platform-core's own tests can use it: the integration tag and the shared MySQL, Redis and S3Mock containers. Add it with test scope only.</description>
 
     <dependencies>
         <!-- Compile scope here so every module that adds this one (test scope) gets them; versions managed by Spring Boot -->
