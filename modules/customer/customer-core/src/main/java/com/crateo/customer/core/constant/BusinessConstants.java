@@ -1,6 +1,5 @@
 package com.crateo.customer.core.constant;
 
-import java.util.Currency;
 import java.util.Locale;
 import java.util.Set;
 
@@ -10,18 +9,11 @@ import java.util.Set;
  */
 public final class BusinessConstants {
 
-    /** Every business starts in naira (PRD M1). */
-    public static final Currency DEFAULT_CURRENCY = Currency.getInstance("NGN");
-    /** Length of an ISO 4217 code, the size of {@code business.currency}. */
-    public static final int CURRENCY_CODE_LENGTH = 3;
-
     /** Prefix of a new business's invoices until the owner sets another. */
     public static final String DEFAULT_INVOICE_PREFIX = "INV";
 
     /* ---------- Table and columns ---------- */
     public static final String TABLE_BUSINESS = "business";
-    public static final String COLUMN_NAME = "name";
-    public static final String COLUMN_CURRENCY = "currency";
     public static final String COLUMN_LEGAL_NAME = "legal_name";
     public static final String COLUMN_TIN = "tin";
     public static final String COLUMN_VAT_REGISTERED = "vat_registered";

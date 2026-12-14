@@ -1,0 +1,36 @@
+# Creates category: a business's product categories (PRD M2). Every product may reference one. Written as SQL so the
+# table's collation is pinned to utf8mb4_0900_ai_ci whatever the schema's default, and the unique name ignores case
+# and accents ("Drinks" = "DRINKS", "Café" = "Cafe").
+databaseChangeLog:
+  - changeSet:
+      id: inventory-004-create-category
+      author: crateo
+      comment: >-
+        Rollback drops the table and every category in it; they cannot be restored from the rollback. Drop the product
+        table first (inventory-005), since its category_id references this table.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: category
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE category (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              name VARCHAR(80) NOT NULL COMMENT 'unique per business, ignoring case and accents',
+              active BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'false once deactivated; its products keep it',
+              created_by BINARY(16) NOT NULL COMMENT 'AuthModule app_user id; no cross-schema foreign key',
+              created_at DATETIME(6) NOT NULL,
+              updated_by BINARY(16) NULL COMMENT 'AuthModule app_user id; null until first changed',
+              updated_at DATETIME(6) NOT NULL,
+              version BIGINT NOT NULL DEFAULT 0 COMMENT 'optimistic lock',
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_category_business_name (business_id, name),
+              KEY ix_category_business_id (business_id, id)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: category

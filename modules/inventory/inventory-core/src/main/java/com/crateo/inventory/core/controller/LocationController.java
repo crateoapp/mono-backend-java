@@ -2,8 +2,8 @@ package com.crateo.inventory.core.controller;
 
 import com.crateo.inventory.core.dto.request.LocationPageReq;
 import com.crateo.inventory.core.dto.request.LocationReq;
-import com.crateo.inventory.core.dto.request.LocationStatusReq;
 import com.crateo.inventory.core.dto.request.LocationUpdateReq;
+import com.crateo.inventory.core.dto.request.StatusReq;
 import com.crateo.inventory.core.dto.response.LocationRes;
 import com.crateo.inventory.core.model.LocationEdit;
 import com.crateo.inventory.core.model.LocationListQuery;
@@ -115,7 +115,7 @@ public class LocationController {
     public ResponseEntity<ApiResult<LocationRes>> changeStatus(
             @AuthenticationPrincipal CrateoPrincipal principal,
             @PathVariable UUID locationId,
-            @Valid @RequestBody LocationStatusReq body
+            @Valid @RequestBody StatusReq body
     ) {
         StoredLocation saved = locationService.changeStatus(new LocationStatusChange(locationId, body.version(),
                 principal.userId(), body.active()));

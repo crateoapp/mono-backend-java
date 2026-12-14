@@ -1,0 +1,36 @@
+# Creates product_unit: the units a product is counted and sold in (PRD M2). Each product has exactly one base unit
+# (base_qty 1) and pack units holding a whole number of base units (carton = 24). A unit's base_qty never changes;
+# a new pack size is a new unit. Names are unique per product ignoring case and accents, and so are pack sizes.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-006-create-product-unit
+      author: crateo
+      comment: >-
+        Rollback drops the table and every unit in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: product_unit
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE product_unit (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              product_id BINARY(16) NOT NULL,
+              name VARCHAR(30) NOT NULL COMMENT 'unique per product, ignoring case and accents',
+              base_qty BIGINT NOT NULL COMMENT 'base units in one of this unit; 1 for the base unit',
+              sell_price BIGINT NULL COMMENT 'kobo per unit; null when not set, never derived',
+              active BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'false once deactivated; units are never deleted',
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_product_unit_name (business_id, product_id, name),
+              UNIQUE KEY ux_product_unit_base_qty (business_id, product_id, base_qty),
+              CONSTRAINT fk_product_unit_product FOREIGN KEY (product_id) REFERENCES product (id),
+              CONSTRAINT ck_product_unit_base_qty CHECK (base_qty >= 1),
+              CONSTRAINT ck_product_unit_sell_price CHECK (sell_price >= 0)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: product_unit

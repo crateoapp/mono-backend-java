@@ -4,12 +4,12 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 
 /**
- * Body of {@code PATCH /locations/{locationId}/status}.
+ * Body of the {@code PATCH .../{id}/status} routes of locations, categories and products.
  *
  * @param version the version the caller last read; a change on top of a newer one is refused
- * @param active  {@code false} to deactivate the location, {@code true} to reactivate it
+ * @param active  {@code false} to deactivate, {@code true} to reactivate
  */
-public record LocationStatusReq(
+public record StatusReq(
         @NotNull @PositiveOrZero Long version,
         @NotNull Boolean active
 ) {

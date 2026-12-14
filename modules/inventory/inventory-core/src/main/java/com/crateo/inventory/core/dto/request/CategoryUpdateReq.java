@@ -1,0 +1,20 @@
+package com.crateo.inventory.core.dto.request;
+
+import static com.crateo.inventory.core.constant.CategoryConstants.MAX_CATEGORY_NAME_LENGTH;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Body of {@code PATCH /categories/{categoryId}}.
+ *
+ * @param version the version the caller last read; a change on top of a newer one is refused
+ * @param name    the new name, unique in the business ignoring case and accents; stored trimmed, with single spaces
+ */
+public record CategoryUpdateReq(
+        @NotNull @PositiveOrZero Long version,
+        @NotBlank @Size(max = MAX_CATEGORY_NAME_LENGTH) String name
+) {
+}

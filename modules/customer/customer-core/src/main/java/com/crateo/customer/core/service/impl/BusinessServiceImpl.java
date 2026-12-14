@@ -1,11 +1,11 @@
 package com.crateo.customer.core.service.impl;
 
-import static com.crateo.customer.core.constant.BusinessConstants.DEFAULT_CURRENCY;
 import static com.crateo.customer.core.constant.BusinessConstants.DETAIL_BUSINESS_CHANGED;
 import static com.crateo.customer.core.constant.BusinessConstants.DETAIL_BUSINESS_NOT_FOUND;
 import static com.crateo.customer.core.constant.BusinessConstants.OPERATION_CREATE_BUSINESS;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_COMMAND_IDEMPOTENCY;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_OUTBOX_WRITER;
+import static com.crateo.platform.contracts.money.MoneyConstants.DEFAULT_CURRENCY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;

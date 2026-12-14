@@ -1,7 +1,5 @@
 package com.crateo.inventory.core.entity;
 
-import static com.crateo.inventory.core.constant.LocationConstants.COLUMN_ACTIVE;
-import static com.crateo.inventory.core.constant.LocationConstants.COLUMN_NAME;
 import static com.crateo.inventory.core.constant.LocationConstants.COLUMN_TYPE;
 import static com.crateo.inventory.core.constant.LocationConstants.FIELD_TYPE;
 import static com.crateo.inventory.core.constant.LocationConstants.MAX_LOCATION_NAME_LENGTH;
@@ -9,10 +7,12 @@ import static com.crateo.inventory.core.constant.LocationConstants.TABLE_LOCATIO
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ACTIVE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
