@@ -1,7 +1,7 @@
 package com.crateo.inventory.core.repo;
 
 import static com.crateo.inventory.core.InventoryTestFixtures.NOW;
-import static com.crateo.inventory.core.constant.LocationConstants.DEFAULT_LOCATION_NAME;
+import static com.crateo.inventory.core.constant.location.LocationConstants.DEFAULT_LOCATION_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.HIGHEST_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.LOWEST_ID;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;

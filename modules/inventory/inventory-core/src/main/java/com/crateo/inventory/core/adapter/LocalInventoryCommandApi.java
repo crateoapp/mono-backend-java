@@ -6,7 +6,7 @@ import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import com.crateo.inventory.api.InventoryCommandApi;
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
-import com.crateo.inventory.core.service.LocationService;
+import com.crateo.inventory.core.service.location.LocationService;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;

@@ -9,7 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.crateo.inventory.api.dto.command.CreateDefaultLocationCommand;
 import com.crateo.inventory.api.dto.result.CreateDefaultLocationResult;
-import com.crateo.inventory.core.service.LocationService;
+import com.crateo.inventory.core.service.location.LocationService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;

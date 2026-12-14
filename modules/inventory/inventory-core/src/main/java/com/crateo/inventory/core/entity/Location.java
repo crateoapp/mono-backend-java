@@ -1,9 +1,9 @@
 package com.crateo.inventory.core.entity;
 
-import static com.crateo.inventory.core.constant.LocationConstants.COLUMN_TYPE;
-import static com.crateo.inventory.core.constant.LocationConstants.FIELD_TYPE;
-import static com.crateo.inventory.core.constant.LocationConstants.MAX_LOCATION_NAME_LENGTH;
-import static com.crateo.inventory.core.constant.LocationConstants.TABLE_LOCATION;
+import static com.crateo.inventory.core.constant.location.LocationConstants.COLUMN_TYPE;
+import static com.crateo.inventory.core.constant.location.LocationConstants.FIELD_TYPE;
+import static com.crateo.inventory.core.constant.location.LocationConstants.MAX_LOCATION_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.location.LocationConstants.TABLE_LOCATION;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;

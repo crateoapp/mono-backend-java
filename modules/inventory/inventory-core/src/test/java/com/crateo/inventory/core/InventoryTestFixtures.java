@@ -1,6 +1,6 @@
 package com.crateo.inventory.core;
 
-import static com.crateo.inventory.core.constant.ProductConstants.BASE_UNIT_QTY;
+import static com.crateo.inventory.core.constant.product.ProductConstants.BASE_UNIT_QTY;
 import static com.crateo.platform.contracts.money.MoneyConstants.DEFAULT_CURRENCY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -11,8 +11,8 @@ import com.crateo.inventory.core.entity.Location;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.enums.LocationType;
 import com.crateo.inventory.core.enums.VatClass;
-import com.crateo.inventory.core.model.NewUnit;
-import com.crateo.inventory.core.model.ProductDetails;
+import com.crateo.inventory.core.model.product.NewUnit;
+import com.crateo.inventory.core.model.product.ProductDetails;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;

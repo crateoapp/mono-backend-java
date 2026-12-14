@@ -1,7 +1,7 @@
 package com.crateo.inventory.core.entity;
 
-import static com.crateo.inventory.core.constant.CategoryConstants.MAX_CATEGORY_NAME_LENGTH;
-import static com.crateo.inventory.core.constant.CategoryConstants.TABLE_CATEGORY;
+import static com.crateo.inventory.core.constant.category.CategoryConstants.MAX_CATEGORY_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.category.CategoryConstants.TABLE_CATEGORY;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;

@@ -3,7 +3,7 @@ package com.crateo.inventory.core.entity;
 import static com.crateo.inventory.core.InventoryTestFixtures.COST_PRICE;
 import static com.crateo.inventory.core.InventoryTestFixtures.NOW;
 import static com.crateo.inventory.core.InventoryTestFixtures.assertValidationFailure;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_PRICE_CHANGE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_PRICE_CHANGE;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
@@ -11,7 +11,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.inventory.core.model.PriceChange;
+import com.crateo.inventory.core.model.product.PriceChange;
 import com.crateo.platform.contracts.id.Ids;
 import java.math.BigDecimal;
 import java.util.UUID;

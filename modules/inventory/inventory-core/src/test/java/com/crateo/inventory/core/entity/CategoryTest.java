@@ -4,7 +4,7 @@ import static com.crateo.inventory.core.InventoryTestFixtures.BLANK;
 import static com.crateo.inventory.core.InventoryTestFixtures.CATEGORY_NAME;
 import static com.crateo.inventory.core.InventoryTestFixtures.NOW;
 import static com.crateo.inventory.core.InventoryTestFixtures.assertValidationFailure;
-import static com.crateo.inventory.core.constant.CategoryConstants.MAX_CATEGORY_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.category.CategoryConstants.MAX_CATEGORY_NAME_LENGTH;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;

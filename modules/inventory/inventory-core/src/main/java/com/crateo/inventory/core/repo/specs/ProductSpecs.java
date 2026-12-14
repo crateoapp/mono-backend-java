@@ -1,13 +1,13 @@
 package com.crateo.inventory.core.repo.specs;
 
-import static com.crateo.inventory.core.constant.ProductConstants.ATTRIBUTE_BARCODE;
-import static com.crateo.inventory.core.constant.ProductConstants.ATTRIBUTE_CATEGORY_ID;
-import static com.crateo.inventory.core.constant.ProductConstants.ATTRIBUTE_SKU;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_QUERY;
+import static com.crateo.inventory.core.constant.product.ProductConstants.ATTRIBUTE_BARCODE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.ATTRIBUTE_CATEGORY_ID;
+import static com.crateo.inventory.core.constant.product.ProductConstants.ATTRIBUTE_SKU;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_QUERY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ACTIVE_ATTRIBUTE;
 
 import com.crateo.inventory.core.entity.Product;
-import com.crateo.inventory.core.model.ProductListQuery;
+import com.crateo.inventory.core.model.product.ProductListQuery;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.IdRange;
 import com.crateo.platform.core.persistence.Specs;
