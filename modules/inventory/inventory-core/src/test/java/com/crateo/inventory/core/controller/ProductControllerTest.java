@@ -30,8 +30,11 @@ import com.crateo.inventory.core.dto.request.ProductPageReq;
 import com.crateo.inventory.core.dto.request.ProductReq;
 import com.crateo.inventory.core.dto.request.ProductUpdateReq;
 import com.crateo.inventory.core.dto.request.StatusReq;
+import com.crateo.inventory.core.dto.request.UnitReq;
+import com.crateo.inventory.core.dto.request.UnitUpdateReq;
 import com.crateo.inventory.core.dto.response.ProductRes;
 import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.inventory.core.model.NewPackUnit;
 import com.crateo.inventory.core.model.NewProduct;
 import com.crateo.inventory.core.model.NewUnit;
 import com.crateo.inventory.core.model.ProductDetails;
@@ -39,7 +42,10 @@ import com.crateo.inventory.core.model.ProductEdit;
 import com.crateo.inventory.core.model.ProductListQuery;
 import com.crateo.inventory.core.model.ProductStatusChange;
 import com.crateo.inventory.core.model.StoredProduct;
+import com.crateo.inventory.core.model.UnitEdit;
+import com.crateo.inventory.core.model.UnitStatusChange;
 import com.crateo.inventory.core.service.ProductService;
+import com.crateo.inventory.core.service.ProductUnitService;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
@@ -65,7 +71,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 /**
  * Unit tests for {@code ProductController} called directly, with its service and {@code Authz} mocked: every endpoint
  * works on the token's business, changes name the signed-in user, the cost is shown and may be set only with
- * {@code COST_VIEW}, reading asks for {@code PRODUCT_VIEW} and changes for {@code PRODUCT_EDIT}.
+ * {@code COST_VIEW}, reading asks for {@code PRODUCT_VIEW} and changes, units included, for {@code PRODUCT_EDIT}.
  */
 class ProductControllerTest {
 
@@ -74,6 +80,9 @@ class ProductControllerTest {
     private static final String CREATE = "create";
     private static final String UPDATE = "update";
     private static final String CHANGE_STATUS = "changeStatus";
+    private static final String ADD_UNIT = "addUnit";
+    private static final String UPDATE_UNIT = "updateUnit";
+    private static final String CHANGE_UNIT_STATUS = "changeUnitStatus";
     private static final String PRODUCT_VIEW_CHECK = "@authz.can('PRODUCT_VIEW')";
     private static final String PRODUCT_EDIT_CHECK = "@authz.can('PRODUCT_EDIT')";
     private static final String NEXT_CURSOR = "next";
@@ -84,13 +93,16 @@ class ProductControllerTest {
     private static final VatClass VAT_CLASS = VatClass.STANDARD;
 
     private final ProductService productService = mock(ProductService.class);
+    private final ProductUnitService productUnitService = mock(ProductUnitService.class);
     private final Authz authz = mock(Authz.class);
-    private final ProductController productController = new ProductController(productService, provider(authz));
+    private final ProductController productController = new ProductController(productService, productUnitService,
+            provider(authz));
 
     private final UUID userId = Ids.newId();
     private final UUID businessId = Ids.newId();
     private final UUID productId = Ids.newId();
     private final UUID categoryId = Ids.newId();
+    private final UUID unitId = Ids.newId();
     private final StoredProduct stored = StoredProduct.from(product(businessId));
     private final CrateoPrincipal principal = new CrateoPrincipal(userId, TenantId.of(businessId),
             Map.of(ALL_LOCATIONS, Role.OWNER), AUTH_VERSION, FIRST_NAME, LAST_NAME, null, EMAIL);
@@ -281,6 +293,63 @@ class ProductControllerTest {
                 ProductUpdateReq.class))).isEqualTo(PRODUCT_EDIT_CHECK);
         assertThat(guardOf(ProductController.class.getMethod(CHANGE_STATUS, CrateoPrincipal.class, UUID.class,
                 StatusReq.class))).isEqualTo(PRODUCT_EDIT_CHECK);
+        assertThat(guardOf(ProductController.class.getMethod(ADD_UNIT, CrateoPrincipal.class, UUID.class,
+                UnitReq.class))).isEqualTo(PRODUCT_EDIT_CHECK);
+        assertThat(guardOf(ProductController.class.getMethod(UPDATE_UNIT, CrateoPrincipal.class, UUID.class,
+                UUID.class, UnitUpdateReq.class))).isEqualTo(PRODUCT_EDIT_CHECK);
+        assertThat(guardOf(ProductController.class.getMethod(CHANGE_UNIT_STATUS, CrateoPrincipal.class, UUID.class,
+                UUID.class, StatusReq.class))).isEqualTo(PRODUCT_EDIT_CHECK);
+    }
+
+    /**
+     * Verifies {@code POST /{productId}/units} adds the body's pack unit at its version, by the signed-in user, and
+     * answers {@code 201} with the product, its cost shown to a user with {@code COST_VIEW}.
+     */
+    @Test
+    void addsAUnit() {
+        allowCost(true);
+        NewUnit unit = new NewUnit(PACK_UNIT_NAME, PACK_QTY, PACK_SELL_PRICE);
+        when(productUnitService.addUnit(new NewPackUnit(productId, VERSION, userId, unit))).thenReturn(stored);
+
+        ResponseEntity<ApiResult<ProductRes>> response = productController.addUnit(principal, productId,
+                new UnitReq(VERSION, PACK_UNIT_NAME, PACK_QTY, PACK_SELL_PRICE));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        assertThat(response.getBody()).isEqualTo(ApiResult.of(ProductRes.from(stored, true)));
+    }
+
+    /**
+     * Verifies {@code PATCH /{productId}/units/{unitId}} sets the body's name and price at its version, by the
+     * signed-in user, and answers {@code 200} with the product, its cost hidden without {@code COST_VIEW}.
+     */
+    @Test
+    void updatesAUnit() {
+        allowCost(false);
+        when(productUnitService.updateUnit(new UnitEdit(productId, unitId, VERSION, userId, PACK_UNIT_NAME, null)))
+                .thenReturn(stored);
+
+        ResponseEntity<ApiResult<ProductRes>> response = productController.updateUnit(principal, productId, unitId,
+                new UnitUpdateReq(VERSION, PACK_UNIT_NAME, null));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(ApiResult.of(ProductRes.from(stored, false)));
+    }
+
+    /**
+     * Verifies {@code PATCH /{productId}/units/{unitId}/status} sets the body's state at its version, by the
+     * signed-in user, and answers {@code 200} with the product.
+     */
+    @Test
+    void changesAUnitStatus() {
+        allowCost(true);
+        when(productUnitService.changeUnitStatus(new UnitStatusChange(productId, unitId, VERSION, userId, false)))
+                .thenReturn(stored);
+
+        ResponseEntity<ApiResult<ProductRes>> response = productController.changeUnitStatus(principal, productId,
+                unitId, new StatusReq(VERSION, false));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(ApiResult.of(ProductRes.from(stored, true)));
     }
 
     /**

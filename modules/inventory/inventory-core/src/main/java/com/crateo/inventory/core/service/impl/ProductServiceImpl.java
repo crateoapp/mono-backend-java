@@ -2,14 +2,13 @@ package com.crateo.inventory.core.service.impl;
 
 import static com.crateo.inventory.core.constant.CategoryConstants.DETAIL_CATEGORY_NOT_ACTIVE;
 import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_BARCODE_TAKEN;
-import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PRODUCT_CHANGED;
-import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PRODUCT_NOT_FOUND;
 import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_SKU_TAKEN;
 import static com.crateo.inventory.core.constant.ProductConstants.MIN_AMOUNT;
 import static com.crateo.inventory.core.constant.ProductConstants.UX_PRODUCT_BUSINESS_BARCODE;
 import static com.crateo.inventory.core.constant.ProductConstants.UX_PRODUCT_BUSINESS_SKU;
 import static com.crateo.platform.contracts.money.MoneyConstants.DEFAULT_CURRENCY;
 
+import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductPriceChange;
@@ -59,8 +58,9 @@ import org.springframework.stereotype.Service;
 /**
  * {@code ProductService} over {@code ProductRepo}, {@code CategoryRepo} and {@code ProductPriceChangeRepo}. A create
  * checks the category (one query, only when one is given) and inserts the product and its units in one flush; a
- * change loads the product with its units (one query), checks a new category, and flushes the update with any price
- * change row. A clash on the SKU or barcode index or a concurrent change surfaces inside the method as a {@code 409}.
+ * change loads the product with its units through {@code ProductLoader} (one query), checks a new category, and
+ * flushes the update with any price change row. A clash on the SKU or barcode index or a concurrent change surfaces
+ * inside the method as a {@code 409}.
  */
 @Service
 public class ProductServiceImpl implements ProductService {
@@ -71,6 +71,7 @@ public class ProductServiceImpl implements ProductService {
     private final ProductRepo productRepo;
     private final CategoryRepo categoryRepo;
     private final ProductPriceChangeRepo productPriceChangeRepo;
+    private final ProductLoader productLoader;
 
     /**
      * Creates the service.
@@ -79,17 +80,20 @@ public class ProductServiceImpl implements ProductService {
      * @param productRepo            the product store
      * @param categoryRepo           the category store, to check a product's category
      * @param productPriceChangeRepo the price history
+     * @param productLoader          loads a product with its units and checks its version
      */
     public ProductServiceImpl(
             Clock clock,
             ProductRepo productRepo,
             CategoryRepo categoryRepo,
-            ProductPriceChangeRepo productPriceChangeRepo
+            ProductPriceChangeRepo productPriceChangeRepo,
+            ProductLoader productLoader
     ) {
         this.clock = clock;
         this.productRepo = productRepo;
         this.categoryRepo = categoryRepo;
         this.productPriceChangeRepo = productPriceChangeRepo;
+        this.productLoader = productLoader;
     }
 
     @Override
@@ -118,8 +122,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @InventoryTransactional(readOnly = true)
     public StoredProduct get(UUID productId) {
-        Product product = productRepo.findWithUnitsById(productId).orElseThrow(() -> notFound(productId));
-        return StoredProduct.from(product);
+        return StoredProduct.from(productLoader.get(productId));
     }
 
     @Override
@@ -161,7 +164,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @InventoryTransactional
     public StoredProduct update(ProductEdit edit) {
-        Product product = currentAt(edit.productId(), edit.version());
+        Product product = productLoader.currentAt(edit.productId(), edit.version());
         ProductDetails details = edit.details().normalized();
         if (!Objects.equals(details.categoryId(), product.getCategoryId())) {
             requireActiveCategory(details.categoryId());
@@ -174,7 +177,7 @@ public class ProductServiceImpl implements ProductService {
         } catch (DataIntegrityViolationException e) {
             throw clash(details, e);
         } catch (OptimisticLockingFailureException e) {
-            throw changed(edit.productId(), edit.version(), e);
+            throw productLoader.changed(edit.productId(), edit.version(), e);
         }
         log.info("Saved product {} ({}) as version {} by user {}", edit.productId(), details.name(),
                 product.getVersion(), edit.updatedBy());
@@ -185,7 +188,7 @@ public class ProductServiceImpl implements ProductService {
     @InventoryTransactional
     public StoredProduct changeStatus(ProductStatusChange change) {
         UUID productId = change.productId();
-        Product product = currentAt(productId, change.version());
+        Product product = productLoader.currentAt(productId, change.version());
         if (product.isActive() == change.active()) {
             return StoredProduct.from(product);
         }
@@ -193,7 +196,7 @@ public class ProductServiceImpl implements ProductService {
         try {
             productRepo.flush();
         } catch (OptimisticLockingFailureException e) {
-            throw changed(productId, change.version(), e);
+            throw productLoader.changed(productId, change.version(), e);
         }
         log.info("Set product {} ({}) active={} as version {} by user {}", productId, product.getName(),
                 change.active(), product.getVersion(), change.updatedBy());
@@ -236,24 +239,6 @@ public class ProductServiceImpl implements ProductService {
     }
 
     /**
-     * Loads product {@code productId} of the current tenant with its units and checks it is still at
-     * {@code version}.
-     *
-     * @param productId the product
-     * @param version   the version the caller read
-     * @return the product
-     * @throws CrateoException with {@code COMMON_NOT_FOUND} when there is no such product; with
-     *                         {@code COMMON_CONFLICT} when it is at another version
-     */
-    private Product currentAt(UUID productId, long version) {
-        Product product = productRepo.findWithUnitsById(productId).orElseThrow(() -> notFound(productId));
-        if (product.getVersion() != version) {
-            throw changed(productId, version, null);
-        }
-        return product;
-    }
-
-    /**
      * Turns a unique-index violation on the SKU or barcode into {@code COMMON_CONFLICT} naming the value; any other
      * violation is returned as it is, to be thrown on.
      *
@@ -271,28 +256,5 @@ public class ProductServiceImpl implements ProductService {
                     details.barcode()), e);
         }
         return e;
-    }
-
-    /**
-     * Builds the {@code COMMON_NOT_FOUND} error for {@code productId}.
-     *
-     * @param productId the product
-     * @return the error
-     */
-    private static CrateoException notFound(UUID productId) {
-        return new CrateoException(CommonErrorCode.NOT_FOUND, String.format(DETAIL_PRODUCT_NOT_FOUND, productId));
-    }
-
-    /**
-     * Builds the {@code COMMON_CONFLICT} error for a product changed since {@code version}.
-     *
-     * @param productId the product
-     * @param version   the version the caller read
-     * @param cause     the optimistic-lock failure, or {@code null} when the version was compared directly
-     * @return the error
-     */
-    private static CrateoException changed(UUID productId, long version, @Nullable Throwable cause) {
-        return new CrateoException(CommonErrorCode.CONFLICT, String.format(DETAIL_PRODUCT_CHANGED, productId,
-                version), cause);
     }
 }

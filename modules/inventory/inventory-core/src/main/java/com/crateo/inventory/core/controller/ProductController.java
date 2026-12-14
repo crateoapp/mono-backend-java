@@ -8,7 +8,10 @@ import com.crateo.inventory.core.dto.request.ProductPageReq;
 import com.crateo.inventory.core.dto.request.ProductReq;
 import com.crateo.inventory.core.dto.request.ProductUpdateReq;
 import com.crateo.inventory.core.dto.request.StatusReq;
+import com.crateo.inventory.core.dto.request.UnitReq;
+import com.crateo.inventory.core.dto.request.UnitUpdateReq;
 import com.crateo.inventory.core.dto.response.ProductRes;
+import com.crateo.inventory.core.model.NewPackUnit;
 import com.crateo.inventory.core.model.NewProduct;
 import com.crateo.inventory.core.model.NewUnit;
 import com.crateo.inventory.core.model.ProductDetails;
@@ -16,7 +19,10 @@ import com.crateo.inventory.core.model.ProductEdit;
 import com.crateo.inventory.core.model.ProductListQuery;
 import com.crateo.inventory.core.model.ProductStatusChange;
 import com.crateo.inventory.core.model.StoredProduct;
+import com.crateo.inventory.core.model.UnitEdit;
+import com.crateo.inventory.core.model.UnitStatusChange;
 import com.crateo.inventory.core.service.ProductService;
+import com.crateo.inventory.core.service.ProductUnitService;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.page.CursorPage;
@@ -47,26 +53,33 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The business's products with their units: read by users allowed {@code PRODUCT_VIEW}, changed by those allowed
- * {@code PRODUCT_EDIT}. Costs are shown and set only by users allowed {@code COST_VIEW}. The request runs in the
- * business's {@code TenantContext} scope, set from the access token, so another business's product answers
- * {@code 404}.
+ * {@code PRODUCT_EDIT}, units included. Costs are shown and set only by users allowed {@code COST_VIEW}. The request
+ * runs in the business's {@code TenantContext} scope, set from the access token, so another business's product
+ * answers {@code 404}.
  */
 @RestController
 @RequestMapping("/api/v1/products")
 public class ProductController {
 
     private final ProductService productService;
+    private final ProductUnitService productUnitService;
     private final ObjectProvider<Authz> authz;
 
     /**
      * Creates the controller.
      *
-     * @param productService creates, reads, lists and changes products
-     * @param authz          tells whether the signed-in user may see costs; registered only in a servlet web
-     *                       application, so it is looked up per request
+     * @param productService     creates, reads, lists and changes products
+     * @param productUnitService adds and changes the units of an existing product
+     * @param authz              tells whether the signed-in user may see costs; registered only in a servlet web
+     *                           application, so it is looked up per request
      */
-    public ProductController(ProductService productService, ObjectProvider<Authz> authz) {
+    public ProductController(
+            ProductService productService,
+            ProductUnitService productUnitService,
+            ObjectProvider<Authz> authz
+    ) {
         this.productService = productService;
+        this.productUnitService = productUnitService;
         this.authz = authz;
     }
 
@@ -160,6 +173,73 @@ public class ProductController {
     ) {
         StoredProduct saved = productService.changeStatus(new ProductStatusChange(productId, body.version(),
                 principal.userId(), body.active()));
+        return ResponseEntity.ok(ApiResult.of(ProductRes.from(saved, costVisible())));
+    }
+
+    /**
+     * Adds an active pack unit to product {@code productId}, if it is still at {@code body.version()}.
+     *
+     * @param principal the signed-in user
+     * @param productId the product
+     * @param body      the version read and the unit
+     * @return {@code 201} with the product at its new version
+     */
+    @PostMapping("/{productId}/units")
+    @PreAuthorize("@authz.can('PRODUCT_EDIT')")
+    public ResponseEntity<ApiResult<ProductRes>> addUnit(
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @PathVariable UUID productId,
+            @Valid @RequestBody UnitReq body
+    ) {
+        NewUnit unit = new NewUnit(body.name(), body.baseQty(), body.sellPrice());
+        StoredProduct saved = productUnitService.addUnit(new NewPackUnit(productId, body.version(),
+                principal.userId(), unit));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResult.of(ProductRes.from(saved, costVisible())));
+    }
+
+    /**
+     * Sets the name and selling price of unit {@code unitId} of product {@code productId}, if the product is still at
+     * {@code body.version()}.
+     *
+     * @param principal the signed-in user
+     * @param productId the product
+     * @param unitId    the unit
+     * @param body      the version read, the name and the price
+     * @return {@code 200} with the product, at its new version if it changed
+     */
+    @PatchMapping("/{productId}/units/{unitId}")
+    @PreAuthorize("@authz.can('PRODUCT_EDIT')")
+    public ResponseEntity<ApiResult<ProductRes>> updateUnit(
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @PathVariable UUID productId,
+            @PathVariable UUID unitId,
+            @Valid @RequestBody UnitUpdateReq body
+    ) {
+        StoredProduct saved = productUnitService.updateUnit(new UnitEdit(productId, unitId, body.version(),
+                principal.userId(), body.name(), body.sellPrice()));
+        return ResponseEntity.ok(ApiResult.of(ProductRes.from(saved, costVisible())));
+    }
+
+    /**
+     * Deactivates or reactivates unit {@code unitId} of product {@code productId}, if the product is still at
+     * {@code body.version()}.
+     *
+     * @param principal the signed-in user
+     * @param productId the product
+     * @param unitId    the unit
+     * @param body      the version read and the new state
+     * @return {@code 200} with the product, at its new version if it changed
+     */
+    @PatchMapping("/{productId}/units/{unitId}/status")
+    @PreAuthorize("@authz.can('PRODUCT_EDIT')")
+    public ResponseEntity<ApiResult<ProductRes>> changeUnitStatus(
+            @AuthenticationPrincipal CrateoPrincipal principal,
+            @PathVariable UUID productId,
+            @PathVariable UUID unitId,
+            @Valid @RequestBody StatusReq body
+    ) {
+        StoredProduct saved = productUnitService.changeUnitStatus(new UnitStatusChange(productId, unitId,
+                body.version(), principal.userId(), body.active()));
         return ResponseEntity.ok(ApiResult.of(ProductRes.from(saved, costVisible())));
     }
 

@@ -15,7 +15,7 @@ public final class ProductConstants {
     public static final int MAX_BARCODE_LENGTH = 64;
     /** Longest unit name allowed, the size of {@code product_unit.name}. */
     public static final int MAX_UNIT_NAME_LENGTH = 30;
-    /** Fewest and most pack units a product is created with, besides its base unit. */
+    /** Fewest and most pack units a product is created with, besides its base unit; also the most it keeps active. */
     public static final int MIN_PACK_UNITS = 0;
     public static final int MAX_PACK_UNITS = 10;
     /** Base units in the base unit itself. */
@@ -55,6 +55,10 @@ public final class ProductConstants {
     public static final String UX_PRODUCT_BUSINESS_SKU = "ux_product_business_sku";
     /** Unique index refusing a second product with a barcode. */
     public static final String UX_PRODUCT_BUSINESS_BARCODE = "ux_product_business_barcode";
+    /** Unique index refusing two units of a product with one name, ignoring case and accents. */
+    public static final String UX_PRODUCT_UNIT_NAME = "ux_product_unit_name";
+    /** Unique index refusing two units of a product holding the same number of base units. */
+    public static final String UX_PRODUCT_UNIT_BASE_QTY = "ux_product_unit_base_qty";
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_PRODUCT_ID = "productId";
@@ -73,6 +77,7 @@ public final class ProductConstants {
     public static final String FIELD_UNIT = "unit";
     public static final String FIELD_PRICE_CHANGE = "change";
     public static final String FIELD_QUERY = "query";
+    public static final String FIELD_UNIT_ID = "unitId";
 
     /* ---------- Messages ---------- */
     /** Detail of the {@code COMMON_NOT_FOUND} error for a product the business does not have. */
@@ -91,6 +96,17 @@ public final class ProductConstants {
     public static final String DETAIL_BASE_UNIT_QTY = "The base unit holds exactly 1 base unit, not %d";
     /** Detail of the {@code COMMON_FORBIDDEN} error for a cost sent by a user who may not see costs. */
     public static final String DETAIL_COST_NOT_ALLOWED = "Setting a product's cost needs the COST_VIEW permission";
+    /** Detail of the {@code COMMON_NOT_FOUND} error for a unit the product does not have. */
+    public static final String DETAIL_UNIT_NOT_FOUND = "Product %s has no unit %s";
+    /** Detail of the {@code COMMON_CONFLICT} error for a unit name another unit of the product has. */
+    public static final String DETAIL_UNIT_NAME_TAKEN = "Product %s already has a unit named %s";
+    /** Detail of the {@code COMMON_CONFLICT} error for a pack quantity another unit of the product holds. */
+    public static final String DETAIL_PACK_QTY_TAKEN = "Product %s already has a unit of %d base units";
+    /** Detail of the {@code COMMON_CONFLICT} error for deactivating a product's base unit. */
+    public static final String DETAIL_BASE_UNIT_ALWAYS_ACTIVE = "The base unit of product %s can't be deactivated";
+    /** Detail of the {@code COMMON_CONFLICT} error for a pack unit past {@code MAX_PACK_UNITS} active ones. */
+    public static final String DETAIL_TOO_MANY_PACK_UNITS =
+            "Product %s already has %d active pack units; deactivate one first";
 
     /**
      * Not instantiable.

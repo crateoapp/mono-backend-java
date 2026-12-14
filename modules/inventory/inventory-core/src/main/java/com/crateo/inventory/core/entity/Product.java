@@ -11,6 +11,7 @@ import static com.crateo.inventory.core.constant.ProductConstants.COST_PRECISION
 import static com.crateo.inventory.core.constant.ProductConstants.COST_SCALE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_COST_PRICE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_DETAILS;
+import static com.crateo.inventory.core.constant.ProductConstants.FIELD_UNIT_ID;
 import static com.crateo.inventory.core.constant.ProductConstants.MAX_BARCODE_LENGTH;
 import static com.crateo.inventory.core.constant.ProductConstants.MAX_PRODUCT_NAME_LENGTH;
 import static com.crateo.inventory.core.constant.ProductConstants.MAX_SKU_LENGTH;
@@ -57,6 +58,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Currency;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
 import org.jspecify.annotations.NonNull;
@@ -186,6 +188,28 @@ public class Product extends AssignedIdEntity {
     }
 
     /**
+     * Returns the product's unit {@code unitId}. O(n) in its units, at most a dozen or so.
+     *
+     * @param unitId the unit
+     * @return the unit, or empty when the product has no such unit
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
+     *                                                             {@code unitId} is null
+     */
+    public Optional<ProductUnit> findUnit(@NotNull UUID unitId) {
+        Guards.requireNonNull(unitId, FIELD_UNIT_ID);
+        return units.stream().filter(unit -> unit.getId().equals(unitId)).findFirst();
+    }
+
+    /**
+     * Counts the product's active pack units, leaving out the base unit. O(n) in its units.
+     *
+     * @return the number of active pack units
+     */
+    public long activePackUnits() {
+        return units.stream().filter(unit -> unit.isActive() && !unit.isBase()).count();
+    }
+
+    /**
      * Replaces the SKU, name, category, barcode, VAT class and reorder point; the version moves on when the change is
      * flushed.
      *
@@ -246,14 +270,14 @@ public class Product extends AssignedIdEntity {
     }
 
     /**
-     * Records who changed the product and when, after checking both are given.
+     * Records who changed the product or one of its units and when; the version moves on when the change is flushed.
      *
      * @param updatedBy the user making the change
      * @param now       the change time
      * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when either is
      *                                                             null
      */
-    private void touch(UUID updatedBy, Instant now) {
+    public void touch(@NotNull UUID updatedBy, @NotNull Instant now) {
         Guards.requireNonNull(updatedBy, FIELD_UPDATED_BY);
         Guards.requireNonNull(now, FIELD_NOW);
         this.updatedBy = updatedBy;

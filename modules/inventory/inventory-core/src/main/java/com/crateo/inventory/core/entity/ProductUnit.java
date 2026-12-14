@@ -1,12 +1,16 @@
 package com.crateo.inventory.core.entity;
 
+import static com.crateo.inventory.core.constant.ProductConstants.BASE_UNIT_QTY;
 import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_BASE_QTY;
 import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_PRODUCT_ID;
 import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_SELL_PRICE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_PRODUCT;
+import static com.crateo.inventory.core.constant.ProductConstants.FIELD_SELL_PRICE;
 import static com.crateo.inventory.core.constant.ProductConstants.FIELD_UNIT;
 import static com.crateo.inventory.core.constant.ProductConstants.MAX_UNIT_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.ProductConstants.MIN_AMOUNT;
 import static com.crateo.inventory.core.constant.ProductConstants.TABLE_PRODUCT_UNIT;
+import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ACTIVE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
@@ -24,7 +28,11 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
 import org.jspecify.annotations.NonNull;
@@ -32,7 +40,8 @@ import org.jspecify.annotations.Nullable;
 
 /**
  * A unit a product is counted or sold in, mapped to {@code product_unit}: the base unit holds 1, a pack unit a whole
- * number of base units. Its quantity never changes. Created only through {@code Product.addUnit}.
+ * number of base units. Its quantity never changes. Created only through {@code Product.addUnit}; every change is
+ * recorded on the product with {@code Product.touch}, which moves its version on.
  */
 @Entity
 @Table(name = TABLE_PRODUCT_UNIT)
@@ -88,6 +97,51 @@ public class ProductUnit extends AssignedIdEntity {
         this.baseQty = unit.baseQty();
         this.sellPrice = unit.sellPrice();
         this.active = true;
+    }
+
+    /**
+     * Renames the unit; its product records the change.
+     *
+     * @param name the new name, already normalized
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
+     *                                                             {@code name} is blank or too long
+     */
+    public void rename(@NotBlank @Size(max = MAX_UNIT_NAME_LENGTH) String name) {
+        Guards.requireNotBlank(name, FIELD_NAME);
+        Guards.requireMaxLength(name, MAX_UNIT_NAME_LENGTH, FIELD_NAME);
+        this.name = name;
+    }
+
+    /**
+     * Sets or clears the selling price of one of this unit; its product records the change.
+     *
+     * @param sellPrice the new price, in kobo, or {@code null} when not sold in it
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
+     *                                                             {@code sellPrice} is negative
+     */
+    public void changeSellPrice(@Nullable @Min(MIN_AMOUNT) Long sellPrice) {
+        if (Objects.nonNull(sellPrice)) {
+            Guards.requireAtLeast(sellPrice, MIN_AMOUNT, FIELD_SELL_PRICE);
+        }
+        this.sellPrice = sellPrice;
+    }
+
+    /**
+     * Deactivates or reactivates the unit; its product records the change.
+     *
+     * @param active whether the product may be bought and sold in it from now on
+     */
+    public void changeActive(boolean active) {
+        this.active = active;
+    }
+
+    /**
+     * Tells whether this is the product's base unit, the one holding 1.
+     *
+     * @return {@code true} when {@code baseQty} is {@code BASE_UNIT_QTY}
+     */
+    public boolean isBase() {
+        return baseQty == BASE_UNIT_QTY;
     }
 
     @Override
