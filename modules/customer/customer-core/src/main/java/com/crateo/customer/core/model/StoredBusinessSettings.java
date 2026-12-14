@@ -25,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * @param vatRegistered whether the business charges VAT
  * @param invoicePrefix the prefix of invoices issued from now on
  * @param address       the business address, if saved
+ * @param logoFileId    the StorageModule file holding the logo, if uploaded
  */
 public record StoredBusinessSettings(
         @NotNull UUID businessId,
@@ -34,7 +35,8 @@ public record StoredBusinessSettings(
         @Nullable String tin,
         boolean vatRegistered,
         @NotBlank String invoicePrefix,
-        @Nullable @Valid BusinessAddress address
+        @Nullable @Valid BusinessAddress address,
+        @Nullable UUID logoFileId
 ) {
 
     /**
@@ -51,23 +53,41 @@ public record StoredBusinessSettings(
                 business.getCountryCode());
         return new StoredBusinessSettings(business.getId(), business.getVersion(), business.getName(),
                 business.getLegalName(), business.getTin(), business.isVatRegistered(), business.getInvoicePrefix(),
-                address);
+                address, business.getLogoFileId());
     }
 
     /**
-     * Builds the stored settings of {@code businessId} at {@code version} from {@code settings} just saved.
+     * Builds the stored settings of {@code businessId} at {@code version} from {@code settings} just saved, keeping
+     * the logo {@code logoFileId}.
      *
      * @param businessId the business
      * @param settings   the saved settings
      * @param version    the version after the save
+     * @param logoFileId the business's logo, if any
      * @return the stored settings
      */
     public static @NonNull StoredBusinessSettings of(
             @NotNull UUID businessId,
             @NotNull BusinessSettings settings,
-            @Min(MIN_AGGREGATE_VERSION) long version
+            @Min(MIN_AGGREGATE_VERSION) long version,
+            @Nullable UUID logoFileId
     ) {
         return new StoredBusinessSettings(businessId, version, settings.name(), settings.legalName(), settings.tin(),
-                settings.vatRegistered(), settings.invoicePrefix(), settings.address());
+                settings.vatRegistered(), settings.invoicePrefix(), settings.address(), logoFileId);
+    }
+
+    /**
+     * Returns these settings with the logo {@code newLogoFileId} at {@code newVersion}, after a logo change.
+     *
+     * @param newLogoFileId the logo now stored, or {@code null} once removed
+     * @param newVersion    the version after the change
+     * @return the stored settings
+     */
+    public @NonNull StoredBusinessSettings withLogo(
+            @Nullable UUID newLogoFileId,
+            @Min(MIN_AGGREGATE_VERSION) long newVersion
+    ) {
+        return new StoredBusinessSettings(businessId, newVersion, name, legalName, tin, vatRegistered, invoicePrefix,
+                address, newLogoFileId);
     }
 }

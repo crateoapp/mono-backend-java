@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Runs {@code BusinessRepo} against the real customer schema; starting the database also validates the
- * {@code Business} mapping against changeSets {@code customer-001-create-business} and
- * {@code customer-002-add-business-settings}.
+ * {@code Business} mapping against changeSets {@code customer-001-create-business},
+ * {@code customer-002-add-business-settings} and {@code customer-003-add-business-logo}.
  */
 @Tag(INTEGRATION)
 class BusinessRepoIntegrationTest {
@@ -118,6 +118,7 @@ class BusinessRepoIntegrationTest {
         assertThat(found.getLegalName()).isNull();
         assertThat(found.getAddressLine1()).isNull();
         assertThat(found.getUpdatedBy()).isNull();
+        assertThat(found.getLogoFileId()).isNull();
     }
 
     /**
@@ -136,7 +137,7 @@ class BusinessRepoIntegrationTest {
         Business found = moduleDatabase.inTransaction(() -> businessRepo.findById(id)).orElseThrow();
         assertThat(updated).isEqualTo(ONE_ROW);
         assertThat(StoredBusinessSettings.from(found))
-                .isEqualTo(StoredBusinessSettings.of(id, SETTINGS, NEW_VERSION + 1));
+                .isEqualTo(StoredBusinessSettings.of(id, SETTINGS, NEW_VERSION + 1, null));
         assertThat(found.getUpdatedBy()).isEqualTo(updatedBy);
         assertThat(found.getUpdatedAt()).isEqualTo(LATER);
         assertThat(found.getCreatedAt()).isEqualTo(NOW);
@@ -156,7 +157,76 @@ class BusinessRepoIntegrationTest {
 
         Business found = moduleDatabase.inTransaction(() -> businessRepo.findById(id)).orElseThrow();
         assertThat(StoredBusinessSettings.from(found)).isEqualTo(StoredBusinessSettings.of(id, settings,
-                NEW_VERSION + 1));
+                NEW_VERSION + 1, null));
+    }
+
+    /**
+     * Verifies {@code updateLogo} at the stored version, in the business's tenant scope, changes one row and stores
+     * the logo, the editor, the time and the next version, and {@code findLogoFileIdById} reads the logo back.
+     */
+    @Test
+    void updateLogoAtStoredVersionSavesTheLogo() {
+        UUID id = Ids.newId();
+        UUID updatedBy = Ids.newId();
+        UUID logoFileId = Ids.newId();
+        moduleDatabase.persist(new Business(id, NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
+
+        int updated = moduleDatabase.inTransaction(TenantId.of(id),
+                () -> businessRepo.updateLogo(id, LATER, NEW_VERSION, updatedBy, logoFileId));
+
+        Business found = moduleDatabase.inTransaction(() -> businessRepo.findById(id)).orElseThrow();
+        Optional<UUID> logo = moduleDatabase.inTransaction(() -> businessRepo.findLogoFileIdById(id));
+        assertThat(updated).isEqualTo(ONE_ROW);
+        assertThat(found.getLogoFileId()).isEqualTo(logoFileId);
+        assertThat(found.getUpdatedBy()).isEqualTo(updatedBy);
+        assertThat(found.getUpdatedAt()).isEqualTo(LATER);
+        assertThat(found.getVersion()).isEqualTo(NEW_VERSION + 1);
+        assertThat(logo).contains(logoFileId);
+    }
+
+    /**
+     * Verifies {@code updateLogo} with {@code null} clears the logo, and {@code findLogoFileIdById} is then empty.
+     */
+    @Test
+    void updateLogoWithNullClearsTheLogo() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new Business(id, NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
+        moduleDatabase.inTransaction(() -> businessRepo.updateLogo(id, LATER, NEW_VERSION, Ids.newId(), Ids.newId()));
+
+        int updated = moduleDatabase.inTransaction(
+                () -> businessRepo.updateLogo(id, LATER, NEW_VERSION + 1, Ids.newId(), null));
+
+        Optional<UUID> logo = moduleDatabase.inTransaction(() -> businessRepo.findLogoFileIdById(id));
+        assertThat(updated).isEqualTo(ONE_ROW);
+        assertThat(logo).isEmpty();
+    }
+
+    /**
+     * Verifies {@code updateLogo} on top of a newer version changes nothing and reports no row changed.
+     */
+    @Test
+    void updateLogoAtStaleVersionChangesNothing() {
+        UUID id = Ids.newId();
+        moduleDatabase.persist(new Business(id, NOW, Ids.newId(), DEFAULT_CURRENCY, BUSINESS_NAME));
+        moduleDatabase.inTransaction(() -> businessRepo.updateSettings(id, LATER, NEW_VERSION, Ids.newId(),
+                SETTINGS));
+
+        int updated = moduleDatabase.inTransaction(
+                () -> businessRepo.updateLogo(id, LATER, NEW_VERSION, Ids.newId(), Ids.newId()));
+
+        Business found = moduleDatabase.inTransaction(() -> businessRepo.findById(id)).orElseThrow();
+        assertThat(updated).isEqualTo(NO_ROWS_CHANGED);
+        assertThat(found.getLogoFileId()).isNull();
+    }
+
+    /**
+     * Verifies {@code findLogoFileIdById} is empty for a business that was never created.
+     */
+    @Test
+    void findLogoFileIdByIdIsEmptyForUnknownBusiness() {
+        Optional<UUID> logo = moduleDatabase.inTransaction(() -> businessRepo.findLogoFileIdById(Ids.newId()));
+
+        assertThat(logo).isEmpty();
     }
 
     /**

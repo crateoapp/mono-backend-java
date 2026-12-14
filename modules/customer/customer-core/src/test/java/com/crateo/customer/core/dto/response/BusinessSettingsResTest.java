@@ -7,6 +7,7 @@ import static com.crateo.customer.core.CustomerTestFixtures.INVOICE_PREFIX;
 import static com.crateo.customer.core.CustomerTestFixtures.LEGAL_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.LINE1;
 import static com.crateo.customer.core.CustomerTestFixtures.LINE2;
+import static com.crateo.customer.core.CustomerTestFixtures.LOGO_URL;
 import static com.crateo.customer.core.CustomerTestFixtures.POSTAL_CODE;
 import static com.crateo.customer.core.CustomerTestFixtures.REGION;
 import static com.crateo.customer.core.CustomerTestFixtures.SETTINGS;
@@ -22,7 +23,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@code BusinessSettingsRes} and {@code AddressRes}: the body built from stored settings, with and
- * without an address.
+ * without an address and a logo.
  */
 class BusinessSettingsResTest {
 
@@ -30,28 +31,30 @@ class BusinessSettingsResTest {
     private static final long NEW_VERSION = 0L;
 
     /**
-     * Verifies saved settings map to a body with every setting and the address.
+     * Verifies saved settings map to a body with every setting, the address and the logo's link.
      */
     @Test
     void fromSavedSettings() {
-        BusinessSettingsRes response =
-                BusinessSettingsRes.from(StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION));
+        StoredBusinessSettings stored = StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION, Ids.newId());
+
+        BusinessSettingsRes response = BusinessSettingsRes.from(stored, LOGO_URL);
 
         assertThat(response).isEqualTo(new BusinessSettingsRes(BUSINESS_ID, VERSION, BUSINESS_NAME, LEGAL_NAME, TIN,
-                true, INVOICE_PREFIX, new AddressRes(LINE1, LINE2, CITY, REGION, POSTAL_CODE, COUNTRY_CODE)));
+                true, INVOICE_PREFIX, new AddressRes(LINE1, LINE2, CITY, REGION, POSTAL_CODE, COUNTRY_CODE),
+                LOGO_URL));
     }
 
     /**
-     * Verifies settings never saved map to a body with no legal name, TIN or address.
+     * Verifies settings never saved map to a body with no legal name, TIN, address or logo.
      */
     @Test
     void fromDefaultsHasNoAddress() {
         StoredBusinessSettings stored = new StoredBusinessSettings(BUSINESS_ID, NEW_VERSION, BUSINESS_NAME, null, null,
-                false, DEFAULT_INVOICE_PREFIX, null);
+                false, DEFAULT_INVOICE_PREFIX, null, null);
 
-        BusinessSettingsRes response = BusinessSettingsRes.from(stored);
+        BusinessSettingsRes response = BusinessSettingsRes.from(stored, null);
 
         assertThat(response).isEqualTo(new BusinessSettingsRes(BUSINESS_ID, NEW_VERSION, BUSINESS_NAME, null, null,
-                false, DEFAULT_INVOICE_PREFIX, null));
+                false, DEFAULT_INVOICE_PREFIX, null, null));
     }
 }

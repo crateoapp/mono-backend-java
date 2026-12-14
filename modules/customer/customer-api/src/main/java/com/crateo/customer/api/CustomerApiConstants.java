@@ -39,6 +39,11 @@ public final class CustomerApiConstants {
     /** {@code crateo.customer.business-profile-changed.v1}. */
     public static final String TOPIC_BUSINESS_PROFILE_CHANGED =
             Topics.name(CUSTOMER_MODULE, "business-profile-changed", BUSINESS_PROFILE_CHANGED_VERSION);
+    public static final String EVENT_BUSINESS_LOGO_CHANGED = "BusinessLogoChanged";
+    public static final int BUSINESS_LOGO_CHANGED_VERSION = 1;
+    /** {@code crateo.customer.business-logo-changed.v1}. */
+    public static final String TOPIC_BUSINESS_LOGO_CHANGED =
+            Topics.name(CUSTOMER_MODULE, "business-logo-changed", BUSINESS_LOGO_CHANGED_VERSION);
 
     /**
      * Not instantiable.

@@ -33,6 +33,7 @@ public final class BusinessConstants {
     public static final String COLUMN_POSTAL_CODE = "postal_code";
     public static final String COLUMN_COUNTRY_CODE = "country_code";
     public static final String COLUMN_UPDATED_BY = "updated_by";
+    public static final String COLUMN_LOGO_FILE_ID = "logo_file_id";
 
     /* ---------- Profile limits ---------- */
     public static final int MAX_LEGAL_NAME_LENGTH = 200;

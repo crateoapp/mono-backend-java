@@ -1,0 +1,28 @@
+# Adds the business logo (PRD M1 AC6): the StorageModule file that holds it. MySQL 8 adds a nullable column in place
+# without copying the table, and the table holds one row per business.
+databaseChangeLog:
+  - changeSet:
+      id: customer-003-add-business-logo
+      author: crateo
+      comment: >-
+        Rollback drops logo_file_id, so which logo each business uses is lost; the files themselves stay in
+        StorageModule.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - columnExists:
+                tableName: business
+                columnName: logo_file_id
+      changes:
+        - addColumn:
+            tableName: business
+            columns:
+              - column:
+                  name: logo_file_id
+                  type: BINARY(16)
+                  remarks: the logo's StorageModule file id (no cross-schema foreign key); null until one is uploaded
+      rollback:
+        - dropColumn:
+            tableName: business
+            columnName: logo_file_id

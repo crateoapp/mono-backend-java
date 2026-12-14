@@ -6,14 +6,16 @@ import com.crateo.customer.core.model.BusinessSettings;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /**
- * Reads and writes {@code Business} rows in {@code crateo_customer}. {@code updateSettings} saves the settings only
- * if the row is still at {@code version}, and returns the rows changed: {@code 0} means someone saved first.
+ * Reads and writes {@code Business} rows in {@code crateo_customer}. {@code updateSettings} and {@code updateLogo}
+ * save only if the row is still at {@code version}, and return the rows changed: {@code 0} means someone saved first.
+ * {@code findLogoFileIdById} is empty both for an unknown business and for one without a logo.
  */
 public interface BusinessRepo extends JpaRepository<Business, UUID> {
 
@@ -57,4 +59,35 @@ public interface BusinessRepo extends JpaRepository<Business, UUID> {
             @Param("updatedBy") UUID updatedBy,
             @Param("settings") BusinessSettings settings
     );
+
+    @Modifying
+    @Query("""
+            UPDATE
+                Business b
+            SET
+                b.logoFileId = :logoFileId,
+                b.updatedBy = :updatedBy,
+                b.updatedAt = :now,
+                b.version = b.version + 1
+            WHERE
+                b.id = :id
+                AND b.version = :version
+        """)
+    int updateLogo(
+            @Param("id") UUID id,
+            @Param("now") Instant now,
+            @Param("version") long version,
+            @Param("updatedBy") UUID updatedBy,
+            @Param("logoFileId") @Nullable UUID logoFileId
+    );
+
+    @Query("""
+            SELECT
+                b.logoFileId
+            FROM
+                Business b
+            WHERE
+                b.id = :id
+        """)
+    Optional<UUID> findLogoFileIdById(@Param("id") UUID id);
 }

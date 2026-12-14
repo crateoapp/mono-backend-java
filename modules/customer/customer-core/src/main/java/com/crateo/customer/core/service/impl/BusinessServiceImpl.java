@@ -11,8 +11,10 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.api.event.BusinessLogoChanged;
 import com.crateo.customer.core.config.CustomerTransactional;
 import com.crateo.customer.core.entity.Business;
+import com.crateo.customer.core.model.BusinessLogoEdit;
 import com.crateo.customer.core.model.BusinessSettings;
 import com.crateo.customer.core.model.BusinessSettingsChange;
 import com.crateo.customer.core.model.StoredBusinessSettings;
@@ -24,6 +26,7 @@ import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.outbox.OutboxWriter;
 import java.time.Clock;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -101,14 +104,41 @@ public class BusinessServiceImpl implements BusinessService {
         BusinessSettings settings = change.settings();
         int updated = businessRepo.updateSettings(businessId, clock.instant(), change.version(), change.updatedBy(),
                 settings);
-        if (updated == NO_ROWS_CHANGED) {
-            throw new CrateoException(CommonErrorCode.CONFLICT,
-                    String.format(DETAIL_BUSINESS_CHANGED, businessId, change.version()));
-        }
+        requireChanged(updated, businessId, change.version());
+        UUID logoFileId = businessRepo.findLogoFileIdById(businessId).orElse(null);
         long newVersion = Math.incrementExact(change.version());
         outboxWriter.write(settings.changedEvent(businessId), newVersion);
         log.info("Saved settings of business {} ({}) as version {} by user {}", businessId, settings.name(),
                 newVersion, change.updatedBy());
-        return StoredBusinessSettings.of(businessId, settings, newVersion);
+        return StoredBusinessSettings.of(businessId, settings, newVersion, logoFileId);
+    }
+
+    @Override
+    @CustomerTransactional
+    public long updateLogo(BusinessLogoEdit edit, @Nullable UUID logoFileId) {
+        UUID businessId = edit.businessId();
+        int updated = businessRepo.updateLogo(businessId, clock.instant(), edit.version(), edit.updatedBy(),
+                logoFileId);
+        requireChanged(updated, businessId, edit.version());
+        long newVersion = Math.incrementExact(edit.version());
+        outboxWriter.write(new BusinessLogoChanged(businessId, logoFileId), newVersion);
+        log.info("Set logo of business {} to file {} as version {} by user {}", businessId, logoFileId, newVersion,
+                edit.updatedBy());
+        return newVersion;
+    }
+
+    /**
+     * Refuses a conditional update of business {@code businessId} that changed no row.
+     *
+     * @param updated    the rows the update changed
+     * @param businessId the business
+     * @param version    the version the update required
+     * @throws CrateoException with {@code COMMON_CONFLICT} when {@code updated} is {@code NO_ROWS_CHANGED}
+     */
+    private static void requireChanged(int updated, UUID businessId, long version) {
+        if (updated == NO_ROWS_CHANGED) {
+            throw new CrateoException(CommonErrorCode.CONFLICT,
+                    String.format(DETAIL_BUSINESS_CHANGED, businessId, version));
+        }
     }
 }

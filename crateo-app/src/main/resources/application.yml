@@ -9,6 +9,13 @@ spring:
     virtual:
       enabled: true
 
+  # Uploads are held in memory before StorageModule checks them. The largest file any purpose takes is a 1 MB logo;
+  # a bigger one is refused here with 413, before it is read.
+  servlet:
+    multipart:
+      max-file-size: 1MB
+      max-request-size: 2MB
+
   # No spring.datasource / spring.jpa here: each module has its own pool, EntityManagerFactory, transaction manager
   # and Liquibase run, configured under crateo.db below (platform-core ModulePersistenceFactory). Boot's JPA
   # autoconfiguration steps aside, so there is no open-session-in-view interceptor either.
