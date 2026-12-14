@@ -1,0 +1,49 @@
+# Creates product: a business's catalogue (PRD M2). Stock is kept in base units; cost and prices in kobo. Written as
+# SQL so the table's collation is pinned to utf8mb4_0900_ai_ci, and SKUs and barcodes are unique per business
+# ignoring case. MySQL allows any number of NULLs in a unique index, so products without a barcode never clash.
+# ix_product_business_id serves the ID-paged list within one business.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-005-create-product
+      author: crateo
+      comment: >-
+        Rollback drops the table and every product in it; they cannot be restored from the rollback. Drop
+        product_unit and product_price_change first (inventory-006, inventory-007), since they reference this table.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: product
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE product (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              sku VARCHAR(64) NOT NULL COMMENT 'unique per business, ignoring case and accents',
+              name VARCHAR(150) NOT NULL,
+              category_id BINARY(16) NULL,
+              barcode VARCHAR(64) NULL COMMENT 'unique per business when set',
+              vat_class VARCHAR(64) NOT NULL COMMENT 'STANDARD, ZERO_RATED or EXEMPT',
+              currency CHAR(3) NOT NULL COMMENT 'ISO 4217 code of avg_cost and the units selling prices',
+              avg_cost DECIMAL(18,4) NOT NULL DEFAULT 0 COMMENT 'weighted average cost of one base unit, in kobo',
+              reorder_point BIGINT NOT NULL DEFAULT 0 COMMENT 'in base units; the default for every location',
+              active BOOLEAN NOT NULL DEFAULT TRUE COMMENT 'false once deactivated; products are never deleted',
+              created_by BINARY(16) NOT NULL COMMENT 'AuthModule app_user id; no cross-schema foreign key',
+              created_at DATETIME(6) NOT NULL,
+              updated_by BINARY(16) NULL COMMENT 'AuthModule app_user id; null until first changed',
+              updated_at DATETIME(6) NOT NULL,
+              version BIGINT NOT NULL DEFAULT 0 COMMENT 'optimistic lock',
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_product_business_sku (business_id, sku),
+              UNIQUE KEY ux_product_business_barcode (business_id, barcode),
+              KEY ix_product_business_id (business_id, id),
+              KEY ix_product_business_category (business_id, category_id),
+              CONSTRAINT fk_product_category FOREIGN KEY (category_id) REFERENCES category (id),
+              CONSTRAINT ck_product_avg_cost CHECK (avg_cost >= 0),
+              CONSTRAINT ck_product_reorder_point CHECK (reorder_point >= 0)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: product

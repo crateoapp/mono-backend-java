@@ -46,6 +46,8 @@ public final class PersistenceConstants {
     /* ---------- ID cursors ---------- */
     /** The entity attribute every ID-paged list sorts by. */
     public static final String ID_ATTRIBUTE = "id";
+    /** The entity attribute a list's active/inactive filter matches. */
+    public static final String ACTIVE_ATTRIBUTE = "active";
     /** First byte of an ID cursor, recording the direction it was read in. */
     public static final byte ASC_CURSOR_CODE = 0;
     public static final byte DESC_CURSOR_CODE = 1;
@@ -68,6 +70,11 @@ public final class PersistenceConstants {
     public static final String COLUMN_UPDATED_BY = "updated_by";
     /** The optimistic-lock column, mapped by {@code @Version}. */
     public static final String COLUMN_VERSION = "version";
+    public static final String COLUMN_NAME = "name";
+    /** Whether the row is in use; rows are deactivated rather than deleted. */
+    public static final String COLUMN_ACTIVE = "active";
+    /** An ISO 4217 code, the currency of the row's amounts. */
+    public static final String COLUMN_CURRENCY = "currency";
     /** Length of a {@code VARCHAR(64)} column holding an enum's name, e.g. a status or a type. */
     public static final int ENUM_COLUMN_LENGTH = 64;
     public static final String COLUMN_USER_ID = "user_id";
@@ -100,6 +107,9 @@ public final class PersistenceConstants {
     public static final String FIELD_ID_OF = "idOf";
     public static final String FIELD_VERSION = "version";
     public static final String FIELD_UPDATED_BY = "updatedBy";
+    public static final String FIELD_RANGE = "range";
+    public static final String FIELD_ATTRIBUTE = "attribute";
+    public static final String FIELD_ERROR = "error";
 
     /**
      * Not instantiable.

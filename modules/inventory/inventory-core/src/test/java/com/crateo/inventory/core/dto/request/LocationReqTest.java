@@ -15,7 +15,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 
 /**
- * Tests the Jakarta constraints on {@code LocationReq}, {@code LocationUpdateReq} and {@code LocationStatusReq}, which
+ * Tests the Jakarta constraints on {@code LocationReq}, {@code LocationUpdateReq} and {@code StatusReq}, which
  * turn a bad body into a {@code 400}, and the filters {@code LocationPageReq} binds.
  */
 class LocationReqTest {
@@ -68,10 +68,10 @@ class LocationReqTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void statusBodyNeedsVersionAndState() {
-        assertThat(VALIDATOR.validate(new LocationStatusReq(VERSION, false))).isEmpty();
-        assertThat(VALIDATOR.validate(new LocationStatusReq(null, false))).isNotEmpty();
-        assertThat(VALIDATOR.validate(new LocationStatusReq(NEGATIVE_VERSION, false))).isNotEmpty();
-        assertThat(VALIDATOR.validate(new LocationStatusReq(VERSION, null))).isNotEmpty();
+        assertThat(VALIDATOR.validate(new StatusReq(VERSION, false))).isEmpty();
+        assertThat(VALIDATOR.validate(new StatusReq(null, false))).isNotEmpty();
+        assertThat(VALIDATOR.validate(new StatusReq(NEGATIVE_VERSION, false))).isNotEmpty();
+        assertThat(VALIDATOR.validate(new StatusReq(VERSION, null))).isNotEmpty();
     }
 
     /**

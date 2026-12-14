@@ -1,11 +1,18 @@
 package com.crateo.platform.contracts.money;
 
 import java.math.RoundingMode;
+import java.util.Currency;
 
 /**
- * Constants for {@code Money}: rounding, scale, the currency code shape, and the money validation messages.
+ * Constants for {@code Money}: the default currency, rounding, scale, the currency code shape, and the money
+ * validation messages.
  */
 public final class MoneyConstants {
+
+    /** Every business starts in naira, and the MVP prices everything in it (PRD M1). */
+    public static final Currency DEFAULT_CURRENCY = Currency.getInstance("NGN");
+    /** Length of an ISO 4217 code, the size of every {@code currency} column. */
+    public static final int CURRENCY_CODE_LENGTH = 3;
 
     /** Rounding applied whenever a {@code Money} amount is scaled; banker's rounding per the VAT rule. */
     public static final RoundingMode MONEY_ROUNDING = RoundingMode.HALF_EVEN;

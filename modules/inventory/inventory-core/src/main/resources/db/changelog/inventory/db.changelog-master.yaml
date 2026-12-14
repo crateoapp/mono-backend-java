@@ -18,3 +18,15 @@ databaseChangeLog:
   - include:
       file: changes/003-pin-location-name-collation.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/004-create-category.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/005-create-product.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/006-create-product-unit.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/007-create-product-price-change.yaml
+      relativeToChangelogFile: true

@@ -14,9 +14,7 @@ public final class LocationConstants {
 
     /* ---------- Table and columns ---------- */
     public static final String TABLE_LOCATION = "location";
-    public static final String COLUMN_NAME = "name";
     public static final String COLUMN_TYPE = "type";
-    public static final String COLUMN_ACTIVE = "active";
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TYPE = "type";

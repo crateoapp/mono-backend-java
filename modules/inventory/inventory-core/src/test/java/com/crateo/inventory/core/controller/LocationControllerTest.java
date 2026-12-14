@@ -10,8 +10,8 @@ import static org.mockito.Mockito.when;
 
 import com.crateo.inventory.core.dto.request.LocationPageReq;
 import com.crateo.inventory.core.dto.request.LocationReq;
-import com.crateo.inventory.core.dto.request.LocationStatusReq;
 import com.crateo.inventory.core.dto.request.LocationUpdateReq;
+import com.crateo.inventory.core.dto.request.StatusReq;
 import com.crateo.inventory.core.dto.response.LocationRes;
 import com.crateo.inventory.core.enums.LocationType;
 import com.crateo.inventory.core.model.LocationEdit;
@@ -123,7 +123,7 @@ class LocationControllerTest {
                 .thenReturn(stored);
 
         ResponseEntity<ApiResult<LocationRes>> response =
-                locationController.changeStatus(principal, locationId, new LocationStatusReq(VERSION, false));
+                locationController.changeStatus(principal, locationId, new StatusReq(VERSION, false));
 
         assertOk(response);
     }
@@ -172,7 +172,7 @@ class LocationControllerTest {
     @Test
     void changeStatusRequiresLocationManage() throws NoSuchMethodException {
         assertRequiresLocationManage(LocationController.class.getMethod(CHANGE_STATUS, CrateoPrincipal.class,
-                UUID.class, LocationStatusReq.class));
+                UUID.class, StatusReq.class));
     }
 
     /**
