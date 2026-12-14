@@ -40,6 +40,7 @@ public final class CustomerTestFixtures {
             new BusinessAddress(LINE1, LINE2, CITY, REGION, POSTAL_CODE, COUNTRY_CODE);
     public static final BusinessSettings SETTINGS =
             new BusinessSettings(BUSINESS_NAME, LEGAL_NAME, TIN, true, INVOICE_PREFIX, ADDRESS);
+    public static final String LOGO_URL = "http://localhost:9090/crateo-files/public/logo";
 
     /**
      * Not instantiable.

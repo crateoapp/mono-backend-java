@@ -54,7 +54,7 @@ class BusinessTest {
 
     /**
      * Verifies a new business has the default settings: invoice prefix {@code DEFAULT_INVOICE_PREFIX}, not
-     * VAT-registered, and no legal name, TIN, address or last editor.
+     * VAT-registered, and no legal name, TIN, address, last editor or logo.
      */
     @Test
     void startsWithDefaultSettings() {
@@ -71,6 +71,7 @@ class BusinessTest {
         assertThat(business.getPostalCode()).isNull();
         assertThat(business.getCountryCode()).isNull();
         assertThat(business.getUpdatedBy()).isNull();
+        assertThat(business.getLogoFileId()).isNull();
     }
 
     /**

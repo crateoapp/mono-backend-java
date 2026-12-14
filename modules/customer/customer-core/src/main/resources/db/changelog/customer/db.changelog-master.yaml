@@ -15,3 +15,6 @@ databaseChangeLog:
   - include:
       file: changes/002-add-business-settings.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/003-add-business-logo.yaml
+      relativeToChangelogFile: true

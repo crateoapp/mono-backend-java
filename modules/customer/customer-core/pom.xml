@@ -28,6 +28,11 @@
             <groupId>com.crateo</groupId>
             <artifactId>platform-security</artifactId>
         </dependency>
+        <!-- Other modules' public APIs this module may call. Never another module's -core. -->
+        <dependency>
+            <groupId>com.crateo</groupId>
+            <artifactId>storage-api</artifactId>
+        </dependency>
         <!-- Repository integration tests: ModuleDatabase, the shared containers and Testcontainers -->
         <dependency>
             <groupId>com.crateo</groupId>

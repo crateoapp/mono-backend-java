@@ -1,6 +1,7 @@
 package com.crateo.customer.core.adapter;
 
 import static com.crateo.customer.core.CustomerTestFixtures.CLOCK;
+import static com.crateo.customer.core.CustomerTestFixtures.VERSION;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_MODE_PROPERTY;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
@@ -10,11 +11,16 @@ import static org.mockito.Mockito.mock;
 
 import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
+import com.crateo.customer.core.model.BusinessLogoEdit;
 import com.crateo.customer.core.repo.BusinessRepo;
+import com.crateo.customer.core.service.BusinessLogoService;
 import com.crateo.customer.core.service.BusinessService;
+import com.crateo.customer.core.service.impl.BusinessLogoServiceImpl;
 import com.crateo.customer.core.service.impl.BusinessServiceImpl;
+import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.outbox.OutboxWriter;
+import com.crateo.storage.api.StorageApi;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
@@ -26,14 +32,17 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
 /**
- * Tests {@code LocalCustomerApi} and {@code BusinessServiceImpl} as Spring builds them: the adapter is registered only
- * in {@code local} mode, both beans check every argument through method validation, and the Jakarta constraints on
+ * Tests {@code LocalCustomerApi}, {@code BusinessServiceImpl} and {@code BusinessLogoServiceImpl} as Spring builds
+ * them: the adapter is registered only in {@code local} mode, every bean checks its arguments through method
+ * validation, and the Jakarta constraints on
  * {@code CreateBusinessCommand.name} agree with its constructor checks.
  */
 class LocalCustomerApiContextTest {
 
     private static final String MODE_REMOTE = "remote";
     private static final String PROPERTY_FORMAT = "%s=%s";
+    private static final byte[] CONTENT = {1};
+    private static final BusinessLogoEdit LOGO_EDIT = new BusinessLogoEdit(Ids.newId(), VERSION, Ids.newId());
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
@@ -151,6 +160,63 @@ class LocalCustomerApiContextTest {
             assertThatThrownBy(() -> businessService.updateSettings(null))
                     .isInstanceOf(ConstraintViolationException.class);
         });
+    }
+
+    /**
+     * Verifies {@code BusinessServiceImpl.updateLogo} rejects a {@code null} edit through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void serviceRejectsNullLogoEdit() {
+        serviceRunner().run(context -> {
+            BusinessService businessService = context.getBean(BusinessService.class);
+            assertThatThrownBy(() -> businessService.updateLogo(null, null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code BusinessLogoServiceImpl.replaceLogo} rejects a {@code null} edit or content through method
+     * validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void logoServiceRejectsNullReplaceArguments() {
+        logoServiceRunner().run(context -> {
+            BusinessLogoService businessLogoService = context.getBean(BusinessLogoService.class);
+            assertThatThrownBy(() -> businessLogoService.replaceLogo(null, CONTENT))
+                    .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> businessLogoService.replaceLogo(LOGO_EDIT, null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code BusinessLogoServiceImpl.removeLogo} and {@code logoUrl} reject {@code null} through method
+     * validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void logoServiceRejectsNullRemoveAndUrlArguments() {
+        logoServiceRunner().run(context -> {
+            BusinessLogoService businessLogoService = context.getBean(BusinessLogoService.class);
+            assertThatThrownBy(() -> businessLogoService.removeLogo(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> businessLogoService.logoUrl(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Builds a context holding only a validated {@code BusinessLogoServiceImpl} over mocks.
+     *
+     * @return the runner
+     */
+    private static ApplicationContextRunner logoServiceRunner() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+                .withBean(BusinessLogoServiceImpl.class, () -> new BusinessLogoServiceImpl(mock(StorageApi.class),
+                        mock(BusinessService.class)));
     }
 
     /**

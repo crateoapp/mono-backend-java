@@ -7,6 +7,7 @@ import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_COUNTRY
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_CURRENCY;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_INVOICE_PREFIX;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_LEGAL_NAME;
+import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_LOGO_FILE_ID;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_NAME;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_POSTAL_CODE;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_REGION;
@@ -55,7 +56,8 @@ import org.jspecify.annotations.Nullable;
 /**
  * A business, the tenant, mapped to {@code business}. Its {@code id} is the {@code business_id} of every tenant row,
  * so it has no {@code @TenantId} of its own: it is read by {@code id}. The currency is stored as its ISO 4217 code.
- * The settings are written by {@code BusinessRepo.updateSettings}, so the entity has no setters.
+ * The settings and logo are written by {@code BusinessRepo.updateSettings} and {@code updateLogo}, so the entity has
+ * no setters.
  */
 @Entity
 @Table(name = TABLE_BUSINESS)
@@ -100,6 +102,9 @@ public class Business extends AssignedIdEntity {
 
     @Column(name = COLUMN_COUNTRY_CODE, length = COUNTRY_CODE_LENGTH)
     private @Nullable String countryCode;
+
+    @Column(name = COLUMN_LOGO_FILE_ID)
+    private @Nullable UUID logoFileId;
 
     @Column(name = COLUMN_CREATED_BY, nullable = false, updatable = false)
     private UUID createdBy;
@@ -268,6 +273,15 @@ public class Business extends AssignedIdEntity {
      */
     public @Nullable String getCountryCode() {
         return countryCode;
+    }
+
+    /**
+     * Returns the StorageModule file ID of the logo, {@code null} until the owner uploads one.
+     *
+     * @return the {@code logoFileId}
+     */
+    public @Nullable UUID getLogoFileId() {
+        return logoFileId;
     }
 
     /**

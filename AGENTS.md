@@ -68,7 +68,7 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
    | Core | May call these APIs |
    |---|---|
    | auth | customer, inventory, notification, verification |
-   | customer | — |
+   | customer | storage |
    | order | inventory, customer, transaction |
    | inventory | — |
    | transaction | order, customer |

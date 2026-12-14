@@ -3,6 +3,7 @@ package com.crateo.customer.core.service;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.core.model.BusinessLogoEdit;
 import com.crateo.customer.core.model.BusinessSettingsChange;
 import com.crateo.customer.core.model.StoredBusinessSettings;
 import com.crateo.platform.contracts.error.CrateoException;
@@ -11,10 +12,11 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 
 /**
- * Creates and reads businesses, the tenants, and reads and saves their settings.
+ * Creates and reads businesses, the tenants, and reads and saves their settings and logo.
  *
  * <p>{@code @Validated}: the constraints below are checked on every call through the Spring proxy.
  */
@@ -64,16 +66,31 @@ public interface BusinessService {
 
     /**
      * Saves {@code change.settings()} in one {@code @CustomerTransactional} transaction, only if the stored settings
-     * are still at {@code change.version()}: the row moves to the next version with {@code change.updatedBy()}, and a
-     * {@code BusinessProfileChanged} event at that version goes to the outbox in the same transaction. The caller must
-     * already run in that business's {@code TenantContext}.
+     * are still at {@code change.version()}: the row moves to the next version with {@code change.updatedBy()}, its
+     * logo is read back, and a {@code BusinessProfileChanged} event at that version goes to the outbox in the same
+     * transaction. The caller must already run in that business's {@code TenantContext}.
      *
      * @param change the business, the version read, the user and the new settings
-     * @return the saved settings at their new version
+     * @return the saved settings at their new version, with the business's logo
      * @throws ConstraintViolationException when {@code change} is null or invalid
      * @throws CrateoException              with {@code COMMON_CONFLICT} when the settings changed since
      *                                      {@code change.version()}, or the business does not exist
      */
     @NonNull
     StoredBusinessSettings updateSettings(@NotNull @Valid BusinessSettingsChange change);
+
+    /**
+     * Sets the logo of business {@code edit.businessId()} to {@code logoFileId} in one {@code @CustomerTransactional}
+     * transaction, only if it is still at {@code edit.version()}: the row moves to the next version with
+     * {@code edit.updatedBy()}, and a {@code BusinessLogoChanged} event at that version goes to the outbox. The caller
+     * must already run in that business's {@code TenantContext}.
+     *
+     * @param edit       the business, the version read and the user
+     * @param logoFileId the stored logo file, or {@code null} to remove the logo
+     * @return the business's new version
+     * @throws ConstraintViolationException when {@code edit} is null or invalid
+     * @throws CrateoException              with {@code COMMON_CONFLICT} when the business changed since
+     *                                      {@code edit.version()}, or does not exist
+     */
+    long updateLogo(@NotNull @Valid BusinessLogoEdit edit, @Nullable UUID logoFileId);
 }

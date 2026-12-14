@@ -23,7 +23,9 @@ import static org.mockito.Mockito.when;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.api.event.BusinessLogoChanged;
 import com.crateo.customer.core.entity.Business;
+import com.crateo.customer.core.model.BusinessLogoEdit;
 import com.crateo.customer.core.model.BusinessSettingsChange;
 import com.crateo.customer.core.model.StoredBusinessSettings;
 import com.crateo.customer.core.repo.BusinessRepo;
@@ -42,7 +44,8 @@ import org.mockito.stubbing.OngoingStubbing;
 /**
  * Unit tests for {@code BusinessServiceImpl}: {@code create} stores the business once through
  * {@code CommandIdempotency}; {@code get} and {@code getSettings} read it or fail with {@code COMMON_NOT_FOUND};
- * {@code updateSettings} saves and publishes, or fails with {@code COMMON_CONFLICT} on a stale version.
+ * {@code updateSettings} and {@code updateLogo} save and publish, or fail with {@code COMMON_CONFLICT} on a stale
+ * version.
  */
 class BusinessServiceImplTest {
 
@@ -155,19 +158,72 @@ class BusinessServiceImplTest {
 
     /**
      * Verifies a save at the stored version updates the row with the clock's time and the user, writes
-     * {@code BusinessProfileChanged} to the outbox at the next version, and returns the settings at that version.
+     * {@code BusinessProfileChanged} to the outbox at the next version, and returns the settings at that version with
+     * the logo read back.
      */
     @Test
     void updateSettingsSavesAndPublishes() {
         BusinessSettingsChange change = new BusinessSettingsChange(Ids.newId(), VERSION, Ids.newId(), SETTINGS);
+        UUID logoFileId = Ids.newId();
         when(businessRepo.updateSettings(change.businessId(), NOW, VERSION, change.updatedBy(), SETTINGS))
                 .thenReturn(ONE_ROW);
+        when(businessRepo.findLogoFileIdById(change.businessId())).thenReturn(Optional.of(logoFileId));
 
         StoredBusinessSettings saved = businessServiceImpl.updateSettings(change);
 
         long nextVersion = VERSION + 1;
-        assertThat(saved).isEqualTo(StoredBusinessSettings.of(change.businessId(), SETTINGS, nextVersion));
+        assertThat(saved).isEqualTo(StoredBusinessSettings.of(change.businessId(), SETTINGS, nextVersion, logoFileId));
         verify(outboxWriter).write(SETTINGS.changedEvent(change.businessId()), nextVersion);
+    }
+
+    /**
+     * Verifies a save for a business without a logo returns the settings with no logo.
+     */
+    @Test
+    void updateSettingsWithoutLogo() {
+        BusinessSettingsChange change = new BusinessSettingsChange(Ids.newId(), VERSION, Ids.newId(), SETTINGS);
+        when(businessRepo.updateSettings(change.businessId(), NOW, VERSION, change.updatedBy(), SETTINGS))
+                .thenReturn(ONE_ROW);
+        when(businessRepo.findLogoFileIdById(change.businessId())).thenReturn(Optional.empty());
+
+        StoredBusinessSettings saved = businessServiceImpl.updateSettings(change);
+
+        assertThat(saved.logoFileId()).isNull();
+    }
+
+    /**
+     * Verifies a logo change at the stored version updates the row with the clock's time and the user, writes
+     * {@code BusinessLogoChanged} to the outbox at the next version, and returns that version.
+     */
+    @Test
+    void updateLogoSavesAndPublishes() {
+        BusinessLogoEdit edit = new BusinessLogoEdit(Ids.newId(), VERSION, Ids.newId());
+        UUID logoFileId = Ids.newId();
+        when(businessRepo.updateLogo(edit.businessId(), NOW, VERSION, edit.updatedBy(), logoFileId))
+                .thenReturn(ONE_ROW);
+
+        long newVersion = businessServiceImpl.updateLogo(edit, logoFileId);
+
+        assertThat(newVersion).isEqualTo(VERSION + 1);
+        verify(outboxWriter).write(new BusinessLogoChanged(edit.businessId(), logoFileId), VERSION + 1);
+    }
+
+    /**
+     * Verifies a logo change on top of a newer version fails with {@code COMMON_CONFLICT} and
+     * {@code DETAIL_BUSINESS_CHANGED}, and publishes nothing.
+     */
+    @Test
+    void updateLogoRefusesAStaleVersion() {
+        BusinessLogoEdit edit = new BusinessLogoEdit(Ids.newId(), VERSION, Ids.newId());
+        when(businessRepo.updateLogo(edit.businessId(), NOW, VERSION, edit.updatedBy(), null))
+                .thenReturn(NO_ROWS_CHANGED);
+
+        Throwable thrown = catchThrowable(() -> businessServiceImpl.updateLogo(edit, null));
+
+        assertThat(thrown).isInstanceOf(CrateoException.class)
+                .hasMessage(String.format(DETAIL_BUSINESS_CHANGED, edit.businessId(), VERSION));
+        assertThat(((CrateoException) thrown).errorCode()).isEqualTo(CommonErrorCode.CONFLICT);
+        verifyNoInteractions(outboxWriter);
     }
 
     /**

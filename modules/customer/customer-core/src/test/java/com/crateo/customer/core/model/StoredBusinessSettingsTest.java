@@ -27,12 +27,13 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Unit tests for {@code StoredBusinessSettings}: reading a business's settings, before and after its first save, and
- * building them from settings just saved.
+ * building them from settings or a logo just saved.
  */
 class StoredBusinessSettingsTest {
 
     private static final UUID BUSINESS_ID = Ids.newId();
     private static final long NEW_VERSION = 0L;
+    private static final UUID LOGO_FILE_ID = Ids.newId();
 
     /**
      * Verifies a business never saved reads with its sign-up defaults and no legal name, TIN or address.
@@ -44,11 +45,11 @@ class StoredBusinessSettingsTest {
         StoredBusinessSettings stored = StoredBusinessSettings.from(business);
 
         assertThat(stored).isEqualTo(new StoredBusinessSettings(BUSINESS_ID, NEW_VERSION, BUSINESS_NAME, null, null,
-                false, DEFAULT_INVOICE_PREFIX, null));
+                false, DEFAULT_INVOICE_PREFIX, null, null));
     }
 
     /**
-     * Verifies a saved business reads with every setting and its address.
+     * Verifies a saved business reads with every setting, its address and its logo.
      */
     @Test
     void fromSavedBusinessHasEverySetting() {
@@ -66,20 +67,33 @@ class StoredBusinessSettingsTest {
         when(business.getRegion()).thenReturn(REGION);
         when(business.getPostalCode()).thenReturn(POSTAL_CODE);
         when(business.getCountryCode()).thenReturn(COUNTRY_CODE);
+        when(business.getLogoFileId()).thenReturn(LOGO_FILE_ID);
 
         StoredBusinessSettings stored = StoredBusinessSettings.from(business);
 
-        assertThat(stored).isEqualTo(StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION));
+        assertThat(stored).isEqualTo(StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION, LOGO_FILE_ID));
     }
 
     /**
-     * Verifies settings just saved are copied with the business and the new version.
+     * Verifies settings just saved are copied with the business, the new version and the logo.
      */
     @Test
     void ofCopiesTheSavedSettings() {
-        StoredBusinessSettings stored = StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION);
+        StoredBusinessSettings stored = StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION, LOGO_FILE_ID);
 
         assertThat(stored).isEqualTo(new StoredBusinessSettings(BUSINESS_ID, VERSION, BUSINESS_NAME, LEGAL_NAME, TIN,
-                true, INVOICE_PREFIX, ADDRESS));
+                true, INVOICE_PREFIX, ADDRESS, LOGO_FILE_ID));
+    }
+
+    /**
+     * Verifies {@code withLogo} keeps every setting and replaces only the logo and the version.
+     */
+    @Test
+    void withLogoReplacesLogoAndVersion() {
+        StoredBusinessSettings stored = StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION, LOGO_FILE_ID);
+
+        StoredBusinessSettings changed = stored.withLogo(null, VERSION + 1);
+
+        assertThat(changed).isEqualTo(StoredBusinessSettings.of(BUSINESS_ID, SETTINGS, VERSION + 1, null));
     }
 }
