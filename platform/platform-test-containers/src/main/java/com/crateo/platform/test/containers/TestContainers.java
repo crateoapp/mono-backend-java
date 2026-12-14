@@ -33,4 +33,13 @@ public final class TestContainers {
     public static RedisContainer redis() {
         return new RedisContainer();
     }
+
+    /**
+     * Returns a new {@code S3MockContainer}.
+     *
+     * @return the unstarted container
+     */
+    public static S3MockContainer s3Mock() {
+        return new S3MockContainer();
+    }
 }

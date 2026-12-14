@@ -1,6 +1,6 @@
 package com.crateo.verification.core.model;
 
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_TOKEN;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_TOKEN_LENGTH;
 import static com.crateo.verification.core.constant.ChallengeConstants.CHALLENGE_USE_TO_STRING_FORMAT;

@@ -1,13 +1,13 @@
 package com.crateo.verification.core.entity;
 
 import static com.crateo.platform.contracts.Constants.FIELD_EXPIRES_AT;
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.core.VerificationTestFixtures.NOW;
 import static com.crateo.verification.core.constant.ChallengeConstants.FIELD_SUBJECT_ID;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;

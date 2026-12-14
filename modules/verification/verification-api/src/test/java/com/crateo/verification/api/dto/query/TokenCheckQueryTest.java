@@ -1,9 +1,9 @@
 package com.crateo.verification.api.dto.query;
 
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_TOKEN;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_TOKEN_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.TOKEN_CHECK_QUERY_TO_STRING_FORMAT;

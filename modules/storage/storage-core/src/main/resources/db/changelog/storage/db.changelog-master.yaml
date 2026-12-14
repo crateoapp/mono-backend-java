@@ -1,0 +1,10 @@
+# Liquibase master changelog for the storage module (schema crateo_storage, user crateo_storage).
+# Rules: every schema change gets an explicit rollback; never edit a changeset once it is merged (add a new one);
+# large-table indexes and NOT NULL backfills must not lock the table. See AGENTS.md.
+databaseChangeLog:
+  # Shared platform tables (platform-core), then this module's own changes from changes/, in order.
+  - include:
+      file: db/changelog/platform/idempotency/db.changelog-idempotency.yaml
+  - include:
+      file: changes/001-create-stored-file.yaml
+      relativeToChangelogFile: true

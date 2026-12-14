@@ -166,7 +166,7 @@ class ModulePersistenceWiringTest {
     }
 
     /**
-     * Verifies there are exactly nine modules wired, one pool each, so a module can't be left out of the list.
+     * Verifies there are exactly ten modules wired, one pool each, so a module can't be left out of the list.
      */
     @Test
     void everyModuleHasItsOwnPool() {

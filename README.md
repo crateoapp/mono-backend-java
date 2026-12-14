@@ -1,6 +1,6 @@
 # Crateo backend
 
-Spring Boot 4 modular monolith for Crateo, a supply chain and inventory platform for distributors. Nine business modules (Auth, Customer, Order, Inventory, Transaction, Report, AI, Notification, Verification) run in one deployable, and each can be split into its own service later.
+Spring Boot 4 modular monolith for Crateo, a supply chain and inventory platform for distributors. Ten business modules (Auth, Customer, Order, Inventory, Transaction, Report, AI, Notification, Verification, Storage) run in one deployable, and each can be split into its own service later.
 
 **Status:** foundation in progress. `platform-contracts` (Money, UUIDv7 IDs, TenantId, error codes, event envelope, cursor pagination, idempotency keys) is in place; `platform-core`, `platform-security` and the business modules are next.
 
@@ -22,9 +22,9 @@ curl -X POST -H "Content-Type: application/json" \
 mvn -q -DskipTests verify
 
 # 4. Run
-mvn -pl crateo-app spring-boot:run
+CRATEO_S3_ENDPOINT=http://localhost:9090 mvn -pl crateo-app spring-boot:run
 ```
-Health check: http://localhost:8090/actuator/health · Email inbox (Mailpit): http://localhost:8025
+Health check: http://localhost:8090/actuator/health · Email inbox (Mailpit): http://localhost:8025 · S3Mock: http://localhost:9090
 
 The app port can be overridden with `CRATEO_SERVER_PORT`.
 

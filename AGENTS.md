@@ -56,9 +56,9 @@ mono-backend/
 │                                  Kafka consumers, Liquibase changelog, ES indexer (if any)
 ├─ crateo-app/                     the only deployable: CrateoApplication, application.yml, cross-module tests
 ├─ infra/                          local MySQL init + Debezium connector config
-└─ compose.yaml                    local MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit
+└─ compose.yaml                    local MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit, S3Mock
 ```
-Modules: `auth`, `customer`, `order`, `inventory`, `transaction`, `report`, `ai`, `notification`, `verification`.
+Modules: `auth`, `customer`, `order`, `inventory`, `transaction`, `report`, `ai`, `notification`, `verification`, `storage`.
 
 Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in `-core`, `com.crateo.platform.{contracts,core,security}..` in platform. `CrateoApplication` sits in `com.crateo` and scans everything.
 
@@ -76,6 +76,7 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
    | ai | — |
    | notification | auth, customer, order, inventory, transaction (events) |
    | verification | notification |
+   | storage | — |
 
 2. **Ports and adapters.** Cross-module calls go through an interface in the callee's `-api` (e.g. `InventoryCommandApi`). Today a local adapter in the callee's `-core` implements it, selected by `crateo.modules.<m>.mode=local`; after a split, an HTTP adapter in `<m>-client` implements the same interface. Callers never know which.
 3. **Treat every cross-module call as remote.** DTOs only (records of IDs, primitives, `Instant`, enums, `Money`), never entities. Every command carries an `idempotencyKey` and returns the first result on repeat. Queries are paged. Additive changes only; breaking changes get a new port version.
@@ -122,14 +123,17 @@ Packages: `com.crateo.<module>.api..` in `-api`, `com.crateo.<module>.core..` in
 
 ## Local development
 ```bash
-docker compose up -d                                   # MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit
+docker compose up -d                                   # MySQL, Kafka, Debezium Connect, Elasticsearch, Redis, Mailpit, S3Mock
 curl -X POST -H "Content-Type: application/json" \
   --data @infra/debezium/crateo-outbox-connector.json http://localhost:8083/connectors
 mvn -q -DskipTests verify                              # build all modules
-CRATEO_AUTH_EPHEMERAL_KEY=true mvn -pl crateo-app spring-boot:run   # run on :8090 with a throwaway signing key
+CRATEO_AUTH_EPHEMERAL_KEY=true CRATEO_S3_ENDPOINT=http://localhost:9090 \
+  mvn -pl crateo-app spring-boot:run                   # run on :8090 with a throwaway signing key and S3Mock
 ```
 Using containers you already run instead of `compose.yaml`: run `infra/mysql/init/01-crateo-schemas.sql` once as root on that MySQL, put host overrides in the gitignored `crateo-app/src/main/resources/application-local.yml`, start with `SPRING_PROFILES_ACTIVE=local`, and keep connector variants in gitignored `infra/debezium/*.local.json`. Never commit another stack's credentials.
-Mailpit UI: http://localhost:8025. Socket.IO port: 9099 (configurable).
+Mailpit UI: http://localhost:8025. S3Mock (bucket `crateo-files`): http://localhost:9090. Socket.IO port: 9099 (configurable).
+Leave `CRATEO_S3_ENDPOINT` unset in AWS: StorageModule then uses the real S3 endpoint and the task role's credentials.
+StorageModule keeps public files (logos) under `public/` and private ones under `private/`. Public files get permanent links to the bucket's own URL, so in AWS the bucket policy must allow anonymous `s3:GetObject` on `public/*` only, with `BlockPublicPolicy` and `RestrictPublicBuckets` off for that bucket and ACLs disabled. `CRATEO_STORAGE_PUBLIC_BASE_URL` can point the links at a CDN later.
 
 ## Open decisions (ask before assuming)
 Negative stock allowed or blocked; email+password vs phone+OTP sign-in; returns/credit notes in MVP; per-customer price lists; AWS region; ECS vs EKS; MSK provisioned vs serverless; one Debezium connector vs one per module. NIN validation is parked — don't build it.

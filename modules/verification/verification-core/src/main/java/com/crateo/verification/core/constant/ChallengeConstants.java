@@ -4,13 +4,12 @@ package com.crateo.verification.core.constant;
  * Constants for verification challenges: the {@code verification_challenge} table and its columns, token generation,
  * the links, the idempotent operations, the cleanup job, and the settings' defaults and limits. The token-refused
  * message is in {@code VerificationApiConstants}. Columns shared with other modules' tables ({@code user_id},
- * {@code token_hash}, {@code expires_at}, {@code revoked_at}) are in {@code PersistenceConstants}.
+ * {@code purpose}, {@code token_hash}, {@code expires_at}, {@code revoked_at}) are in {@code PersistenceConstants}.
  */
 public final class ChallengeConstants {
 
     /* ---------- Table and columns ---------- */
     public static final String TABLE_VERIFICATION_CHALLENGE = "verification_challenge";
-    public static final String COLUMN_PURPOSE = "purpose";
     public static final String COLUMN_CONSUMED_AT = "consumed_at";
     /** Who the token is for: a user, or an invite for {@code INVITE}. */
     public static final String COLUMN_SUBJECT_ID = "subject_id";

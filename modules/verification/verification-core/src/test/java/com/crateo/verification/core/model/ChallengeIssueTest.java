@@ -1,11 +1,11 @@
 package com.crateo.verification.core.model;
 
+import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.FIELD_TOKEN_HASH;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.verification.api.VerificationApiConstants.FIELD_CHALLENGE_ID;
-import static com.crateo.verification.api.VerificationApiConstants.FIELD_PURPOSE;
 import static com.crateo.verification.core.VerificationTestFixtures.TOKEN_HASH;
 import static com.crateo.verification.core.VerificationTestFixtures.assertValidationFailure;
 import static com.crateo.verification.core.VerificationTestFixtures.startCommand;

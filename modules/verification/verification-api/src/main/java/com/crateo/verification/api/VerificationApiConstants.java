@@ -20,7 +20,6 @@ public final class VerificationApiConstants {
 
     /* ---------- Field names used in validation messages ---------- */
     public static final String FIELD_TOKEN = "token";
-    public static final String FIELD_PURPOSE = "purpose";
     public static final String FIELD_CHALLENGE_ID = "challengeId";
     public static final String FIELD_INVITE_ID = "inviteId";
     public static final String FIELD_INVITER_NAME = "inviterName";

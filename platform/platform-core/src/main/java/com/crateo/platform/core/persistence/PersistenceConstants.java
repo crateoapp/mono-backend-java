@@ -74,6 +74,8 @@ public final class PersistenceConstants {
     public static final String COLUMN_EXPIRES_AT = "expires_at";
     public static final String COLUMN_REVOKED_AT = "revoked_at";
     public static final String COLUMN_STATUS = "status";
+    /** What a row is for, holding an enum's name, e.g. a challenge's or a file's purpose. */
+    public static final String COLUMN_PURPOSE = "purpose";
     /** Runs or sends claimed so far, on a table worked through by a retry job. */
     public static final String COLUMN_ATTEMPTS = "attempts";
     /** When a row is next due for its retry job; while a run holds it, the end of the run's lease. */

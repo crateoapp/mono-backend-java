@@ -19,6 +19,7 @@ public final class ErrorConstants {
     public static final int HTTP_METHOD_NOT_ALLOWED = 405;
     public static final int HTTP_NOT_ACCEPTABLE = 406;
     public static final int HTTP_CONFLICT = 409;
+    public static final int HTTP_CONTENT_TOO_LARGE = 413;
     public static final int HTTP_UNSUPPORTED_MEDIA_TYPE = 415;
     public static final int HTTP_UNPROCESSABLE_CONTENT = 422;
     public static final int HTTP_TOO_MANY_REQUESTS = 429;
