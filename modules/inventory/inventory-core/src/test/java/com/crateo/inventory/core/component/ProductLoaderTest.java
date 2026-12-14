@@ -2,8 +2,8 @@ package com.crateo.inventory.core.component;
 
 import static com.crateo.inventory.core.InventoryTestFixtures.VERSION;
 import static com.crateo.inventory.core.InventoryTestFixtures.product;
-import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PRODUCT_CHANGED;
-import static com.crateo.inventory.core.constant.ProductConstants.DETAIL_PRODUCT_NOT_FOUND;
+import static com.crateo.inventory.core.constant.product.ProductConstants.DETAIL_PRODUCT_CHANGED;
+import static com.crateo.inventory.core.constant.product.ProductConstants.DETAIL_PRODUCT_NOT_FOUND;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;

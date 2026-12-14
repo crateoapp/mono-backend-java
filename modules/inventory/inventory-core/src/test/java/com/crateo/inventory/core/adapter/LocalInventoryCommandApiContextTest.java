@@ -9,8 +9,8 @@ import static org.mockito.Mockito.mock;
 
 import com.crateo.inventory.api.InventoryCommandApi;
 import com.crateo.inventory.core.repo.LocationRepo;
-import com.crateo.inventory.core.service.LocationService;
-import com.crateo.inventory.core.service.impl.LocationServiceImpl;
+import com.crateo.inventory.core.service.impl.location.LocationServiceImpl;
+import com.crateo.inventory.core.service.location.LocationService;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;

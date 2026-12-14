@@ -1,13 +1,13 @@
 package com.crateo.inventory.core.entity;
 
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_NEW_PRICE;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_OLD_PRICE;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_PRODUCT_ID;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_UNIT_ID;
-import static com.crateo.inventory.core.constant.ProductConstants.COST_PRECISION;
-import static com.crateo.inventory.core.constant.ProductConstants.COST_SCALE;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_PRICE_CHANGE;
-import static com.crateo.inventory.core.constant.ProductConstants.TABLE_PRODUCT_PRICE_CHANGE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_NEW_PRICE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_OLD_PRICE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_PRODUCT_ID;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_UNIT_ID;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COST_PRECISION;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COST_SCALE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_PRICE_CHANGE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.TABLE_PRODUCT_PRICE_CHANGE;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
@@ -17,7 +17,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_I
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
-import com.crateo.inventory.core.model.PriceChange;
+import com.crateo.inventory.core.model.product.PriceChange;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;

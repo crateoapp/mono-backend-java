@@ -8,11 +8,11 @@ import static com.crateo.inventory.core.InventoryTestFixtures.assertValidationFa
 import static com.crateo.inventory.core.InventoryTestFixtures.baseUnit;
 import static com.crateo.inventory.core.InventoryTestFixtures.packUnit;
 import static com.crateo.inventory.core.InventoryTestFixtures.product;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_PRODUCT;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_SELL_PRICE;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_UNIT;
-import static com.crateo.inventory.core.constant.ProductConstants.MAX_UNIT_NAME_LENGTH;
-import static com.crateo.inventory.core.constant.ProductConstants.MIN_AMOUNT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_PRODUCT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_SELL_PRICE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_UNIT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_UNIT_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.product.ProductConstants.MIN_AMOUNT;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BLANK;

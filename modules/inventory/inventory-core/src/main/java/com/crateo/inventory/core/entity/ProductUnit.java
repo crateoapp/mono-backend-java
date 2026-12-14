@@ -1,15 +1,15 @@
 package com.crateo.inventory.core.entity;
 
-import static com.crateo.inventory.core.constant.ProductConstants.BASE_UNIT_QTY;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_BASE_QTY;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_PRODUCT_ID;
-import static com.crateo.inventory.core.constant.ProductConstants.COLUMN_SELL_PRICE;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_PRODUCT;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_SELL_PRICE;
-import static com.crateo.inventory.core.constant.ProductConstants.FIELD_UNIT;
-import static com.crateo.inventory.core.constant.ProductConstants.MAX_UNIT_NAME_LENGTH;
-import static com.crateo.inventory.core.constant.ProductConstants.MIN_AMOUNT;
-import static com.crateo.inventory.core.constant.ProductConstants.TABLE_PRODUCT_UNIT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.BASE_UNIT_QTY;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_BASE_QTY;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_PRODUCT_ID;
+import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_SELL_PRICE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_PRODUCT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_SELL_PRICE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_UNIT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_UNIT_NAME_LENGTH;
+import static com.crateo.inventory.core.constant.product.ProductConstants.MIN_AMOUNT;
+import static com.crateo.inventory.core.constant.product.ProductConstants.TABLE_PRODUCT_UNIT;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ACTIVE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
@@ -17,7 +17,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_I
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 
-import com.crateo.inventory.core.model.NewUnit;
+import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
 import jakarta.persistence.Column;
