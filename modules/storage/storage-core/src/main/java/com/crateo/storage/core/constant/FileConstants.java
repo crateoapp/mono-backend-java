@@ -54,6 +54,7 @@ public final class FileConstants {
     public static final String FIELD_COMMAND = "command";
     public static final String FIELD_FINGERPRINT = "fingerprint";
     public static final String FIELD_VISIBILITY = "visibility";
+    public static final String FIELD_FILE_RECORD = "fileRecord";
 
     /* ---------- Messages ---------- */
     public static final String DETAIL_FILE_TOO_LARGE = "A %s file must be at most %d bytes, but this one is %d";

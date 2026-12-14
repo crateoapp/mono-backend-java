@@ -111,7 +111,7 @@ class StoreFileCommandTest {
                 .isNotEqualTo(new StoreFileCommand(KEY, Ids.newId(), PURPOSE, STORED_BY, CONTENT))
                 .isNotEqualTo(new StoreFileCommand(KEY, BUSINESS_ID, PURPOSE, Ids.newId(), CONTENT))
                 .isNotEqualTo(command(OTHER_CONTENT))
-                .isNotEqualTo(CONTENT);
+                .isNotEqualTo(new Object());
     }
 
     /**

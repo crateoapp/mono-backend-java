@@ -63,9 +63,11 @@ public record StoreFileCommand(
      */
     @Override
     public boolean equals(@Nullable Object other) {
-        return this == other || other instanceof StoreFileCommand that
-                && idempotencyKey.equals(that.idempotencyKey) && businessId.equals(that.businessId)
-                && purpose == that.purpose && storedBy.equals(that.storedBy) && Arrays.equals(content, that.content);
+        return this == other || other instanceof StoreFileCommand(
+                IdempotencyKey otherKey, UUID otherBusinessId, FilePurpose otherPurpose, UUID otherStoredBy,
+                byte[] otherContent)
+                && idempotencyKey.equals(otherKey) && businessId.equals(otherBusinessId) && purpose == otherPurpose
+                && storedBy.equals(otherStoredBy) && Arrays.equals(content, otherContent);
     }
 
     /**

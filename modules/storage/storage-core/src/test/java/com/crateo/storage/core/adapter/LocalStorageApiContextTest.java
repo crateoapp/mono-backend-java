@@ -30,6 +30,7 @@ import com.crateo.storage.core.service.impl.StoredFileRecordServiceImpl;
 import com.crateo.storage.core.service.impl.StoredFileServiceImpl;
 import jakarta.validation.ConstraintViolationException;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -110,16 +111,17 @@ class LocalStorageApiContextTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void storedFileRecordServiceRejectsNullArguments() {
+        UUID fileId = Ids.newId();
         validatedContext().withBean(StoredFileRecordServiceImpl.class, () -> new StoredFileRecordServiceImpl(CLOCK,
                 mock(StoredFileRepo.class), mock(CommandIdempotency.class))).run(context -> {
                     StoredFileRecordService storedFileRecordService = context.getBean(StoredFileRecordService.class);
                     assertThatThrownBy(() -> storedFileRecordService.save(null))
                             .isInstanceOf(ConstraintViolationException.class);
-                    assertThatThrownBy(() -> storedFileRecordService.markDeleted(null, Ids.newId(), PURPOSE))
+                    assertThatThrownBy(() -> storedFileRecordService.markDeleted(null, fileId, PURPOSE))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> storedFileRecordService.markDeleted(BUSINESS_ID, null, PURPOSE))
                             .isInstanceOf(ConstraintViolationException.class);
-                    assertThatThrownBy(() -> storedFileRecordService.markDeleted(BUSINESS_ID, Ids.newId(), null))
+                    assertThatThrownBy(() -> storedFileRecordService.markDeleted(BUSINESS_ID, fileId, null))
                             .isInstanceOf(ConstraintViolationException.class);
                 });
     }
@@ -131,14 +133,15 @@ class LocalStorageApiContextTest {
     @SuppressWarnings("DataFlowIssue")
     void objectStoreRejectsInvalidArguments() {
         CheckedFile checked = new CheckedFile(CONTENT_TYPE_PNG, FileVisibility.PUBLIC);
+        String key = BUSINESS_ID.toString();
         validatedContext().withBean(ObjectStore.class, () -> new ObjectStore(mock(S3Client.class),
                 mock(S3Presigner.class), properties(null, null))).run(context -> {
                     ObjectStore objectStore = context.getBean(ObjectStore.class);
                     assertThatThrownBy(() -> objectStore.put(BLANK, checked, CONTENT))
                             .isInstanceOf(ConstraintViolationException.class);
-                    assertThatThrownBy(() -> objectStore.put(BUSINESS_ID.toString(), null, CONTENT))
+                    assertThatThrownBy(() -> objectStore.put(key, null, CONTENT))
                             .isInstanceOf(ConstraintViolationException.class);
-                    assertThatThrownBy(() -> objectStore.put(BUSINESS_ID.toString(), checked, null))
+                    assertThatThrownBy(() -> objectStore.put(key, checked, null))
                             .isInstanceOf(ConstraintViolationException.class);
                     assertThatThrownBy(() -> objectStore.delete(BLANK))
                             .isInstanceOf(ConstraintViolationException.class);

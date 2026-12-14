@@ -1,8 +1,5 @@
 package com.crateo.storage.core.entity;
 
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
-import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
@@ -10,15 +7,13 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_C
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_PURPOSE;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static com.crateo.storage.api.StorageApiConstants.FIELD_CONTENT_TYPE;
-import static com.crateo.storage.api.StorageApiConstants.FIELD_SIZE_BYTES;
-import static com.crateo.storage.api.StorageApiConstants.MIN_FILE_BYTES;
 import static com.crateo.storage.core.constant.FileConstants.COLUMN_CONTENT_TYPE;
 import static com.crateo.storage.core.constant.FileConstants.COLUMN_DELETED_AT;
 import static com.crateo.storage.core.constant.FileConstants.COLUMN_SHA256;
 import static com.crateo.storage.core.constant.FileConstants.COLUMN_SIZE_BYTES;
+import static com.crateo.storage.core.constant.FileConstants.FIELD_FILE_RECORD;
 import static com.crateo.storage.core.constant.FileConstants.FIELD_SHA256;
 import static com.crateo.storage.core.constant.FileConstants.MAX_CONTENT_TYPE_LENGTH;
 import static com.crateo.storage.core.constant.FileConstants.TABLE_STORED_FILE;
@@ -26,16 +21,17 @@ import static com.crateo.storage.core.constant.FileConstants.TABLE_STORED_FILE;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.storage.api.dto.command.StoreFileCommand;
 import com.crateo.storage.api.enums.FilePurpose;
+import com.crateo.storage.core.model.FileRecord;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.TenantId;
@@ -88,47 +84,29 @@ public class StoredFile extends AssignedIdEntity {
     }
 
     /**
-     * Creates the record of a file just stored.
+     * Creates the record of the file in {@code fileRecord}: its ID and type, its command's business, purpose, user
+     * and size, and its fingerprint's digest.
      *
-     * @param id          the primary key (UUIDv7), also the last part of the object key
-     * @param now         the creation time
-     * @param createdBy   the user who stored it
-     * @param businessId  the business, the tenant
-     * @param purpose     what the file is for
-     * @param contentType the type read from its bytes
-     * @param sizeBytes   its size
-     * @param sha256      the SHA-256 of its bytes
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when an argument is null, {@code contentType} is
-     *                         blank or too long, {@code sizeBytes} is below {@code MIN_FILE_BYTES}, or
-     *                         {@code sha256} is not {@code SHA_256_BYTES} long
+     * @param fileRecord the file just stored
+     * @param now        the creation time
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when an argument is null, the content type is
+     *                         longer than {@code MAX_CONTENT_TYPE_LENGTH}, or the digest is not {@code SHA_256_BYTES}
+     *                         long
      */
-    public StoredFile(
-            @NotNull UUID id,
-            @NotNull Instant now,
-            @NotNull UUID createdBy,
-            @NotNull UUID businessId,
-            @NotNull FilePurpose purpose,
-            @NotBlank @Size(max = MAX_CONTENT_TYPE_LENGTH) String contentType,
-            @Min(MIN_FILE_BYTES) long sizeBytes,
-            @NotNull @Size(min = SHA_256_BYTES, max = SHA_256_BYTES) byte[] sha256
-    ) {
-        Guards.requireNonNull(id, FIELD_ID);
+    public StoredFile(@NotNull @Valid FileRecord fileRecord, @NotNull Instant now) {
+        Guards.requireNonNull(fileRecord, FIELD_FILE_RECORD);
         Guards.requireNonNull(now, FIELD_NOW);
-        Guards.requireNonNull(createdBy, FIELD_CREATED_BY);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
-        Guards.requireNonNull(purpose, FIELD_PURPOSE);
-        Guards.requireNotBlank(contentType, FIELD_CONTENT_TYPE);
-        Guards.requireMaxLength(contentType, MAX_CONTENT_TYPE_LENGTH, FIELD_CONTENT_TYPE);
-        Guards.requireAtLeast(sizeBytes, MIN_FILE_BYTES, FIELD_SIZE_BYTES);
-        Guards.requireNonNull(sha256, FIELD_SHA256);
-        Guards.requireBetween(sha256.length, SHA_256_BYTES, SHA_256_BYTES, FIELD_SHA256);
-        this.id = id;
-        this.businessId = businessId;
-        this.purpose = purpose.name();
-        this.contentType = contentType;
-        this.sizeBytes = sizeBytes;
-        this.sha256 = sha256.clone();
-        this.createdBy = createdBy;
+        Guards.requireMaxLength(fileRecord.contentType(), MAX_CONTENT_TYPE_LENGTH, FIELD_CONTENT_TYPE);
+        byte[] digest = HexFormat.of().parseHex(fileRecord.fingerprint().sha256Hex());
+        Guards.requireBetween(digest.length, SHA_256_BYTES, SHA_256_BYTES, FIELD_SHA256);
+        StoreFileCommand command = fileRecord.command();
+        this.id = fileRecord.fileId();
+        this.businessId = command.businessId();
+        this.purpose = command.purpose().name();
+        this.contentType = fileRecord.contentType();
+        this.sizeBytes = command.content().length;
+        this.sha256 = digest;
+        this.createdBy = command.storedBy();
         this.createdAt = now;
     }
 

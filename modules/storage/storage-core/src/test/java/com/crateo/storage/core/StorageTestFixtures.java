@@ -12,7 +12,10 @@ import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import com.crateo.storage.api.dto.command.StoreFileCommand;
 import com.crateo.storage.api.enums.FilePurpose;
+import com.crateo.platform.core.util.Sha256;
 import com.crateo.storage.core.config.StorageProperties;
+import com.crateo.storage.core.model.FileRecord;
+import com.crateo.storage.core.model.StoreFileFingerprint;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -44,7 +47,7 @@ public final class StorageTestFixtures {
     public static final int LOGO_SIDE = 128;
     public static final String BLANK = "   ";
 
-    /* ---------- Settings, as {@code name=value} properties ---------- */
+    /* ---------- Setting names, for name=value properties ---------- */
     public static final String BUCKET_PROPERTY = "crateo.storage.s3.bucket";
     public static final String REGION_PROPERTY = "crateo.storage.s3.region";
     public static final String ENDPOINT_PROPERTY = "crateo.storage.s3.endpoint";
@@ -105,6 +108,20 @@ public final class StorageTestFixtures {
      */
     public static StoreFileCommand storeCommand(byte[] content) {
         return new StoreFileCommand(KEY, BUSINESS_ID, PURPOSE, STORED_BY, content);
+    }
+
+    /**
+     * Builds the record of file {@code fileId}, a logo of {@code BUSINESS_ID} with {@code content}, fingerprinted with
+     * the content's real digest.
+     *
+     * @param fileId      the file
+     * @param contentType the type its check read
+     * @param content     the file's bytes
+     * @return the record
+     */
+    public static FileRecord fileRecord(UUID fileId, String contentType, byte[] content) {
+        StoreFileCommand command = storeCommand(content);
+        return new FileRecord(fileId, contentType, StoreFileFingerprint.of(command, Sha256.digest(content)), command);
     }
 
     /**

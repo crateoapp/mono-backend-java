@@ -1,60 +1,60 @@
 package com.crateo.storage.core.entity;
 
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
-import static com.crateo.platform.contracts.Constants.FIELD_PURPOSE;
-import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_BETWEEN;
-import static com.crateo.platform.contracts.Constants.MSG_BLANK;
 import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 import static com.crateo.storage.api.StorageApiConstants.FIELD_CONTENT_TYPE;
-import static com.crateo.storage.api.StorageApiConstants.FIELD_SIZE_BYTES;
-import static com.crateo.storage.api.StorageApiConstants.MIN_FILE_BYTES;
-import static com.crateo.storage.core.StorageTestFixtures.BLANK;
 import static com.crateo.storage.core.StorageTestFixtures.BUSINESS_ID;
 import static com.crateo.storage.core.StorageTestFixtures.NOW;
 import static com.crateo.storage.core.StorageTestFixtures.PURPOSE;
 import static com.crateo.storage.core.StorageTestFixtures.STORED_BY;
 import static com.crateo.storage.core.StorageTestFixtures.assertValidationFailure;
+import static com.crateo.storage.core.StorageTestFixtures.fileRecord;
+import static com.crateo.storage.core.StorageTestFixtures.storeCommand;
 import static com.crateo.storage.core.constant.FileConstants.CONTENT_TYPE_PNG;
+import static com.crateo.storage.core.constant.FileConstants.FIELD_FILE_RECORD;
 import static com.crateo.storage.core.constant.FileConstants.FIELD_SHA256;
 import static com.crateo.storage.core.constant.FileConstants.MAX_CONTENT_TYPE_LENGTH;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;
+import com.crateo.platform.core.util.Sha256;
+import com.crateo.storage.api.dto.command.StoreFileCommand;
+import com.crateo.storage.core.model.FileRecord;
+import com.crateo.storage.core.model.StoreFileFingerprint;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 /**
- * Unit tests for {@code StoredFile}: the constructor's checks, its getters, and defensive copies of the digest.
+ * Unit tests for {@code StoredFile}: built from a {@code FileRecord}, its checks, its getters, and defensive copies
+ * of the digest.
  */
 class StoredFileTest {
 
     private static final UUID ID = Ids.newId();
-    private static final long SIZE_BYTES = 2048L;
-    private static final long NO_BYTES = 0L;
-    private static final byte[] SHA256 = new byte[SHA_256_BYTES];
-    private static final byte[] SHORT_SHA256 = new byte[SHA_256_BYTES - 1];
+    private static final byte[] CONTENT = {1, 2, 3};
     private static final String CONTENT_TYPE_CHARACTER = "a";
+    /** A digest one byte long, in hex. */
+    private static final String SHORT_SHA256_HEX = "ab";
+    private static final int HEX_DIGITS_PER_BYTE = 2;
     private static final byte CHANGED_BYTE = 7;
 
     /**
-     * Verifies a new record keeps every value, is new, and is not deleted.
+     * Verifies a new record takes its ID and type from the record, its business, purpose, user and size from the
+     * command, and its digest from the fingerprint; it is new and not deleted.
      */
     @Test
-    void keepsValues() {
-        StoredFile storedFile = storedFile(CONTENT_TYPE_PNG, SIZE_BYTES, SHA256);
+    void takesValuesFromTheFileRecord() {
+        StoredFile storedFile = new StoredFile(fileRecord(ID, CONTENT_TYPE_PNG, CONTENT), NOW);
 
         assertThat(storedFile.getId()).isEqualTo(ID);
         assertThat(storedFile.getBusinessId()).isEqualTo(BUSINESS_ID);
         assertThat(storedFile.getPurpose()).isEqualTo(PURPOSE);
         assertThat(storedFile.getContentType()).isEqualTo(CONTENT_TYPE_PNG);
-        assertThat(storedFile.getSizeBytes()).isEqualTo(SIZE_BYTES);
-        assertThat(storedFile.getSha256()).isEqualTo(SHA256);
+        assertThat(storedFile.getSizeBytes()).isEqualTo(CONTENT.length);
+        assertThat(storedFile.getSha256()).isEqualTo(Sha256.digest(CONTENT));
         assertThat(storedFile.getCreatedBy()).isEqualTo(STORED_BY);
         assertThat(storedFile.getCreatedAt()).isEqualTo(NOW);
         assertThat(storedFile.getDeletedAt()).isNull();
@@ -62,76 +62,54 @@ class StoredFileTest {
     }
 
     /**
-     * Verifies the digest is copied in and out, so neither the caller's array nor a returned one can change it.
+     * Verifies a returned digest is a copy, so changing it leaves the record's own.
      */
     @Test
-    void copiesTheDigest() {
-        byte[] sha256 = new byte[SHA_256_BYTES];
-        StoredFile storedFile = storedFile(CONTENT_TYPE_PNG, SIZE_BYTES, sha256);
+    void copiesTheDigestOut() {
+        StoredFile storedFile = new StoredFile(fileRecord(ID, CONTENT_TYPE_PNG, CONTENT), NOW);
 
-        sha256[0] = CHANGED_BYTE;
         storedFile.getSha256()[0] = CHANGED_BYTE;
 
-        assertThat(storedFile.getSha256()).isEqualTo(SHA256);
+        assertThat(storedFile.getSha256()).isEqualTo(Sha256.digest(CONTENT));
     }
 
     /**
-     * Verifies a content type exactly {@code MAX_CONTENT_TYPE_LENGTH} long, and a one-byte file, are accepted.
+     * Verifies a content type exactly {@code MAX_CONTENT_TYPE_LENGTH} long is accepted.
      */
     @Test
-    void acceptsBounds() {
+    void acceptsTheLongestContentType() {
         String longest = CONTENT_TYPE_CHARACTER.repeat(MAX_CONTENT_TYPE_LENGTH);
 
-        assertThat(storedFile(longest, MIN_FILE_BYTES, SHA256).getContentType()).isEqualTo(longest);
-        assertThat(storedFile(CONTENT_TYPE_PNG, MIN_FILE_BYTES, SHA256).getSizeBytes()).isEqualTo(MIN_FILE_BYTES);
+        assertThat(new StoredFile(fileRecord(ID, longest, CONTENT), NOW).getContentType()).isEqualTo(longest);
     }
 
     /**
-     * Verifies each {@code null} argument is rejected with {@code MSG_REQUIRED} naming it.
+     * Verifies a {@code null} record or time is rejected with {@code MSG_REQUIRED} naming it.
      */
     @Test
     @SuppressWarnings("DataFlowIssue")
     void rejectsNullArguments() {
-        assertValidationFailure(() -> new StoredFile(null, NOW, STORED_BY, BUSINESS_ID, PURPOSE, CONTENT_TYPE_PNG,
-                SIZE_BYTES, SHA256), String.format(MSG_REQUIRED, FIELD_ID));
-        assertValidationFailure(() -> new StoredFile(ID, null, STORED_BY, BUSINESS_ID, PURPOSE, CONTENT_TYPE_PNG,
-                SIZE_BYTES, SHA256), String.format(MSG_REQUIRED, FIELD_NOW));
-        assertValidationFailure(() -> new StoredFile(ID, NOW, null, BUSINESS_ID, PURPOSE, CONTENT_TYPE_PNG,
-                SIZE_BYTES, SHA256), String.format(MSG_REQUIRED, FIELD_CREATED_BY));
-        assertValidationFailure(() -> new StoredFile(ID, NOW, STORED_BY, null, PURPOSE, CONTENT_TYPE_PNG,
-                SIZE_BYTES, SHA256), String.format(MSG_REQUIRED, FIELD_BUSINESS_ID));
-        assertValidationFailure(() -> new StoredFile(ID, NOW, STORED_BY, BUSINESS_ID, null, CONTENT_TYPE_PNG,
-                SIZE_BYTES, SHA256), String.format(MSG_REQUIRED, FIELD_PURPOSE));
-        assertValidationFailure(() -> storedFile(CONTENT_TYPE_PNG, SIZE_BYTES, null),
-                String.format(MSG_REQUIRED, FIELD_SHA256));
+        FileRecord fileRecord = fileRecord(ID, CONTENT_TYPE_PNG, CONTENT);
+
+        assertValidationFailure(() -> new StoredFile(null, NOW), String.format(MSG_REQUIRED, FIELD_FILE_RECORD));
+        assertValidationFailure(() -> new StoredFile(fileRecord, null), String.format(MSG_REQUIRED, FIELD_NOW));
     }
 
     /**
-     * Verifies a blank or too long content type, an empty file and a digest of the wrong length are rejected.
+     * Verifies a content type over {@code MAX_CONTENT_TYPE_LENGTH}, and a digest of the wrong length, are rejected.
      */
     @Test
     void rejectsInvalidValues() {
         int tooLong = MAX_CONTENT_TYPE_LENGTH + 1;
+        FileRecord longType = fileRecord(ID, CONTENT_TYPE_CHARACTER.repeat(tooLong), CONTENT);
+        StoreFileCommand command = storeCommand(CONTENT);
+        FileRecord shortDigest = new FileRecord(ID, CONTENT_TYPE_PNG,
+                new StoreFileFingerprint(BUSINESS_ID, PURPOSE, STORED_BY, SHORT_SHA256_HEX), command);
+        int shortLength = SHORT_SHA256_HEX.length() / HEX_DIGITS_PER_BYTE;
 
-        assertValidationFailure(() -> storedFile(BLANK, SIZE_BYTES, SHA256),
-                String.format(MSG_BLANK, FIELD_CONTENT_TYPE));
-        assertValidationFailure(() -> storedFile(CONTENT_TYPE_CHARACTER.repeat(tooLong), SIZE_BYTES, SHA256),
+        assertValidationFailure(() -> new StoredFile(longType, NOW),
                 String.format(MSG_MAX_LENGTH, FIELD_CONTENT_TYPE, MAX_CONTENT_TYPE_LENGTH, tooLong));
-        assertValidationFailure(() -> storedFile(CONTENT_TYPE_PNG, NO_BYTES, SHA256),
-                String.format(MSG_AT_LEAST, FIELD_SIZE_BYTES, MIN_FILE_BYTES, NO_BYTES));
-        assertValidationFailure(() -> storedFile(CONTENT_TYPE_PNG, SIZE_BYTES, SHORT_SHA256),
-                String.format(MSG_BETWEEN, FIELD_SHA256, SHA_256_BYTES, SHA_256_BYTES, SHORT_SHA256.length));
-    }
-
-    /**
-     * Builds a record of {@code ID} for {@code BUSINESS_ID}'s logo.
-     *
-     * @param contentType the content type
-     * @param sizeBytes   the size
-     * @param sha256      the digest
-     * @return the record
-     */
-    private static StoredFile storedFile(String contentType, long sizeBytes, byte[] sha256) {
-        return new StoredFile(ID, NOW, STORED_BY, BUSINESS_ID, PURPOSE, contentType, sizeBytes, sha256);
+        assertValidationFailure(() -> new StoredFile(shortDigest, NOW),
+                String.format(MSG_BETWEEN, FIELD_SHA256, SHA_256_BYTES, SHA_256_BYTES, shortLength));
     }
 }

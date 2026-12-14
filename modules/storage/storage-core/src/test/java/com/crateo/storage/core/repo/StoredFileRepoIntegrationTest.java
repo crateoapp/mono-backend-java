@@ -1,21 +1,21 @@
 package com.crateo.storage.core.repo;
 
-import static com.crateo.platform.contracts.Constants.SHA_256_BYTES;
 import static com.crateo.platform.core.persistence.PersistenceConstants.NO_ROWS_CHANGED;
 import static com.crateo.platform.test.containers.ContainerConstants.INTEGRATION;
 import static com.crateo.storage.core.StorageTestFixtures.BUSINESS_ID;
 import static com.crateo.storage.core.StorageTestFixtures.NOW;
 import static com.crateo.storage.core.StorageTestFixtures.PURPOSE;
 import static com.crateo.storage.core.StorageTestFixtures.STORED_BY;
+import static com.crateo.storage.core.StorageTestFixtures.fileRecord;
 import static com.crateo.storage.core.constant.FileConstants.CONTENT_TYPE_PNG;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
+import com.crateo.platform.core.util.Sha256;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import com.crateo.storage.core.entity.StoredFile;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -30,8 +30,7 @@ import org.junit.jupiter.api.Test;
 class StoredFileRepoIntegrationTest {
 
     private static final int ONE_ROW = 1;
-    private static final long SIZE_BYTES = 2048L;
-    private static final byte DIGEST_BYTE = 7;
+    private static final byte[] CONTENT = {1, 2, 3};
     private static final Instant LATER = NOW.plusSeconds(60);
     /** A purpose no file here was stored for. */
     private static final String OTHER_PURPOSE = "INVOICE_PDF";
@@ -54,16 +53,15 @@ class StoredFileRepoIntegrationTest {
      */
     @Test
     void saveInItsTenantScopeRoundTrips() {
-        byte[] sha256 = digest();
-        UUID id = saved(sha256);
+        UUID id = saved();
 
         StoredFile found = read(id);
 
         assertThat(found.getBusinessId()).isEqualTo(BUSINESS_ID);
         assertThat(found.getPurpose()).isEqualTo(PURPOSE);
         assertThat(found.getContentType()).isEqualTo(CONTENT_TYPE_PNG);
-        assertThat(found.getSizeBytes()).isEqualTo(SIZE_BYTES);
-        assertThat(found.getSha256()).isEqualTo(sha256);
+        assertThat(found.getSizeBytes()).isEqualTo(CONTENT.length);
+        assertThat(found.getSha256()).isEqualTo(Sha256.digest(CONTENT));
         assertThat(found.getCreatedBy()).isEqualTo(STORED_BY);
         assertThat(found.getCreatedAt()).isEqualTo(NOW);
         assertThat(found.getDeletedAt()).isNull();
@@ -76,7 +74,7 @@ class StoredFileRepoIntegrationTest {
      */
     @Test
     void markDeletedMarksOnce() {
-        UUID id = saved(digest());
+        UUID id = saved();
 
         int first = markDeleted(id, NOW, PURPOSE.name());
         int second = markDeleted(id, LATER, PURPOSE.name());
@@ -91,7 +89,7 @@ class StoredFileRepoIntegrationTest {
      */
     @Test
     void markDeletedSkipsOtherPurposesFilesAndBusinesses() {
-        UUID id = saved(digest());
+        UUID id = saved();
         UUID otherBusiness = Ids.newId();
 
         assertThat(markDeleted(id, NOW, OTHER_PURPOSE)).isEqualTo(NO_ROWS_CHANGED);
@@ -102,15 +100,14 @@ class StoredFileRepoIntegrationTest {
     }
 
     /**
-     * Saves a logo of {@code BUSINESS_ID} with {@code sha256}, in the business's scope.
+     * Saves a logo of {@code BUSINESS_ID} holding {@code CONTENT}, in the business's scope.
      *
-     * @param sha256 the digest
      * @return the file's ID
      */
-    private UUID saved(byte[] sha256) {
+    private UUID saved() {
         UUID id = Ids.newId();
-        moduleDatabase.inTransaction(tenant, () -> storedFileRepo.save(
-                new StoredFile(id, NOW, STORED_BY, BUSINESS_ID, PURPOSE, CONTENT_TYPE_PNG, SIZE_BYTES, sha256)));
+        StoredFile storedFile = new StoredFile(fileRecord(id, CONTENT_TYPE_PNG, CONTENT), NOW);
+        moduleDatabase.inTransaction(tenant, () -> storedFileRepo.save(storedFile));
         return id;
     }
 
@@ -134,16 +131,5 @@ class StoredFileRepoIntegrationTest {
      */
     private StoredFile read(UUID id) {
         return moduleDatabase.inTransaction(() -> storedFileRepo.findById(id)).orElseThrow();
-    }
-
-    /**
-     * Returns a full-length digest.
-     *
-     * @return the digest
-     */
-    private static byte[] digest() {
-        byte[] sha256 = new byte[SHA_256_BYTES];
-        Arrays.fill(sha256, DIGEST_BYTE);
-        return sha256;
     }
 }

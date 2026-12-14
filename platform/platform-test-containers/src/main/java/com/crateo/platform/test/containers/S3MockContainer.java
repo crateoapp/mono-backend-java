@@ -22,7 +22,7 @@ public class S3MockContainer extends GenericContainer<S3MockContainer> {
     public S3MockContainer() {
         super(DockerImageName.parse(S3MOCK_IMAGE));
         addExposedPort(S3MOCK_PORT);
-        waitingFor(Wait.forLogMessage(S3MOCK_STARTED_LOG, ONCE));
+        setWaitStrategy(Wait.forLogMessage(S3MOCK_STARTED_LOG, ONCE));
     }
 
     /**
