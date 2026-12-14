@@ -64,6 +64,8 @@ public final class PersistenceConstants {
     public static final String COLUMN_CREATED_BY = "created_by";
     public static final String COLUMN_CREATED_AT = "created_at";
     public static final String COLUMN_UPDATED_AT = "updated_at";
+    /** The user who last changed the row, so every update is attributable. */
+    public static final String COLUMN_UPDATED_BY = "updated_by";
     /** The optimistic-lock column, mapped by {@code @Version}. */
     public static final String COLUMN_VERSION = "version";
     /** Length of a {@code VARCHAR(64)} column holding an enum's name, e.g. a status or a type. */
@@ -96,6 +98,8 @@ public final class PersistenceConstants {
     public static final String FIELD_NOW = "now";
     public static final String FIELD_PAGE_REQUEST = "pageRequest";
     public static final String FIELD_ID_OF = "idOf";
+    public static final String FIELD_VERSION = "version";
+    public static final String FIELD_UPDATED_BY = "updatedBy";
 
     /**
      * Not instantiable.

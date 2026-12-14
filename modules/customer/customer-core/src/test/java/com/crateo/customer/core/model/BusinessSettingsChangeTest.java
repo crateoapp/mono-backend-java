@@ -4,12 +4,12 @@ import static com.crateo.customer.core.CustomerTestFixtures.SETTINGS;
 import static com.crateo.customer.core.CustomerTestFixtures.VERSION;
 import static com.crateo.customer.core.CustomerTestFixtures.assertValidationFailure;
 import static com.crateo.customer.core.constant.BusinessConstants.FIELD_SETTINGS;
-import static com.crateo.customer.core.constant.BusinessConstants.FIELD_UPDATED_BY;
-import static com.crateo.customer.core.constant.BusinessConstants.FIELD_VERSION;
 import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.MSG_AT_LEAST;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_UPDATED_BY;
+import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_VERSION;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.platform.contracts.id.Ids;

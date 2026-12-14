@@ -12,7 +12,6 @@ import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_NAME;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_POSTAL_CODE;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_REGION;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_TIN;
-import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_UPDATED_BY;
 import static com.crateo.customer.core.constant.BusinessConstants.COLUMN_VAT_REGISTERED;
 import static com.crateo.customer.core.constant.BusinessConstants.COUNTRY_CODE_LENGTH;
 import static com.crateo.customer.core.constant.BusinessConstants.CURRENCY_CODE_LENGTH;
@@ -33,6 +32,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_C
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
+import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;

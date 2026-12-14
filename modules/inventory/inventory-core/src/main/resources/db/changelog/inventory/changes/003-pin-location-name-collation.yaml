@@ -1,0 +1,32 @@
+# Pins location.name to utf8mb4_0900_ai_ci, so its unique index ignores case and accents ("AB Cd" = "AB CD",
+# "Café" = "Cafe") whatever collation the schema was created with; inventory-001 only inherited the schema's default.
+# Runs only where the column has another collation: a schema created as infra/mysql/init does is marked ran without
+# touching the table. Where it runs, MySQL rebuilds the table and its unique index (a few rows per business), and
+# fails rather than change anything if existing names already collide under the new collation.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-003-pin-location-name-collation
+      author: crateo
+      comment: >-
+        Rollback returns the column to the table's default collation; no data is lost either way.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - sqlCheck:
+            expectedResult: 0
+            sql: >-
+              SELECT COUNT(*) FROM information_schema.COLUMNS
+              WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'location' AND COLUMN_NAME = 'name'
+              AND COLLATION_NAME = 'utf8mb4_0900_ai_ci'
+      changes:
+        - sql:
+            sql: >-
+              ALTER TABLE location
+              MODIFY COLUMN name VARCHAR(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL
+              COMMENT 'unique per business, ignoring case and accents (column collation utf8mb4_0900_ai_ci)'
+      rollback:
+        - sql:
+            sql: >-
+              ALTER TABLE location
+              MODIFY COLUMN name VARCHAR(100) NOT NULL
+              COMMENT 'unique per business, ignoring case and accents (schema collation utf8mb4_0900_ai_ci)'

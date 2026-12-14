@@ -32,7 +32,6 @@ public final class BusinessConstants {
     public static final String COLUMN_REGION = "region";
     public static final String COLUMN_POSTAL_CODE = "postal_code";
     public static final String COLUMN_COUNTRY_CODE = "country_code";
-    public static final String COLUMN_UPDATED_BY = "updated_by";
     public static final String COLUMN_LOGO_FILE_ID = "logo_file_id";
 
     /* ---------- Profile limits ---------- */
@@ -60,8 +59,6 @@ public final class BusinessConstants {
     public static final Set<String> ISO_COUNTRY_CODES = Set.of(Locale.getISOCountries());
 
     /* ---------- Field names ---------- */
-    public static final String FIELD_VERSION = "version";
-    public static final String FIELD_UPDATED_BY = "updatedBy";
     public static final String FIELD_SETTINGS = "settings";
 
     /* ---------- Messages ---------- */

@@ -79,14 +79,39 @@ class LocalInventoryCommandApiContextTest {
     @Test
     @SuppressWarnings("DataFlowIssue")
     void serviceRejectsNullCommand() {
-        new ApplicationContextRunner()
+        serviceRunner().run(context -> {
+            LocationService locationService = context.getBean(LocationService.class);
+            assertThatThrownBy(() -> locationService.createDefault(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code LocationServiceImpl}'s {@code create}, {@code list}, {@code update} and {@code changeStatus}
+     * reject a {@code null} argument through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void serviceRejectsNullLocationArguments() {
+        serviceRunner().run(context -> {
+            LocationService locationService = context.getBean(LocationService.class);
+            assertThatThrownBy(() -> locationService.create(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> locationService.list(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> locationService.update(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> locationService.changeStatus(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Builds a runner with method validation and a {@code LocationServiceImpl} over mocks.
+     *
+     * @return the runner
+     */
+    private static ApplicationContextRunner serviceRunner() {
+        return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(LocationServiceImpl.class,
-                        () -> new LocationServiceImpl(CLOCK, mock(LocationRepo.class), mock(CommandIdempotency.class)))
-                .run(context -> {
-                    LocationService locationService = context.getBean(LocationService.class);
-                    assertThatThrownBy(() -> locationService.createDefault(null))
-                            .isInstanceOf(ConstraintViolationException.class);
-                });
+                        () -> new LocationServiceImpl(CLOCK, mock(LocationRepo.class), mock(CommandIdempotency.class)));
     }
 }
