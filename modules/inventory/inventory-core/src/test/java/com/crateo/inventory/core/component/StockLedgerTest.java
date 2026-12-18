@@ -15,6 +15,7 @@ import static com.crateo.inventory.core.constant.stock.StockConstants.UX_STOCK_M
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -98,16 +99,37 @@ class StockLedgerTest {
     void createsAMissingBalance() {
         PostingRequest request = postingRequest(draft(PRODUCT_ID, QTY));
         when(stockBalanceRepo.lockAt(request.locationId(), List.of(PRODUCT_ID))).thenReturn(List.of());
-        when(stockBalanceRepo.save(any(StockBalance.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(stockBalanceRepo.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         post(request);
 
-        ArgumentCaptor<StockBalance> created = ArgumentCaptor.forClass(StockBalance.class);
-        verify(stockBalanceRepo).save(created.capture());
-        assertThat(created.getValue().getLocationId()).isEqualTo(request.locationId());
-        assertThat(created.getValue().getProductId()).isEqualTo(PRODUCT_ID);
-        assertThat(created.getValue().getOnHand()).isEqualTo(QTY);
+        ArgumentCaptor<List<StockBalance>> created = ArgumentCaptor.captor();
+        verify(stockBalanceRepo).saveAll(created.capture());
+        assertThat(created.getValue()).singleElement().satisfies(balance -> {
+            assertThat(balance.getLocationId()).isEqualTo(request.locationId());
+            assertThat(balance.getProductId()).isEqualTo(PRODUCT_ID);
+            assertThat(balance.getOnHand()).isEqualTo(QTY);
+        });
         assertThat(savedMovements().getFirst().getBalanceAfter()).isEqualTo(QTY);
+    }
+
+    /**
+     * Verifies every missing balance is created in one {@code saveAll} call, so Hibernate can batch the inserts.
+     */
+    @Test
+    void createsAllMissingBalancesInOneSave() {
+        PostingRequest request = postingRequest(draft(PRODUCT_ID, QTY), draft(OTHER_PRODUCT_ID, QTY));
+        when(stockBalanceRepo.lockAt(request.locationId(), List.of(PRODUCT_ID, OTHER_PRODUCT_ID)))
+                .thenReturn(List.of());
+        when(stockBalanceRepo.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<StoredMovement> posted = post(request);
+
+        ArgumentCaptor<List<StockBalance>> created = ArgumentCaptor.captor();
+        verify(stockBalanceRepo).saveAll(created.capture());
+        assertThat(created.getValue()).extracting(StockBalance::getProductId)
+                .containsExactly(PRODUCT_ID, OTHER_PRODUCT_ID);
+        assertThat(posted).extracting(StoredMovement::balanceAfter).containsExactly(QTY, QTY);
     }
 
     /**
@@ -151,7 +173,7 @@ class StockLedgerTest {
         PostingRequest request = postingRequest(draft(PRODUCT_ID, QTY), draft(OTHER_PRODUCT_ID, QTY));
         when(stockBalanceRepo.lockAt(request.locationId(), List.of(PRODUCT_ID, OTHER_PRODUCT_ID)))
                 .thenReturn(List.of(balance(request.locationId(), PRODUCT_ID, ON_HAND)));
-        when(stockBalanceRepo.save(any(StockBalance.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(stockBalanceRepo.saveAll(anyList())).thenAnswer(invocation -> invocation.getArgument(0));
 
         List<StoredMovement> posted = post(request);
 

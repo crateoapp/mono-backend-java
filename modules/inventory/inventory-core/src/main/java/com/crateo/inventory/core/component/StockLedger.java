@@ -121,10 +121,12 @@ public class StockLedger {
         List<UUID> productIds = request.drafts().stream().map(MovementDraft::productId).toList();
         Map<UUID, StockBalance> balances = stockBalanceRepo.lockAt(request.locationId(), productIds).stream()
                 .collect(Collectors.toMap(StockBalance::getProductId, Function.identity()));
-        productIds.stream()
+        List<StockBalance> missingBalances = productIds.stream()
                 .filter(productId -> !balances.containsKey(productId))
-                .forEach(productId -> balances.put(productId, stockBalanceRepo.save(
-                        new StockBalance(Ids.newId(), businessId, request.locationId(), productId))));
+                .map(productId -> new StockBalance(Ids.newId(), businessId, request.locationId(), productId))
+                .toList();
+        stockBalanceRepo.saveAll(missingBalances)
+                .forEach(balance -> balances.put(balance.getProductId(), balance));
         return balances;
     }
 
