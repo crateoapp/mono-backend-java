@@ -134,7 +134,8 @@ class StockTransferRepoIntegrationTest {
      */
     @Test
     void locksATransferWithItsLines() {
-        StockTransfer saved = save(transfer(businessId, fromId, toId, newLine(productId), newLine(Ids.newId())));
+        UUID otherProductId = StockRows.saveProduct(moduleDatabase, businessId);
+        StockTransfer saved = save(transfer(businessId, fromId, toId, newLine(productId), newLine(otherProductId)));
 
         Optional<StockTransfer> locked = moduleDatabase.inTransaction(TenantId.of(businessId),
                 () -> stockTransferRepo.findWithLinesForUpdate(saved.getId()));
@@ -173,7 +174,8 @@ class StockTransferRepoIntegrationTest {
     @Test
     void aProductIsOnOneLineOnly() {
         NewTransferLine line = newLine(productId);
-        StockTransfer duplicated = transfer(businessId, fromId, toId, line, line);
+        StockTransfer duplicated = transfer(businessId, fromId, toId, line);
+        duplicated.addLine(Ids.newId(), line);
 
         Throwable thrown = catchThrowable(() -> save(duplicated));
 
