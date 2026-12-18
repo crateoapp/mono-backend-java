@@ -4,10 +4,14 @@ import static com.crateo.inventory.core.StockTestFixtures.ON_HAND;
 import static com.crateo.inventory.core.StockTestFixtures.QTY;
 import static com.crateo.inventory.core.StockTestFixtures.draft;
 import static com.crateo.inventory.core.StockTestFixtures.movement;
+import static com.crateo.inventory.core.StockTestFixtures.UNIT_COST;
 import static com.crateo.inventory.core.StockTestFixtures.postingRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.inventory.core.model.stock.MovementDraft;
+import com.crateo.inventory.core.model.stock.MovementSource;
 import com.crateo.inventory.core.model.stock.StoredBalance;
 import com.crateo.inventory.core.model.stock.StoredMovement;
 import com.crateo.platform.contracts.id.Ids;
@@ -47,8 +51,8 @@ class StockResTest {
 
         assertThat(response).isEqualTo(new MovementRes(stored.id(), stored.locationId(), stored.productId(),
                 stored.type(), stored.qtyBase(), stored.enteredUnitId(), stored.enteredQty(), stored.unitCost(),
-                stored.reason(), stored.reversesId(), stored.balanceAfter(), stored.createdBy(),
-                stored.createdAt()));
+                stored.reason(), stored.reversesId(), stored.sourceType(), stored.sourceId(), stored.balanceAfter(),
+                stored.createdBy(), stored.createdAt()));
     }
 
     /**
@@ -64,6 +68,23 @@ class StockResTest {
         assertThat(response.id()).isEqualTo(stored.id());
         assertThat(response.qtyBase()).isEqualTo(stored.qtyBase());
         assertThat(response.balanceAfter()).isEqualTo(stored.balanceAfter());
+    }
+
+    /**
+     * Verifies the body carries the document the movement came from.
+     */
+    @Test
+    void movementBodyWithSource() {
+        UUID transferId = Ids.newId();
+        MovementDraft draft = new MovementDraft(PRODUCT_ID, MovementType.TRANSFER_OUT, -ON_HAND, Ids.newId(), -ON_HAND,
+                UNIT_COST, null, null, new MovementSource(SourceType.TRANSFER, transferId));
+        StoredMovement stored =
+                StoredMovement.from(movement(Ids.newId(), postingRequest(LOCATION_ID, draft), draft, ON_HAND));
+
+        MovementRes response = MovementRes.from(stored, false);
+
+        assertThat(response.sourceType()).isEqualTo(SourceType.TRANSFER);
+        assertThat(response.sourceId()).isEqualTo(transferId);
     }
 
     /**

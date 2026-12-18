@@ -1,0 +1,37 @@
+# Creates stock_transfer_line: one product on a transfer, with what was sent, the cost it travels at and what arrived.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-012-create-stock-transfer-line
+      author: crateo
+      comment: >-
+        Rollback drops the table and every line in it; the movements they posted stay in stock_movement.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: stock_transfer_line
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE stock_transfer_line (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              transfer_id BINARY(16) NOT NULL,
+              product_id BINARY(16) NOT NULL,
+              entered_unit_id BINARY(16) NOT NULL COMMENT 'the unit the quantity was entered in',
+              entered_qty BIGINT NOT NULL COMMENT 'quantity sent, in entered_unit_id',
+              qty_base_sent BIGINT NOT NULL COMMENT 'base units sent',
+              qty_base_received BIGINT NULL COMMENT 'base units that arrived; null while in transit',
+              unit_cost DECIMAL(18,4) NOT NULL COMMENT 'kobo per base unit the line travels at',
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_stock_transfer_line_product (transfer_id, product_id),
+              CONSTRAINT fk_stock_transfer_line_transfer FOREIGN KEY (transfer_id) REFERENCES stock_transfer (id),
+              CONSTRAINT fk_stock_transfer_line_product FOREIGN KEY (product_id) REFERENCES product (id),
+              CONSTRAINT ck_stock_transfer_line_sent CHECK (entered_qty > 0 AND qty_base_sent > 0),
+              CONSTRAINT ck_stock_transfer_line_received
+              CHECK (qty_base_received IS NULL OR (qty_base_received >= 0 AND qty_base_received <= qty_base_sent))
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: stock_transfer_line

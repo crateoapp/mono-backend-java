@@ -17,6 +17,7 @@ import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.platform.contracts.id.Ids;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -43,6 +44,21 @@ class MovementDraftTest {
 
         assertThat(plain.reason()).isNull();
         assertThat(full.reversesId()).isNotNull();
+    }
+
+    /**
+     * Verifies the draft built without a source has none, and one built with a source keeps it.
+     */
+    @Test
+    void sourceIsOptional() {
+        MovementSource source = new MovementSource(SourceType.TRANSFER, Ids.newId());
+        MovementDraft without = new MovementDraft(PRODUCT_ID, MovementType.OPENING, QTY, UNIT_ID, QTY, UNIT_COST, null,
+                null);
+        MovementDraft with = new MovementDraft(PRODUCT_ID, MovementType.TRANSFER_IN, QTY, UNIT_ID, QTY, UNIT_COST,
+                null, null, source);
+
+        assertThat(without.source()).isNull();
+        assertThat(with.source()).isEqualTo(source);
     }
 
     /**

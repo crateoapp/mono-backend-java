@@ -1,0 +1,27 @@
+# Adds the source document link to stock_movement (PRD M4 AC 1 and 8): which transfer (later: purchase order,
+# invoice) a movement came from. Both columns are nullable, so the add is an instant, non-locking ALTER in MySQL 8.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-010-add-stock-movement-source
+      author: crateo
+      comment: >-
+        Rollback drops source_type and source_id and the links stored in them; the links cannot be restored from the
+        rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - columnExists:
+                tableName: stock_movement
+                columnName: source_type
+      changes:
+        - sql:
+            sql: >-
+              ALTER TABLE stock_movement
+              ADD COLUMN source_type VARCHAR(64) NULL COMMENT 'SourceType name of the document the movement came from',
+              ADD COLUMN source_id BINARY(16) NULL COMMENT 'the document the movement came from; no foreign key',
+              ALGORITHM = INSTANT
+      rollback:
+        - sql:
+            sql: >-
+              ALTER TABLE stock_movement DROP COLUMN source_type, DROP COLUMN source_id

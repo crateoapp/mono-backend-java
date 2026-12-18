@@ -16,5 +16,11 @@ public enum MovementType {
     WRITE_OFF,
 
     /** Undoes an adjustment or a write-off. */
-    REVERSAL
+    REVERSAL,
+
+    /** Stock sent to another location; it is in transit until that location receives it. */
+    TRANSFER_OUT,
+
+    /** Stock received from another location. */
+    TRANSFER_IN
 }

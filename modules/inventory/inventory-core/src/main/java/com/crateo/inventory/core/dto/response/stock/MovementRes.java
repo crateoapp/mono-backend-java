@@ -1,6 +1,7 @@
 package com.crateo.inventory.core.dto.response.stock;
 
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.inventory.core.model.stock.StoredMovement;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -22,6 +23,8 @@ import org.jspecify.annotations.Nullable;
  * @param unitCost      the value of one base unit, in kobo, or {@code null} when hidden
  * @param reason        why, or {@code null} when none was given
  * @param reversesId    the movement it reverses, or {@code null}
+ * @param sourceType    the kind of document it came from, e.g. a transfer, or {@code null}
+ * @param sourceId      the document it came from, or {@code null}
  * @param balanceAfter  the on-hand at the location right after it, in base units
  * @param createdBy     the user who posted it
  * @param createdAt     when it was posted
@@ -37,6 +40,8 @@ public record MovementRes(
         @Nullable BigDecimal unitCost,
         @Nullable String reason,
         @Nullable UUID reversesId,
+        @Nullable SourceType sourceType,
+        @Nullable UUID sourceId,
         long balanceAfter,
         @NonNull UUID createdBy,
         @NonNull Instant createdAt
@@ -52,6 +57,7 @@ public record MovementRes(
     public static @NonNull MovementRes from(@NonNull StoredMovement stored, boolean showCost) {
         return new MovementRes(stored.id(), stored.locationId(), stored.productId(), stored.type(), stored.qtyBase(),
                 stored.enteredUnitId(), stored.enteredQty(), showCost ? stored.unitCost() : null, stored.reason(),
-                stored.reversesId(), stored.balanceAfter(), stored.createdBy(), stored.createdAt());
+                stored.reversesId(), stored.sourceType(), stored.sourceId(), stored.balanceAfter(), stored.createdBy(),
+                stored.createdAt());
     }
 }

@@ -32,6 +32,8 @@ public final class StockConstants {
     public static final String COLUMN_UNIT_COST = "unit_cost";
     public static final String COLUMN_REASON = "reason";
     public static final String COLUMN_REVERSES_ID = "reverses_id";
+    public static final String COLUMN_SOURCE_TYPE = "source_type";
+    public static final String COLUMN_SOURCE_ID = "source_id";
     public static final String COLUMN_BALANCE_AFTER = "balance_after";
     public static final String COLUMN_IDEMPOTENCY_KEY = "idempotency_key";
     /** Unique index refusing a second balance for a product at a location. */
@@ -48,6 +50,8 @@ public final class StockConstants {
     public static final String FIELD_DRAFT = "draft";
     public static final String FIELD_REQUEST = "request";
     public static final String FIELD_ON_HAND = "onHand";
+    public static final String FIELD_SOURCE_TYPE = "sourceType";
+    public static final String FIELD_SOURCE_ID = "sourceId";
 
     /* ---------- Messages (String.format) ---------- */
     /** Detail of the {@code COMMON_NOT_FOUND} error for a location that is missing or inactive. */
