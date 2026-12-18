@@ -193,6 +193,27 @@ class ProductRepoIntegrationTest {
     }
 
     /**
+     * Verifies {@code findWithUnitsForUpdate} returns each asked product of the business once, ordered by ID, with its
+     * units loaded, and none of another business's.
+     */
+    @Test
+    void findWithUnitsForUpdateLocksEachProductWithItsUnits() {
+        UUID first = Ids.newId();
+        UUID second = Ids.newId();
+        UUID other = Ids.newId();
+        save(businessId, product(first, businessId, details(SKU_A, null, null), baseUnit(), packUnit()));
+        save(businessId, product(second, businessId, details(SKU_B, null, null), baseUnit(), packUnit()));
+        save(otherBusinessId, product(other, otherBusinessId, details(SKU_A, null, null), baseUnit()));
+
+        List<Product> found = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> productRepo.findWithUnitsForUpdate(List.of(second, first, other)));
+
+        assertThat(found).extracting(Product::getId).containsExactlyElementsOf(List.of(first, second).stream()
+                .sorted().toList());
+        assertThat(found).allSatisfy(product -> assertThat(product.getUnits()).hasSize(TWO_UNITS));
+    }
+
+    /**
      * Verifies a business can't have two products whose SKUs differ only in case, MySQL naming
      * {@code UX_PRODUCT_BUSINESS_SKU} as the service expects, while another business may use the SKU.
      */

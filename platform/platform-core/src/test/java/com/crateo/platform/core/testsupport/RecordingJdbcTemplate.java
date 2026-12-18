@@ -35,6 +35,21 @@ public final class RecordingJdbcTemplate extends JdbcTemplate {
     }
 
     /**
+     * Records each row of the batch as one update, then throws the configured failure, if any.
+     *
+     * @param sql       the statement
+     * @param batchArgs the arguments of each row
+     * @return one affected row per batch row
+     */
+    @Override
+    public int[] batchUpdate(String sql, List<? extends Object[]> batchArgs) {
+        batchArgs.forEach(args -> update(sql, args));
+        int[] affected = new int[batchArgs.size()];
+        Arrays.fill(affected, 1);
+        return affected;
+    }
+
+    /**
      * Makes every later {@code update} throw {@code exception}, as the database would.
      *
      * @param exception the exception to throw

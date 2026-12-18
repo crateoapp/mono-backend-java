@@ -1,0 +1,37 @@
+# Creates stock_balance: the on-hand and reserved quantity, in base units, of one product at one location (PRD M4).
+# It changes only together with a stock_movement, in one transaction that holds the row's lock (SELECT ... FOR UPDATE).
+databaseChangeLog:
+  - changeSet:
+      id: inventory-008-create-stock-balance
+      author: crateo
+      comment: >-
+        Rollback drops the table and every balance in it; balances can be rebuilt from stock_movement while that table
+        exists, never from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: stock_balance
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE stock_balance (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              location_id BINARY(16) NOT NULL,
+              product_id BINARY(16) NOT NULL,
+              on_hand BIGINT NOT NULL COMMENT 'base units; never negative',
+              reserved BIGINT NOT NULL DEFAULT 0 COMMENT 'base units held for open orders; 0 until sales orders exist',
+              version BIGINT NOT NULL,
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_stock_balance_location_product (business_id, location_id, product_id),
+              KEY ix_stock_balance_product (business_id, product_id),
+              CONSTRAINT fk_stock_balance_location FOREIGN KEY (location_id) REFERENCES location (id),
+              CONSTRAINT fk_stock_balance_product FOREIGN KEY (product_id) REFERENCES product (id),
+              CONSTRAINT ck_stock_balance_on_hand CHECK (on_hand >= 0),
+              CONSTRAINT ck_stock_balance_reserved CHECK (reserved >= 0)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: stock_balance

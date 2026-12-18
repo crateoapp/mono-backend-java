@@ -30,3 +30,9 @@ databaseChangeLog:
   - include:
       file: changes/007-create-product-price-change.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/008-create-stock-balance.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/009-create-stock-movement.yaml
+      relativeToChangelogFile: true

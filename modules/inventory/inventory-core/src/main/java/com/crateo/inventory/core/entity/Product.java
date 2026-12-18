@@ -9,6 +9,7 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN
 import static com.crateo.inventory.core.constant.product.ProductConstants.COLUMN_VAT_CLASS;
 import static com.crateo.inventory.core.constant.product.ProductConstants.COST_PRECISION;
 import static com.crateo.inventory.core.constant.product.ProductConstants.COST_SCALE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_AVG_COST;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_COST_PRICE;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_DETAILS;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_UNIT_ID;
@@ -239,6 +240,23 @@ public class Product extends AssignedIdEntity {
         Guards.requireAtLeast(costPrice, MIN_AMOUNT, FIELD_COST_PRICE);
         touch(updatedBy, now);
         this.avgCost = costOf(costPrice);
+    }
+
+    /**
+     * Sets the weighted average cost of one base unit, after stock was counted in at a cost; the version moves on when
+     * the change is flushed.
+     *
+     * @param avgCost   the new average, in kobo, rounded to the scale of {@code avg_cost} with banker's rounding
+     * @param updatedBy the user whose stock count changed it
+     * @param now       the change time
+     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when an
+     *                                                             argument is null or {@code avgCost} is negative
+     */
+    public void changeAverageCost(@NotNull BigDecimal avgCost, @NotNull UUID updatedBy, @NotNull Instant now) {
+        Guards.requireNonNull(avgCost, FIELD_AVG_COST);
+        Guards.requireAtLeast(avgCost.signum(), MIN_AMOUNT, FIELD_AVG_COST);
+        touch(updatedBy, now);
+        this.avgCost = avgCost.setScale(COST_SCALE, RoundingMode.HALF_EVEN);
     }
 
     /**

@@ -21,11 +21,15 @@ import com.crateo.platform.core.tenant.TenantContext;
 import com.crateo.platform.core.retention.AbstractRetainedRecords;
 import com.crateo.platform.core.retention.RetainedTable;
 import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import javax.sql.DataSource;
 import org.apache.commons.lang3.StringUtils;
 import org.slf4j.Logger;
@@ -89,14 +93,61 @@ public class OutboxWriter extends AbstractRetainedRecords {
     public UUID write(@NotNull DomainEvent event, @Min(MIN_AGGREGATE_VERSION) long aggregateVersion) {
         requireFitsColumns(event);
         ModuleTransactions.requireActive(module(), dataSource());
+        OutboxRow row = rowOf(event, aggregateVersion);
+        outboxEventRepository.insert(row.topic(), row.envelope(), row.payloadJson());
+        logWritten(row, event);
+        return row.envelope().eventId();
+    }
+
+    /**
+     * Writes {@code events} to the outbox in one batch, in order, with the checks and envelope of {@code write}: each
+     * event's fields must fit their columns, a transaction of this module must be active, and the rows commit or roll
+     * back together with the caller's transaction. One round trip instead of one per event.
+     *
+     * @param events the events with their aggregates' versions, at least one
+     * @return the new events' {@code eventId}s, in the order of {@code events}
+     * @throws ConstraintViolationException when {@code events} is null or empty, or has a null item
+     * @throws CrateoException              with {@code COMMON_VALIDATION_FAILED} when a field of an event is blank or
+     *                                      longer than its column
+     * @throws IllegalStateException        when no transaction of this module is active, or no tenant is set
+     */
+    public List<UUID> writeAll(@NotEmpty List<@NotNull @Valid VersionedEvent> events) {
+        events.forEach(versioned -> requireFitsColumns(versioned.event()));
+        ModuleTransactions.requireActive(module(), dataSource());
+        List<OutboxRow> rows = events.stream()
+                .map(versioned -> rowOf(versioned.event(), versioned.aggregateVersion()))
+                .toList();
+        outboxEventRepository.insertAll(rows);
+        IntStream.range(0, rows.size()).forEach(index -> logWritten(rows.get(index), events.get(index).event()));
+        return rows.stream().map(row -> row.envelope().eventId()).toList();
+    }
+
+    /**
+     * Wraps {@code event} in an {@code EventEnvelope} (fresh UUIDv7 {@code eventId}, the current tenant as
+     * {@code businessId}, {@code occurredAt} from the clock, the current actor and trace ID when present) and
+     * serialises it.
+     *
+     * @param event            the event
+     * @param aggregateVersion the aggregate's version after the change
+     * @return the row to insert
+     */
+    private OutboxRow rowOf(DomainEvent event, long aggregateVersion) {
         EventEnvelope<DomainEvent> envelope = EventEnvelope.wrap(event, TenantContext.current(), aggregateVersion,
                 clock.instant(), actorUserId().orElse(null), traceId().orElse(null));
-        outboxEventRepository.insert(event.topic(), envelope, jsonMapper.writeValueAsString(envelope));
+        return new OutboxRow(event.topic(), envelope, jsonMapper.writeValueAsString(envelope));
+    }
+
+    /**
+     * Logs a written row at {@code DEBUG}.
+     *
+     * @param row   the row
+     * @param event the event it holds
+     */
+    private void logWritten(OutboxRow row, DomainEvent event) {
         log.atDebug().setMessage("Wrote event {} ({}) for topic {} in {}")
-                .addArgument(envelope::eventId).addArgument(event::eventType).addArgument(event::topic)
-                .addArgument(this::module)
+                .addArgument(() -> row.envelope().eventId()).addArgument(event::eventType)
+                .addArgument(event::topic).addArgument(this::module)
                 .log();
-        return envelope.eventId();
     }
 
     /**

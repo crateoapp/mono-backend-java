@@ -8,6 +8,8 @@ import com.crateo.inventory.core.entity.Location;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductPriceChange;
 import com.crateo.inventory.core.entity.ProductUnit;
+import com.crateo.inventory.core.entity.StockBalance;
+import com.crateo.inventory.core.entity.StockMovement;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 
@@ -17,8 +19,9 @@ import java.util.List;
  */
 final class InventoryDatabase {
 
-    private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(ProductPriceChange.class,
-            ProductUnit.class, Product.class, Category.class, Location.class);
+    private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(StockMovement.class,
+            StockBalance.class, ProductPriceChange.class, ProductUnit.class, Product.class, Category.class,
+            Location.class);
 
     private static final ModuleDatabase INSTANCE =
             ModuleDatabase.start(INVENTORY_MODULE, INVENTORY_CORE_PACKAGE, ENTITIES_CHILDREN_FIRST);
