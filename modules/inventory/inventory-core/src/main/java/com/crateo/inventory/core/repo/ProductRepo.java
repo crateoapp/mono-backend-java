@@ -1,12 +1,14 @@
 package com.crateo.inventory.core.repo;
 
 import com.crateo.inventory.core.entity.Product;
+import jakarta.persistence.LockModeType;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -38,4 +40,18 @@ public interface ProductRepo extends JpaRepository<Product, UUID>, JpaSpecificat
                 p.id IN :ids
         """)
     List<Product> findWithUnits(@Param("ids") Collection<UUID> ids);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            SELECT
+                p
+            FROM
+                Product p
+                LEFT JOIN FETCH p.units
+            WHERE
+                p.id IN :ids
+            ORDER BY
+                p.id
+        """)
+    List<Product> findWithUnitsForUpdate(@Param("ids") Collection<UUID> ids);
 }

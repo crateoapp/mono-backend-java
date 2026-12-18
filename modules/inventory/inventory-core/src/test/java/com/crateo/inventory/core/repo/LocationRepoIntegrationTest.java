@@ -230,6 +230,26 @@ class LocationRepoIntegrationTest {
     }
 
     /**
+     * Verifies {@code findActiveStatus} says whether this business's location is active, and is empty for an unknown
+     * ID or another business's location.
+     */
+    @Test
+    void findActiveStatusSaysWhetherTheLocationIsActive() {
+        UUID activeId = Ids.newId();
+        UUID inactiveId = Ids.newId();
+        UUID otherId = Ids.newId();
+        save(businessId, location(activeId, businessId, DEFAULT_LOCATION_NAME));
+        save(businessId, location(inactiveId, businessId, SECOND_LOCATION_NAME));
+        save(otherBusinessId, location(otherId, otherBusinessId, DEFAULT_LOCATION_NAME));
+        deactivate(inactiveId);
+
+        assertThat(statusOf(activeId)).contains(true);
+        assertThat(statusOf(inactiveId)).contains(false);
+        assertThat(statusOf(otherId)).isEmpty();
+        assertThat(statusOf(Ids.newId())).isEmpty();
+    }
+
+    /**
      * Verifies {@code findPage} without filters returns only this business's locations, in ID order either way.
      */
     @Test
@@ -365,6 +385,16 @@ class LocationRepoIntegrationTest {
      */
     private Location save(UUID scope, Location location) {
         return moduleDatabase.inTransaction(TenantId.of(scope), () -> locationRepo.saveAndFlush(location));
+    }
+
+    /**
+     * Reads the active flag of {@code locationId} in this business's scope.
+     *
+     * @param locationId the location
+     * @return the flag, or empty when this business has no such location
+     */
+    private Optional<Boolean> statusOf(UUID locationId) {
+        return moduleDatabase.inTransaction(TenantId.of(businessId), () -> locationRepo.findActiveStatus(locationId));
     }
 
     /**

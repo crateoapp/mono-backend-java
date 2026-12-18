@@ -1,0 +1,45 @@
+# Creates stock_movement: the append-only stock ledger (PRD M4). Each row is one signed change of one product's
+# quantity at one location, with the balance it left. Rows are only ever inserted; a mistake is corrected by a
+# reversing movement that points at the original through reverses_id, once.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-009-create-stock-movement
+      author: crateo
+      comment: >-
+        Rollback drops the table and the whole stock history in it; it cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: stock_movement
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE stock_movement (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              location_id BINARY(16) NOT NULL,
+              product_id BINARY(16) NOT NULL,
+              qty_base BIGINT NOT NULL COMMENT 'signed base units; positive adds stock, negative removes it',
+              entered_unit_id BINARY(16) NOT NULL COMMENT 'the unit the quantity was entered in',
+              entered_qty BIGINT NOT NULL COMMENT 'signed quantity in entered_unit_id, as entered',
+              unit_cost DECIMAL(18,4) NOT NULL COMMENT 'kobo per base unit the movement is valued at',
+              type VARCHAR(64) NOT NULL COMMENT 'MovementType name',
+              reason VARCHAR(255) NULL COMMENT 'required for adjustments and write-offs',
+              reverses_id BINARY(16) NULL COMMENT 'the movement this one reverses; at most one reversal each',
+              balance_after BIGINT NOT NULL COMMENT 'on-hand at this location right after this movement',
+              idempotency_key VARCHAR(128) NOT NULL,
+              created_by BINARY(16) NOT NULL COMMENT 'AuthModule app_user id; no cross-schema foreign key',
+              created_at DATETIME(6) NOT NULL,
+              PRIMARY KEY (id),
+              UNIQUE KEY ux_stock_movement_reverses (business_id, reverses_id),
+              KEY ix_stock_movement_history (business_id, product_id, location_id, id),
+              CONSTRAINT fk_stock_movement_location FOREIGN KEY (location_id) REFERENCES location (id),
+              CONSTRAINT fk_stock_movement_product FOREIGN KEY (product_id) REFERENCES product (id),
+              CONSTRAINT ck_stock_movement_qty CHECK (qty_base <> 0),
+              CONSTRAINT ck_stock_movement_balance CHECK (balance_after >= 0)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: stock_movement

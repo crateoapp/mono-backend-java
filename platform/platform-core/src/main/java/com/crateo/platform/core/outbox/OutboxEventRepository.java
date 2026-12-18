@@ -5,9 +5,11 @@ import static com.crateo.platform.core.outbox.OutboxConstants.INSERT_OUTBOX_EVEN
 import com.crateo.platform.contracts.event.EventEnvelope;
 import com.crateo.platform.core.persistence.UuidBytes;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -42,14 +44,36 @@ final class OutboxEventRepository {
      * @param payloadJson the envelope as JSON, stored as {@code payload}
      */
     void insert(@NotBlank String topic, @NotNull EventEnvelope<?> envelope, @NotBlank String payloadJson) {
-        jdbc.update(INSERT_OUTBOX_EVENT_SQL,
+        jdbc.update(INSERT_OUTBOX_EVENT_SQL, columnsOf(new OutboxRow(topic, envelope, payloadJson)));
+    }
+
+    /**
+     * Inserts {@code rows} in one JDBC batch, which the driver sends as multi-row statements when the URL sets
+     * {@code rewriteBatchedStatements=true}. Stored as {@code insert} stores one.
+     *
+     * @param rows the rows, at least one
+     */
+    void insertAll(@NotEmpty List<OutboxRow> rows) {
+        jdbc.batchUpdate(INSERT_OUTBOX_EVENT_SQL, rows.stream().map(OutboxEventRepository::columnsOf).toList());
+    }
+
+    /**
+     * Returns the statement arguments of {@code row}, in the order of the columns.
+     *
+     * @param row the row
+     * @return the arguments
+     */
+    private static Object[] columnsOf(OutboxRow row) {
+        EventEnvelope<?> envelope = row.envelope();
+        return new Object[] {
                 UuidBytes.toBytes(envelope.eventId()),
                 UuidBytes.toBytes(envelope.businessId()),
                 envelope.aggregateType(),
                 envelope.aggregateId(),
                 envelope.eventType(),
-                topic,
-                payloadJson,
-                LocalDateTime.ofInstant(envelope.occurredAt(), ZoneOffset.UTC));
+                row.topic(),
+                row.payloadJson(),
+                LocalDateTime.ofInstant(envelope.occurredAt(), ZoneOffset.UTC)
+        };
     }
 }

@@ -190,6 +190,72 @@ class OutboxWriterTest {
     }
 
     /**
+     * Verifies {@code writeAll} inserts one row per event, in order, each with its own aggregate version and a fresh
+     * event ID, and returns the IDs in that order.
+     */
+    @Test
+    void writeAllInsertsOneRowPerEventInOrder() {
+        OutboxWriter outboxWriter = writer(null);
+
+        List<UUID> ids = inTransactionOf(dataSource, () -> TenantContext.callAs(tenant, () -> outboxWriter.writeAll(
+                List.of(new VersionedEvent(event(), AGGREGATE_VERSION), new VersionedEvent(event(),
+                        AGGREGATE_VERSION + 1)))));
+
+        assertThat(ids).hasSize(2).doesNotHaveDuplicates();
+        List<Update> updates = jdbc.updates();
+        assertThat(updates).hasSize(2)
+                .allSatisfy(update -> assertThat(update.sql()).isEqualTo(INSERT_OUTBOX_EVENT_SQL));
+        assertThat((byte[]) updates.getFirst().args().get(EVENT_ID_ARG))
+                .containsExactly(UuidBytes.toBytes(ids.getFirst()));
+        assertThat((byte[]) updates.getLast().args().get(EVENT_ID_ARG))
+                .containsExactly(UuidBytes.toBytes(ids.getLast()));
+        assertThat(envelopeAt(updates.getFirst()).get(AGGREGATE_VERSION_JSON).asLong()).isEqualTo(AGGREGATE_VERSION);
+        assertThat(envelopeAt(updates.getLast()).get(AGGREGATE_VERSION_JSON).asLong())
+                .isEqualTo(AGGREGATE_VERSION + 1);
+    }
+
+    /**
+     * Verifies {@code writeAll} with one event that does not fit its column in the middle is rejected before any
+     * row is inserted, naming the field.
+     */
+    @Test
+    void writeAllRejectsABadEventBeforeInsertingAny() {
+        OutboxWriter outboxWriter = writer(null);
+        StockCounted invalid = new StockCounted(BLANK, EVENT_TYPE, AGGREGATE_TYPE, AGGREGATE_ID, COUNTED);
+        List<VersionedEvent> events = List.of(new VersionedEvent(event(), AGGREGATE_VERSION),
+                new VersionedEvent(invalid, AGGREGATE_VERSION), new VersionedEvent(event(), AGGREGATE_VERSION));
+
+        assertThatThrownBy(() -> inTransactionOf(dataSource,
+                () -> TenantContext.callAs(tenant, () -> outboxWriter.writeAll(events))))
+                .hasMessageContaining(FIELD_TOPIC);
+        assertThat(jdbc.updates()).isEmpty();
+    }
+
+    /**
+     * Verifies {@code writeAll} with no transaction of the module is refused, and nothing is inserted.
+     */
+    @Test
+    void writeAllRefusesWithoutTransaction() {
+        OutboxWriter outboxWriter = writer(null);
+        List<VersionedEvent> events = List.of(new VersionedEvent(event(), AGGREGATE_VERSION));
+
+        expectNoModuleTransaction(() -> TenantContext.runAs(tenant, () -> outboxWriter.writeAll(events)));
+    }
+
+    /**
+     * Verifies {@code writeAll} with no tenant scope is refused, and nothing is inserted.
+     */
+    @Test
+    void writeAllRefusesWithoutTenant() {
+        OutboxWriter outboxWriter = writer(null);
+        List<VersionedEvent> events = List.of(new VersionedEvent(event(), AGGREGATE_VERSION));
+
+        assertThatThrownBy(() -> inTransactionOf(dataSource, () -> outboxWriter.writeAll(events)))
+                .isInstanceOf(IllegalStateException.class);
+        assertThat(jdbc.updates()).isEmpty();
+    }
+
+    /**
      * Verifies a write with no transaction is refused, naming the module, and nothing is inserted.
      */
     @Test
@@ -329,6 +395,16 @@ class OutboxWriterTest {
     private JsonNode storedEnvelope() {
         List<@Nullable Object> args = jdbc.single().args();
         return jsonMapper.readTree((String) args.get(PAYLOAD_ARG));
+    }
+
+    /**
+     * Parses the payload of {@code update}.
+     *
+     * @param update a recorded insert
+     * @return the envelope JSON
+     */
+    private JsonNode envelopeAt(Update update) {
+        return jsonMapper.readTree((String) update.args().get(PAYLOAD_ARG));
     }
 
     /**

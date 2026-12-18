@@ -15,6 +15,7 @@ import static com.crateo.inventory.core.InventoryTestFixtures.packUnit;
 import static com.crateo.inventory.core.InventoryTestFixtures.productDetails;
 import static com.crateo.inventory.core.constant.product.ProductConstants.BASE_UNIT_QTY;
 import static com.crateo.inventory.core.constant.product.ProductConstants.COST_SCALE;
+import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_AVG_COST;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_COST_PRICE;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_DETAILS;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_UNIT_ID;
@@ -56,6 +57,10 @@ class ProductTest {
     private static final long NEW_REORDER_POINT = 12L;
     private static final long NEW_COST_PRICE = 27_500L;
     private static final long NEGATIVE_AMOUNT = -1L;
+    /** Ends in a tie at the fifth decimal place, which banker's rounding sends to the even fourth. */
+    private static final BigDecimal AVG_COST_TIE = new BigDecimal("1000.00025");
+    private static final BigDecimal ROUNDED_AVG_COST = new BigDecimal("1000.0002");
+    private static final BigDecimal NEGATIVE_AVG_COST = new BigDecimal("-0.0001");
     private static final long NEW_VERSION = 0L;
     private static final int TWO_UNITS = 2;
     private static final Instant LATER = NOW.plusSeconds(60);
@@ -193,6 +198,27 @@ class ProductTest {
         assertThat(product.getUpdatedAt()).isEqualTo(LATER);
         assertValidationFailure(() -> product.changeCost(NEGATIVE_AMOUNT, UPDATED_BY, LATER),
                 String.format(MSG_AT_LEAST, FIELD_COST_PRICE, MIN_AMOUNT, NEGATIVE_AMOUNT));
+    }
+
+    /**
+     * Verifies {@code changeAverageCost} stores the average at {@code COST_SCALE} with banker's rounding, with the
+     * user and the time, and refuses a missing or negative average.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void changeAverageCostRoundsHalfToEven() {
+        Product product = product(COST_PRICE);
+
+        product.changeAverageCost(AVG_COST_TIE, UPDATED_BY, LATER);
+
+        assertThat(product.getAvgCost()).isEqualTo(ROUNDED_AVG_COST);
+        assertThat(product.getUpdatedBy()).isEqualTo(UPDATED_BY);
+        assertThat(product.getUpdatedAt()).isEqualTo(LATER);
+        assertValidationFailure(() -> product.changeAverageCost(null, UPDATED_BY, LATER),
+                String.format(MSG_REQUIRED, FIELD_AVG_COST));
+        assertValidationFailure(() -> product.changeAverageCost(NEGATIVE_AVG_COST, UPDATED_BY, LATER),
+                String.format(MSG_AT_LEAST, FIELD_AVG_COST, MIN_AMOUNT, -1));
+        assertThat(product.getAvgCost()).isEqualTo(ROUNDED_AVG_COST);
     }
 
     /**

@@ -3,6 +3,7 @@ package com.crateo.inventory.core.repo;
 import com.crateo.inventory.core.entity.Location;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
@@ -17,6 +18,16 @@ import org.springframework.data.repository.query.Param;
  * query, so another business's locations never match. {@code findPage} reads IDs strictly between {@code lower} and
  * {@code upper} in {@code sort}'s order (see {@code IdCursors}); a {@code null} filter matches every row. */
 public interface LocationRepo extends JpaRepository<Location, UUID> {
+
+    @Query("""
+            SELECT
+                l.active
+            FROM
+                Location l
+            WHERE
+                l.id = :id
+        """)
+    Optional<Boolean> findActiveStatus(@Param("id") UUID id);
 
     @Query("""
             SELECT

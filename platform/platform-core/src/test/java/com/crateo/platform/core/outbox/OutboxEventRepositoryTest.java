@@ -18,6 +18,7 @@ import com.crateo.platform.core.testsupport.RecordingJdbcTemplate;
 import com.crateo.platform.core.testsupport.RecordingJdbcTemplate.Update;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -53,5 +54,29 @@ class OutboxEventRepositoryTest {
         assertThat((byte[]) update.args().get(BUSINESS_ID_ARG)).containsExactly(UuidBytes.toBytes(tenant.value()));
         assertThat(update.args().subList(FIRST_TEXT_ARG, ARG_COUNT)).containsExactly(AGGREGATE_TYPE, AGGREGATE_ID,
                 EVENT_TYPE, TOPIC, PAYLOAD_JSON, LocalDateTime.ofInstant(NOW, ZoneOffset.UTC));
+    }
+
+    /**
+     * Verifies {@code insertAll} inserts every row with the same statement and column order as {@code insert}, in
+     * the order given.
+     */
+    @Test
+    void insertsAllRowsInColumnOrder() {
+        TenantId tenant = TenantId.of(Ids.newId());
+        EventEnvelope<StockCounted> first = EventEnvelope.wrap(event(), tenant, AGGREGATE_VERSION, NOW, null, null);
+        EventEnvelope<StockCounted> second = EventEnvelope.wrap(event(), tenant, AGGREGATE_VERSION, NOW, null, null);
+
+        outboxEventRepository.insertAll(List.of(new OutboxRow(TOPIC, first, PAYLOAD_JSON),
+                new OutboxRow(TOPIC, second, PAYLOAD_JSON)));
+
+        List<Update> updates = jdbc.updates();
+        assertThat(updates).hasSize(2).allSatisfy(update -> {
+            assertThat(update.sql()).isEqualTo(INSERT_OUTBOX_EVENT_SQL);
+            assertThat(update.args()).hasSize(ARG_COUNT);
+        });
+        assertThat((byte[]) updates.getFirst().args().get(EVENT_ID_ARG))
+                .containsExactly(UuidBytes.toBytes(first.eventId()));
+        assertThat((byte[]) updates.getLast().args().get(EVENT_ID_ARG))
+                .containsExactly(UuidBytes.toBytes(second.eventId()));
     }
 }
