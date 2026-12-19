@@ -18,37 +18,22 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_PR
 import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_SKU_LENGTH;
 import static com.crateo.inventory.core.constant.product.ProductConstants.MIN_AMOUNT;
 import static com.crateo.inventory.core.constant.product.ProductConstants.TABLE_PRODUCT;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.money.MoneyConstants.CURRENCY_CODE_LENGTH;
 import static com.crateo.platform.contracts.money.MoneyConstants.FIELD_CURRENCY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ACTIVE;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CURRENCY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_NAME;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_UPDATED_BY;
 
 import com.crateo.inventory.core.enums.VatClass;
 import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.inventory.core.model.product.ProductDetails;
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.MasterDataEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -61,8 +46,6 @@ import java.util.Currency;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -72,15 +55,7 @@ import org.jspecify.annotations.Nullable;
  */
 @Entity
 @Table(name = TABLE_PRODUCT)
-public class Product extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class Product extends MasterDataEntity {
 
     @Column(name = COLUMN_SKU, nullable = false, length = MAX_SKU_LENGTH)
     private String sku;
@@ -105,25 +80,6 @@ public class Product extends AssignedIdEntity {
 
     @Column(name = COLUMN_REORDER_POINT, nullable = false)
     private long reorderPoint;
-
-    @Column(name = COLUMN_ACTIVE, nullable = false)
-    private boolean active;
-
-    @Column(name = COLUMN_CREATED_BY, nullable = false, updatable = false)
-    private UUID createdBy;
-
-    @Column(name = COLUMN_CREATED_AT, nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = COLUMN_UPDATED_AT, nullable = false)
-    private Instant updatedAt;
-
-    @Column(name = COLUMN_UPDATED_BY)
-    private @Nullable UUID updatedBy;
-
-    @Version
-    @Column(name = COLUMN_VERSION, nullable = false)
-    private long version;
 
     @SuppressWarnings("FieldMayBeFinal")
     @OneToMany(mappedBy = ATTRIBUTE_PRODUCT, cascade = CascadeType.PERSIST)
@@ -158,21 +114,12 @@ public class Product extends AssignedIdEntity {
             @NotNull @Valid ProductDetails details,
             @Min(MIN_AMOUNT) long costPrice
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNonNull(now, FIELD_NOW);
-        Guards.requireNonNull(createdBy, FIELD_CREATED_BY);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        super(id, now, createdBy, businessId);
         Guards.requireNonNull(currency, FIELD_CURRENCY);
         Guards.requireNonNull(details, FIELD_DETAILS);
         Guards.requireAtLeast(costPrice, MIN_AMOUNT, FIELD_COST_PRICE);
-        this.id = id;
-        this.businessId = businessId;
         this.currency = currency.getCurrencyCode();
         this.avgCost = costOf(costPrice);
-        this.active = true;
-        this.createdBy = createdBy;
-        this.createdAt = now;
-        this.updatedAt = now;
         applyDetails(details);
     }
 
@@ -260,20 +207,6 @@ public class Product extends AssignedIdEntity {
     }
 
     /**
-     * Deactivates or reactivates the product; the version moves on when the change is flushed.
-     *
-     * @param active    whether it may be bought and sold from now on
-     * @param updatedBy the user making the change
-     * @param now       the change time
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code updatedBy} or {@code now} is null
-     */
-    public void changeActive(boolean active, @NotNull UUID updatedBy, @NotNull Instant now) {
-        touch(updatedBy, now);
-        this.active = active;
-    }
-
-    /**
      * Copies {@code details} into the product's columns.
      *
      * @param details the details, already validated
@@ -288,21 +221,6 @@ public class Product extends AssignedIdEntity {
     }
 
     /**
-     * Records who changed the product or one of its units and when; the version moves on when the change is flushed.
-     *
-     * @param updatedBy the user making the change
-     * @param now       the change time
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when either is
-     *                                                             null
-     */
-    public void touch(@NotNull UUID updatedBy, @NotNull Instant now) {
-        Guards.requireNonNull(updatedBy, FIELD_UPDATED_BY);
-        Guards.requireNonNull(now, FIELD_NOW);
-        this.updatedBy = updatedBy;
-        this.updatedAt = now;
-    }
-
-    /**
      * Returns {@code costPrice} kobo at the scale of {@code avg_cost}. Widening a whole number's scale only adds
      * zeros, so {@code RoundingMode.UNNECESSARY} never throws here.
      *
@@ -311,20 +229,6 @@ public class Product extends AssignedIdEntity {
      */
     private static BigDecimal costOf(long costPrice) {
         return BigDecimal.valueOf(costPrice).setScale(COST_SCALE, RoundingMode.UNNECESSARY);
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
-    }
-
-    /**
-     * Returns the business, the tenant.
-     *
-     * @return the {@code businessId}
-     */
-    public UUID getBusinessId() {
-        return businessId;
     }
 
     /**
@@ -397,60 +301,6 @@ public class Product extends AssignedIdEntity {
      */
     public long getReorderPoint() {
         return reorderPoint;
-    }
-
-    /**
-     * Returns whether the product may be bought and sold.
-     *
-     * @return {@code active}
-     */
-    public boolean isActive() {
-        return active;
-    }
-
-    /**
-     * Returns the user who created the product.
-     *
-     * @return the {@code createdBy}
-     */
-    public UUID getCreatedBy() {
-        return createdBy;
-    }
-
-    /**
-     * Returns when the product was created.
-     *
-     * @return the {@code createdAt}
-     */
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Returns when the product was last changed.
-     *
-     * @return the {@code updatedAt}
-     */
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Returns the user who last changed the product, {@code null} until then.
-     *
-     * @return the {@code updatedBy}
-     */
-    public @Nullable UUID getUpdatedBy() {
-        return updatedBy;
-    }
-
-    /**
-     * Returns the optimistic-lock version.
-     *
-     * @return the {@code version}
-     */
-    public long getVersion() {
-        return version;
     }
 
     /**

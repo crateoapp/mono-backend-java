@@ -8,24 +8,17 @@ import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_RES
 import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_ON_HAND;
 import static com.crateo.inventory.core.constant.stock.StockConstants.NO_STOCK;
 import static com.crateo.inventory.core.constant.stock.StockConstants.TABLE_STOCK_BALANCE;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_LOCATION_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 
 /**
  * How much of a product a location holds, in base units, mapped to {@code stock_balance}. It changes only with a
@@ -34,15 +27,7 @@ import org.jspecify.annotations.NonNull;
  */
 @Entity
 @Table(name = TABLE_STOCK_BALANCE)
-public class StockBalance extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class StockBalance extends TenantEntity {
 
     @Column(name = COLUMN_LOCATION_ID, nullable = false, updatable = false)
     private UUID locationId;
@@ -82,12 +67,9 @@ public class StockBalance extends AssignedIdEntity {
             @NotNull UUID locationId,
             @NotNull UUID productId
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        super(id, businessId);
         Guards.requireNonNull(locationId, FIELD_LOCATION_ID);
         Guards.requireNonNull(productId, FIELD_PRODUCT_ID);
-        this.id = id;
-        this.businessId = businessId;
         this.locationId = locationId;
         this.productId = productId;
     }
@@ -103,11 +85,6 @@ public class StockBalance extends AssignedIdEntity {
         long result = Math.addExact(onHand, qtyBase);
         Guards.requireAtLeast(result, NO_STOCK, FIELD_ON_HAND);
         this.onHand = result;
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
     }
 
     /**

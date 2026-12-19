@@ -21,14 +21,10 @@ import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_REQU
 import static com.crateo.inventory.core.constant.stock.StockConstants.MAX_REASON_LENGTH;
 import static com.crateo.inventory.core.constant.stock.StockConstants.NO_STOCK;
 import static com.crateo.inventory.core.constant.stock.StockConstants.TABLE_STOCK_MOVEMENT;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.MAX_IDEMPOTENCY_KEY_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.inventory.core.enums.MovementType;
@@ -37,10 +33,9 @@ import com.crateo.inventory.core.model.stock.MovementSource;
 import com.crateo.inventory.core.model.stock.MovementDraft;
 import com.crateo.inventory.core.model.stock.PostingRequest;
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -49,8 +44,6 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -61,15 +54,7 @@ import org.jspecify.annotations.Nullable;
 @Entity
 @Immutable
 @Table(name = TABLE_STOCK_MOVEMENT)
-public class StockMovement extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class StockMovement extends TenantEntity {
 
     @Column(name = COLUMN_LOCATION_ID, nullable = false, updatable = false)
     private UUID locationId;
@@ -145,14 +130,11 @@ public class StockMovement extends AssignedIdEntity {
             @Min(NO_STOCK) long balanceAfter,
             @NotNull Instant createdAt
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        super(id, businessId);
         Guards.requireNonNull(request, FIELD_REQUEST);
         Guards.requireNonNull(draft, FIELD_DRAFT);
         Guards.requireAtLeast(balanceAfter, NO_STOCK, FIELD_ON_HAND);
         Guards.requireNonNull(createdAt, FIELD_NOW);
-        this.id = id;
-        this.businessId = businessId;
         this.locationId = request.locationId();
         this.productId = draft.productId();
         this.qtyBase = draft.qtyBase();
@@ -169,11 +151,6 @@ public class StockMovement extends AssignedIdEntity {
         this.idempotencyKey = request.idempotencyKey().value();
         this.createdBy = request.userId();
         this.createdAt = createdAt;
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
     }
 
     /**

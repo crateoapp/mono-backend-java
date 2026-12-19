@@ -1,16 +1,10 @@
 package com.crateo.verification.api.dto.command;
 
-import static com.crateo.platform.contracts.Constants.EMAIL_PATTERN;
 import static com.crateo.platform.contracts.Constants.EMAIL_REGEX;
-import static com.crateo.platform.contracts.Constants.FIELD_EMAIL;
-import static com.crateo.platform.contracts.Constants.FIELD_FIRST_NAME;
-import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
-import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 import static com.crateo.verification.api.VerificationApiConstants.MAX_FIRST_NAME_LENGTH;
 import static com.crateo.verification.api.VerificationApiConstants.START_EMAIL_VERIFICATION_COMMAND_TO_STRING_FORMAT;
 
-import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import jakarta.validation.Valid;
@@ -48,13 +42,7 @@ public record StartEmailVerificationCommand(
      *                         {@code firstName} is blank or longer than {@code MAX_FIRST_NAME_LENGTH}
      */
     public StartEmailVerificationCommand {
-        Guards.requireNonNull(idempotencyKey, FIELD_IDEMPOTENCY_KEY);
-        Guards.requireNonNull(userId, FIELD_USER_ID);
-        Guards.requireNotBlank(email, FIELD_EMAIL);
-        Guards.requireMaxLength(email, MAX_EMAIL_LENGTH, FIELD_EMAIL);
-        Guards.requireMatches(email, EMAIL_PATTERN, FIELD_EMAIL);
-        Guards.requireNotBlank(firstName, FIELD_FIRST_NAME);
-        Guards.requireMaxLength(firstName, MAX_FIRST_NAME_LENGTH, FIELD_FIRST_NAME);
+        LinkCommands.requireValid(idempotencyKey, userId, email, firstName);
     }
 
     /**

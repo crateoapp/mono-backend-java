@@ -71,6 +71,7 @@ public final class PersistenceConstants {
     /** The optimistic-lock column, mapped by {@code @Version}. */
     public static final String COLUMN_VERSION = "version";
     public static final String COLUMN_NAME = "name";
+    public static final String ATTRIBUTE_NAME = "name";
     /** Whether the row is in use; rows are deactivated rather than deleted. */
     public static final String COLUMN_ACTIVE = "active";
     /** An ISO 4217 code, the currency of the row's amounts. */
