@@ -12,12 +12,14 @@ import jakarta.persistence.MappedSuperclass;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 import org.hibernate.annotations.TenantId;
+import org.jspecify.annotations.NullUnmarked;
 
 /**
  * Base of every tenant table: the UUIDv7 {@code id} and the {@code business_id} that Hibernate fills from the
  * tenant context and filters every query by.
  */
 @MappedSuperclass
+@NullUnmarked
 public abstract class TenantEntity extends AssignedIdEntity {
 
     @Id

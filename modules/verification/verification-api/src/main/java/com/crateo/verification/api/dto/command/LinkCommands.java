@@ -12,7 +12,6 @@ import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import java.util.UUID;
-import org.jspecify.annotations.Nullable;
 
 /**
  * The checks shared by the commands that send a user a link by email.
@@ -36,12 +35,7 @@ final class LinkCommands {
      *                         longer than {@code MAX_EMAIL_LENGTH} or not shaped like an email address, or
      *                         {@code firstName} is blank or longer than {@code MAX_FIRST_NAME_LENGTH}
      */
-    static void requireValid(
-            @Nullable IdempotencyKey idempotencyKey,
-            @Nullable UUID userId,
-            @Nullable String email,
-            @Nullable String firstName
-    ) {
+    static void requireValid(IdempotencyKey idempotencyKey, UUID userId, String email, String firstName) {
         Guards.requireNonNull(idempotencyKey, FIELD_IDEMPOTENCY_KEY);
         Guards.requireNonNull(userId, FIELD_USER_ID);
         Guards.requireNotBlank(email, FIELD_EMAIL);

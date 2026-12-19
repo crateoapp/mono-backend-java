@@ -17,6 +17,7 @@ import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.NullUnmarked;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -24,6 +25,7 @@ import org.jspecify.annotations.Nullable;
  * {@code version}, and an {@code active} flag. It is created active.
  */
 @MappedSuperclass
+@NullUnmarked
 public abstract class MasterDataEntity extends TenantEntity {
 
     @Column(name = COLUMN_ACTIVE, nullable = false)

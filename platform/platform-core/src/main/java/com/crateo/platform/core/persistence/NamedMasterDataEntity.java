@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import java.time.Instant;
 import java.util.UUID;
+import org.jspecify.annotations.NullUnmarked;
 
 /**
  * A {@code MasterDataEntity} with a required {@code name}. The column length differs per table, so each entity
@@ -18,6 +19,7 @@ import java.util.UUID;
  * {@code changeName}.
  */
 @MappedSuperclass
+@NullUnmarked
 public abstract class NamedMasterDataEntity extends MasterDataEntity {
 
     @Column(name = COLUMN_NAME, nullable = false)
