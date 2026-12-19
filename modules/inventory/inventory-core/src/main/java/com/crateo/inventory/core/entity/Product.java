@@ -24,7 +24,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_C
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_NAME;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.inventory.core.model.product.ProductDetails;
 import com.crateo.platform.contracts.Guards;

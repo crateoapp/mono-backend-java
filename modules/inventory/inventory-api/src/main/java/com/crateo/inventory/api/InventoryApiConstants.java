@@ -46,6 +46,21 @@ public final class InventoryApiConstants {
     public static final String TOPIC_TRANSFER_RECEIVED =
             Topics.name(INVENTORY_MODULE, "transfer-received", TRANSFER_RECEIVED_VERSION);
 
+    /* ---------- Product lookup ---------- */
+    /** Fewest product IDs one {@code ProductsQuery} may ask about. */
+    public static final int MIN_PRODUCT_IDS = 1;
+    /** Most product IDs one {@code ProductsQuery} may ask about; it looks IDs up rather than listing. */
+    public static final int MAX_PRODUCT_IDS = 100;
+    public static final String FIELD_PRODUCT_IDS = "productIds";
+    public static final String FIELD_PRODUCTS = "products";
+    public static final String FIELD_UNITS = "units";
+    public static final String FIELD_UNIT_ID = "unitId";
+    public static final String FIELD_SKU = "sku";
+    public static final String FIELD_VAT_CLASS = "vatClass";
+    public static final String FIELD_BASE_QTY = "baseQty";
+    /** Fewest base units a pack unit holds; the base unit holds exactly 1. */
+    public static final long MIN_BASE_QTY = 1L;
+
     /** Fewest location IDs one {@code ActiveLocationsQuery} may ask about. */
     public static final int MIN_LOCATION_IDS = 1;
 

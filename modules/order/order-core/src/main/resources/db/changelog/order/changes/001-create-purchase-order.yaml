@@ -1,0 +1,272 @@
+# Creates purchase_order, purchase_order_line and purchase_order_counter (PRD M5 AC2, AC3). A purchase order snapshots
+# its supplier's name and each line's product, SKU and unit names, since another module owns the originals and no
+# cross-schema foreign key exists. Money is BIGINT kobo; quantities are whole units. Receiving adds its own changes.
+databaseChangeLog:
+  - changeSet:
+      id: order-001-create-purchase-order
+      author: crateo
+      comment: >-
+        Rollback drops the three tables and every purchase order in them; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: purchase_order
+      changes:
+        - createTable:
+            tableName: purchase_order
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: po_number
+                  type: VARCHAR(20)
+                  remarks: PO-000001, one counter per business; unique per business
+                  constraints:
+                    nullable: false
+              - column:
+                  name: supplier_id
+                  type: BINARY(16)
+                  remarks: CustomerModule supplier id (no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: supplier_name
+                  type: VARCHAR(200)
+                  remarks: the supplier's name when the order was last saved
+                  constraints:
+                    nullable: false
+              - column:
+                  name: status
+                  type: VARCHAR(64)
+                  remarks: PurchaseOrderStatus name
+                  constraints:
+                    nullable: false
+              - column:
+                  name: currency
+                  type: CHAR(3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: notes
+                  type: VARCHAR(1000)
+              - column:
+                  name: subtotal_minor
+                  type: BIGINT
+                  remarks: sum of the lines' net amounts, kobo
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vat_minor
+                  type: BIGINT
+                  remarks: sum of the lines' VAT, kobo
+                  constraints:
+                    nullable: false
+              - column:
+                  name: total_minor
+                  type: BIGINT
+                  remarks: subtotal plus VAT, kobo
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sent_at
+                  type: DATETIME(6)
+              - column:
+                  name: cancelled_at
+                  type: DATETIME(6)
+              - column:
+                  name: created_by
+                  type: BINARY(16)
+                  remarks: AuthModule app_user id (no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_by
+                  type: BINARY(16)
+                  remarks: AuthModule app_user id (no cross-schema foreign key)
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            tableName: purchase_order
+            constraintName: ux_purchase_order_business_number
+            columnNames: business_id, po_number
+        # Serve the cursor pages, which read a business's orders in id order, alone or filtered by status or supplier.
+        - createIndex:
+            tableName: purchase_order
+            indexName: ix_purchase_order_business_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: id
+        - createIndex:
+            tableName: purchase_order
+            indexName: ix_purchase_order_business_status_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: status
+              - column:
+                  name: id
+        - createIndex:
+            tableName: purchase_order
+            indexName: ix_purchase_order_business_supplier_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: supplier_id
+              - column:
+                  name: id
+        - createTable:
+            tableName: purchase_order_line
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: purchase_order_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: line_no
+                  type: INT
+                  remarks: position on the order, from 1
+                  constraints:
+                    nullable: false
+              - column:
+                  name: product_id
+                  type: BINARY(16)
+                  remarks: InventoryModule product id (no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_id
+                  type: BINARY(16)
+                  remarks: InventoryModule product unit id the quantity is counted in
+                  constraints:
+                    nullable: false
+              - column:
+                  name: sku
+                  type: VARCHAR(64)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: product_name
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_name
+                  type: VARCHAR(30)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_base_qty
+                  type: BIGINT
+                  remarks: base units in one of the unit, when the order was saved
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quantity
+                  type: BIGINT
+                  remarks: ordered, in the unit
+                  constraints:
+                    nullable: false
+              - column:
+                  name: base_quantity
+                  type: BIGINT
+                  remarks: quantity x unit_base_qty, in base units
+                  constraints:
+                    nullable: false
+              - column:
+                  name: unit_cost_minor
+                  type: BIGINT
+                  remarks: kobo per unit, VAT excluded
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vat_class
+                  type: VARCHAR(64)
+                  remarks: VatClass name
+                  constraints:
+                    nullable: false
+              - column:
+                  name: net_minor
+                  type: BIGINT
+                  remarks: quantity x unit_cost_minor, kobo
+                  constraints:
+                    nullable: false
+              - column:
+                  name: vat_minor
+                  type: BIGINT
+                  remarks: VAT on net_minor, kobo, half-even
+                  constraints:
+                    nullable: false
+        # Serves loading an order's lines. Not unique on line_no: editing a draft inserts its new lines before
+        # Hibernate deletes the old ones, so both sets briefly share line numbers.
+        - createIndex:
+            tableName: purchase_order_line
+            indexName: ix_purchase_order_line_order
+            columns:
+              - column:
+                  name: purchase_order_id
+        - createTable:
+            tableName: purchase_order_counter
+            columns:
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: last_number
+                  type: BIGINT
+                  remarks: the number of the business's latest purchase order
+                  constraints:
+                    nullable: false
+      rollback:
+        - dropTable:
+            tableName: purchase_order_counter
+        - dropTable:
+            tableName: purchase_order_line
+        - dropTable:
+            tableName: purchase_order

@@ -10,7 +10,7 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_SK
 import static com.crateo.inventory.core.constant.product.ProductConstants.MIN_AMOUNT;
 import static com.crateo.platform.contracts.Constants.FIELD_NAME;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.constraints.Min;

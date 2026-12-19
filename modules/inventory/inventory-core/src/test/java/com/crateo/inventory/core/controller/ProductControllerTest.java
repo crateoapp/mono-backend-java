@@ -33,7 +33,7 @@ import com.crateo.inventory.core.dto.request.product.ProductUpdateReq;
 import com.crateo.inventory.core.dto.request.product.UnitReq;
 import com.crateo.inventory.core.dto.request.product.UnitUpdateReq;
 import com.crateo.inventory.core.dto.response.product.ProductRes;
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.NewPackUnit;
 import com.crateo.inventory.core.model.product.NewProduct;
 import com.crateo.inventory.core.model.product.NewUnit;

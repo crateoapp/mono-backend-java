@@ -8,6 +8,10 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.UX_PRO
 import static com.crateo.inventory.core.constant.product.ProductConstants.UX_PRODUCT_BUSINESS_SKU;
 import static com.crateo.platform.contracts.money.MoneyConstants.DEFAULT_CURRENCY;
 
+import com.crateo.inventory.api.dto.query.ProductsQuery;
+import com.crateo.inventory.api.dto.result.FindProductsResult;
+import com.crateo.inventory.api.dto.result.ProductSummary;
+import com.crateo.inventory.api.dto.result.UnitSummary;
 import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.inventory.core.entity.Product;
@@ -162,6 +166,15 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @InventoryTransactional(readOnly = true)
+    public FindProductsResult find(ProductsQuery query) {
+        List<ProductSummary> products = productRepo.findWithUnits(query.productIds()).stream()
+                .map(ProductServiceImpl::summaryOf)
+                .toList();
+        return new FindProductsResult(products);
+    }
+
+    @Override
     @InventoryTransactional
     public StoredProduct update(ProductEdit edit) {
         Product product = productLoader.currentAt(edit.productId(), edit.version());
@@ -256,5 +269,19 @@ public class ProductServiceImpl implements ProductService {
                     details.barcode()), e);
         }
         return e;
+    }
+
+    /**
+     * Reads {@code product} and its units as the port returns them.
+     *
+     * @param product the product, with its units loaded
+     * @return the summary
+     */
+    private static ProductSummary summaryOf(Product product) {
+        List<UnitSummary> units = product.getUnits().stream()
+                .map(unit -> new UnitSummary(unit.getId(), unit.getName(), unit.getBaseQty(), unit.isActive()))
+                .toList();
+        return new ProductSummary(product.getId(), product.getSku(), product.getName(), product.getVatClass(),
+                product.isActive(), units);
     }
 }

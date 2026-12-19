@@ -10,7 +10,7 @@ import com.crateo.inventory.core.entity.Category;
 import com.crateo.inventory.core.entity.Location;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.enums.LocationType;
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.inventory.core.model.product.ProductDetails;
 import com.crateo.platform.contracts.error.CommonErrorCode;

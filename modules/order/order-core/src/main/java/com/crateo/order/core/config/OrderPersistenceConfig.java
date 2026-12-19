@@ -1,14 +1,14 @@
-package com.crateo.order.core.persistence;
+package com.crateo.order.core.config;
 
-import static com.crateo.order.core.OrderConstants.ORDER_COMMAND_IDEMPOTENCY;
-import static com.crateo.order.core.OrderConstants.ORDER_CORE_PACKAGE;
-import static com.crateo.order.core.OrderConstants.ORDER_DATA_SOURCE;
-import static com.crateo.order.core.OrderConstants.ORDER_ENTITY_MANAGER_FACTORY;
-import static com.crateo.order.core.OrderConstants.ORDER_LIQUIBASE;
-import static com.crateo.order.core.OrderConstants.ORDER_MODULE;
-import static com.crateo.order.core.OrderConstants.ORDER_OUTBOX_WRITER;
-import static com.crateo.order.core.OrderConstants.ORDER_PROCESSED_EVENTS;
-import static com.crateo.order.core.OrderConstants.ORDER_TRANSACTION_MANAGER;
+import static com.crateo.order.api.OrderApiConstants.ORDER_MODULE;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_COMMAND_IDEMPOTENCY;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_CORE_PACKAGE;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_DATA_SOURCE;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_ENTITY_MANAGER_FACTORY;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_LIQUIBASE;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_OUTBOX_WRITER;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_PROCESSED_EVENTS;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_TRANSACTION_MANAGER;
 
 import com.crateo.platform.core.outbox.OutboxFactory;
 import com.crateo.platform.core.outbox.OutboxWriter;

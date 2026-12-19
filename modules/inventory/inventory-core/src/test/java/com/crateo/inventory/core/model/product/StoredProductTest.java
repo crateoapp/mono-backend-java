@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.inventory.core.entity.Product;
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.platform.contracts.id.Ids;
 import java.math.BigDecimal;
 import java.time.Instant;

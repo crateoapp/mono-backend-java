@@ -5,7 +5,7 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_PA
 import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_PRODUCT_NAME_LENGTH;
 import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_SKU_LENGTH;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

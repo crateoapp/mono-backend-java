@@ -21,7 +21,7 @@ import static com.crateo.platform.contracts.Constants.MSG_MAX_LENGTH;
 import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.platform.contracts.id.Ids;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

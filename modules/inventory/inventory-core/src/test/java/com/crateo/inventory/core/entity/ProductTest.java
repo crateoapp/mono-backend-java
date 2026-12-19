@@ -32,7 +32,7 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_UP
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.inventory.core.model.product.ProductDetails;
 import com.crateo.platform.contracts.id.Ids;

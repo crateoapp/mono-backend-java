@@ -7,8 +7,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.crateo.inventory.api.dto.query.ActiveLocationsQuery;
+import com.crateo.inventory.api.dto.query.ProductsQuery;
 import com.crateo.inventory.api.dto.result.FindActiveLocationsResult;
+import com.crateo.inventory.api.dto.result.FindProductsResult;
+import java.util.List;
 import com.crateo.inventory.core.service.location.LocationService;
+import com.crateo.inventory.core.service.product.ProductService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
@@ -24,7 +28,9 @@ import org.junit.jupiter.api.Test;
 class LocalInventoryQueryApiTest {
 
     private final LocationService locationService = mock(LocationService.class);
-    private final LocalInventoryQueryApi localInventoryQueryApi = new LocalInventoryQueryApi(locationService);
+    private final ProductService productService = mock(ProductService.class);
+    private final LocalInventoryQueryApi localInventoryQueryApi = new LocalInventoryQueryApi(locationService,
+            productService);
 
     /**
      * Verifies no test leaves a tenant scope on the thread.
@@ -92,6 +98,35 @@ class LocalInventoryQueryApiTest {
         assertThatThrownBy(() -> TenantContext.runAsSystem(() -> localInventoryQueryApi.findActiveLocations(query)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(locationService);
+    }
+
+    /**
+     * Verifies {@code findProducts} hands the query to the service inside the business's tenant scope and returns
+     * its result.
+     */
+    @Test
+    void findsProductsInTheBusinessScope() {
+        ProductsQuery query = new ProductsQuery(Ids.newId(), Set.of(Ids.newId()));
+        FindProductsResult found = new FindProductsResult(List.of());
+        Optional<TenantId> expectedScope = Optional.of(TenantId.of(query.businessId()));
+        when(productService.find(query)).thenAnswer(invocation -> {
+            assertThat(TenantContext.currentIfPresent()).isEqualTo(expectedScope);
+            return found;
+        });
+
+        assertThat(localInventoryQueryApi.findProducts(query)).isSameAs(found);
+    }
+
+    /**
+     * Verifies {@code findProducts} refuses a caller holding another business's scope before the service runs.
+     */
+    @Test
+    void refusesAnotherTenantScopeForProducts() {
+        ProductsQuery query = new ProductsQuery(Ids.newId(), Set.of(Ids.newId()));
+
+        assertThatThrownBy(() -> TenantContext.runAs(TenantId.of(Ids.newId()),
+                () -> localInventoryQueryApi.findProducts(query))).isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(productService);
     }
 
     /**

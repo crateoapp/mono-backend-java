@@ -1,6 +1,6 @@
 package com.crateo.inventory.core.dto.response.product;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.StoredProduct;
 import java.math.BigDecimal;
 import java.time.Instant;
