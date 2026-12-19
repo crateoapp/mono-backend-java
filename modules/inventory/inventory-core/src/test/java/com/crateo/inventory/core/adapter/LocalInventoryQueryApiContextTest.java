@@ -11,6 +11,7 @@ import com.crateo.inventory.api.InventoryQueryApi;
 import com.crateo.inventory.core.repo.LocationRepo;
 import com.crateo.inventory.core.service.impl.location.LocationServiceImpl;
 import com.crateo.inventory.core.service.location.LocationService;
+import com.crateo.inventory.core.service.product.ProductService;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import jakarta.validation.ConstraintViolationException;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,8 @@ class LocalInventoryQueryApiContextTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withUserConfiguration(LocalInventoryQueryApi.class)
-            .withBean(LocationService.class, () -> mock(LocationService.class));
+            .withBean(LocationService.class, () -> mock(LocationService.class))
+            .withBean(ProductService.class, () -> mock(ProductService.class));
 
     /**
      * Verifies the adapter is the {@code InventoryQueryApi} when no mode is set, and is a CGLIB proxy, which
@@ -69,6 +71,19 @@ class LocalInventoryQueryApiContextTest {
         runner.run(context -> {
             InventoryQueryApi inventoryQueryApi = context.getBean(InventoryQueryApi.class);
             assertThatThrownBy(() -> inventoryQueryApi.findActiveLocations(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies {@code findProducts} rejects a {@code null} query through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void findProductsRejectsNullQuery() {
+        runner.run(context -> {
+            InventoryQueryApi inventoryQueryApi = context.getBean(InventoryQueryApi.class);
+            assertThatThrownBy(() -> inventoryQueryApi.findProducts(null))
                     .isInstanceOf(ConstraintViolationException.class);
         });
     }

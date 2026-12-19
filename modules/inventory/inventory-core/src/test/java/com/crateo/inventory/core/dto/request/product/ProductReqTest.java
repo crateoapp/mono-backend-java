@@ -20,7 +20,7 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.MAX_UN
 import static com.crateo.inventory.core.constant.product.ProductConstants.MIN_PACK_QTY;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.page.CursorPageRequest;
 import jakarta.validation.Validation;

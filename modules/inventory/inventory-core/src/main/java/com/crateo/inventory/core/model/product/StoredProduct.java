@@ -3,7 +3,7 @@ package com.crateo.inventory.core.model.product;
 import static com.crateo.platform.contracts.event.EventConstants.MIN_AGGREGATE_VERSION;
 
 import com.crateo.inventory.core.entity.Product;
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

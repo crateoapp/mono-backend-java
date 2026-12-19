@@ -37,11 +37,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.crateo.inventory.api.dto.query.ProductsQuery;
+import com.crateo.inventory.api.dto.result.FindProductsResult;
+import com.crateo.inventory.core.InventoryTestFixtures;
 import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductPriceChange;
 import com.crateo.inventory.core.entity.ProductUnit;
-import com.crateo.inventory.core.enums.VatClass;
+import com.crateo.platform.contracts.tax.VatClass;
 import com.crateo.inventory.core.model.product.NewProduct;
 import com.crateo.inventory.core.model.product.NewUnit;
 import com.crateo.inventory.core.model.product.ProductDetails;
@@ -631,5 +634,26 @@ class ProductServiceImplTest {
     private static void assertFailure(Throwable thrown, CommonErrorCode errorCode, String detail) {
         assertThat(thrown).isInstanceOf(CrateoException.class).hasMessage(detail);
         assertThat(((CrateoException) thrown).errorCode()).isEqualTo(errorCode);
+    }
+
+    /**
+     * Verifies {@code find} summarises each product the repo returns, with its units, and makes one repo call.
+     */
+    @Test
+    void findSummarisesProductsWithTheirUnits() {
+        Product product = InventoryTestFixtures.product(Ids.newId());
+        ProductsQuery query = new ProductsQuery(Ids.newId(), java.util.Set.of(product.getId()));
+        when(productRepo.findWithUnits(query.productIds())).thenReturn(List.of(product));
+
+        FindProductsResult result = productServiceImpl.find(query);
+
+        assertThat(result.products()).singleElement().satisfies(summary -> {
+            assertThat(summary.productId()).isEqualTo(product.getId());
+            assertThat(summary.sku()).isEqualTo(product.getSku());
+            assertThat(summary.name()).isEqualTo(product.getName());
+            assertThat(summary.vatClass()).isEqualTo(product.getVatClass());
+            assertThat(summary.active()).isTrue();
+            assertThat(summary.units()).hasSize(2);
+        });
     }
 }

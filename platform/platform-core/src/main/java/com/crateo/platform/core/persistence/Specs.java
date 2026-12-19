@@ -58,4 +58,48 @@ public final class Specs {
         }
         return (root, criteria, builder) -> builder.equal(root.get(attribute), value);
     }
+
+    /**
+     * Matches the rows whose {@code attribute} is at or after {@code value}, or every row when {@code value} is
+     * {@code null}.
+     *
+     * @param attribute the entity attribute, of a comparable type
+     * @param value     the lower limit, inclusive, or {@code null} for no condition
+     * @param <T>       the entity type
+     * @param <V>       the attribute's type
+     * @return the condition
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code attribute} is blank
+     */
+    public static <T, V extends Comparable<? super V>> Specification<T> atLeast(
+            @NotBlank String attribute,
+            @Nullable V value
+    ) {
+        Guards.requireNotBlank(attribute, FIELD_ATTRIBUTE);
+        if (Objects.isNull(value)) {
+            return Specification.unrestricted();
+        }
+        return (root, criteria, builder) -> builder.greaterThanOrEqualTo(root.<V>get(attribute), value);
+    }
+
+    /**
+     * Matches the rows whose {@code attribute} is before {@code value}, or every row when {@code value} is
+     * {@code null}.
+     *
+     * @param attribute the entity attribute, of a comparable type
+     * @param value     the upper limit, exclusive, or {@code null} for no condition
+     * @param <T>       the entity type
+     * @param <V>       the attribute's type
+     * @return the condition
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when {@code attribute} is blank
+     */
+    public static <T, V extends Comparable<? super V>> Specification<T> before(
+            @NotBlank String attribute,
+            @Nullable V value
+    ) {
+        Guards.requireNotBlank(attribute, FIELD_ATTRIBUTE);
+        if (Objects.isNull(value)) {
+            return Specification.unrestricted();
+        }
+        return (root, criteria, builder) -> builder.lessThan(root.<V>get(attribute), value);
+    }
 }

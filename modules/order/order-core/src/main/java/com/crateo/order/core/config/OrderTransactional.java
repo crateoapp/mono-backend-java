@@ -1,6 +1,6 @@
-package com.crateo.order.core.persistence;
+package com.crateo.order.core.config;
 
-import static com.crateo.order.core.OrderConstants.ORDER_TRANSACTION_MANAGER;
+import static com.crateo.order.core.constant.OrderConstants.ORDER_TRANSACTION_MANAGER;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

@@ -80,6 +80,36 @@ class SpecsTest {
     }
 
     /**
+     * Verifies {@code atLeast} and {@code before} compare the attribute inclusively and exclusively, and add no
+     * condition for a {@code null} value.
+     */
+    @Test
+    void atLeastAndBeforeCompareTheAttribute() {
+        Path<Integer> attributePath = mock(Path.class);
+        when(root.<Integer>get(ACTIVE_ATTRIBUTE)).thenReturn(attributePath);
+        when(builder.greaterThanOrEqualTo(attributePath, 5)).thenReturn(lowerPredicate);
+        when(builder.lessThan(attributePath, 9)).thenReturn(upperPredicate);
+
+        assertThat(Specs.<Object, Integer>atLeast(ACTIVE_ATTRIBUTE, 5).toPredicate(root, criteria, builder))
+                .isSameAs(lowerPredicate);
+        assertThat(Specs.<Object, Integer>before(ACTIVE_ATTRIBUTE, 9).toPredicate(root, criteria, builder))
+                .isSameAs(upperPredicate);
+        assertThat(Specs.<Object, Integer>atLeast(ACTIVE_ATTRIBUTE, null).toPredicate(root, criteria, builder))
+                .isNull();
+        assertThat(Specs.<Object, Integer>before(ACTIVE_ATTRIBUTE, null).toPredicate(root, criteria, builder))
+                .isNull();
+    }
+
+    /**
+     * Verifies {@code atLeast} and {@code before} reject a blank attribute with {@code COMMON_VALIDATION_FAILED}.
+     */
+    @Test
+    void atLeastAndBeforeRejectBlankAttribute() {
+        expectValidationFailure(() -> Specs.<Object, Integer>atLeast(" ", 1));
+        expectValidationFailure(() -> Specs.<Object, Integer>before(" ", 1));
+    }
+
+    /**
      * Verifies {@code idWithin} rejects a {@code null} range with {@code COMMON_VALIDATION_FAILED}.
      */
     @Test

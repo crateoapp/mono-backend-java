@@ -1,5 +1,7 @@
 package com.crateo.inventory.core.service.product;
 
+import com.crateo.inventory.api.dto.query.ProductsQuery;
+import com.crateo.inventory.api.dto.result.FindProductsResult;
 import com.crateo.inventory.core.model.product.NewProduct;
 import com.crateo.inventory.core.model.product.ProductEdit;
 import com.crateo.inventory.core.model.product.ProductListQuery;
@@ -88,4 +90,16 @@ public interface ProductService {
      *                                      {@code change.version()}
      */
     StoredProduct changeStatus(@NotNull @Valid ProductStatusChange change);
+
+    /**
+     * Returns which of {@code query.productIds()} are products of the current tenant, active or not, each with its
+     * units, in one query in a read-only {@code @InventoryTransactional} transaction. The caller must already run in
+     * {@code TenantContext.callAs(query.businessId())}.
+     *
+     * @param query the business and the IDs to look up
+     * @return the matching products, possibly none
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     * @throws IllegalStateException        when no tenant scope is active
+     */
+    FindProductsResult find(@NotNull @Valid ProductsQuery query);
 }

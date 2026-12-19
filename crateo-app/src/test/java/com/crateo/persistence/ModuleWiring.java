@@ -11,8 +11,9 @@ import com.crateo.inventory.core.config.InventoryTransactional;
 import com.crateo.inventory.core.constant.InventoryConstants;
 import com.crateo.notification.core.config.NotificationTransactional;
 import com.crateo.notification.core.constant.NotificationConstants;
-import com.crateo.order.core.OrderConstants;
-import com.crateo.order.core.persistence.OrderTransactional;
+import com.crateo.order.api.OrderApiConstants;
+import com.crateo.order.core.constant.OrderConstants;
+import com.crateo.order.core.config.OrderTransactional;
 import com.crateo.report.core.ReportConstants;
 import com.crateo.report.core.persistence.ReportTransactional;
 import com.crateo.transaction.core.TransactionConstants;
@@ -68,7 +69,7 @@ public record ModuleWiring(
                     CustomerConstants.CUSTOMER_TRANSACTION_MANAGER, CustomerTransactional.class,
                     CustomerConstants.CUSTOMER_OUTBOX_WRITER, CustomerConstants.CUSTOMER_PROCESSED_EVENTS,
                     CustomerConstants.CUSTOMER_COMMAND_IDEMPOTENCY),
-            new ModuleWiring(OrderConstants.ORDER_MODULE, OrderConstants.ORDER_DATA_SOURCE,
+            new ModuleWiring(OrderApiConstants.ORDER_MODULE, OrderConstants.ORDER_DATA_SOURCE,
                     OrderConstants.ORDER_LIQUIBASE, OrderConstants.ORDER_ENTITY_MANAGER_FACTORY,
                     OrderConstants.ORDER_TRANSACTION_MANAGER, OrderTransactional.class,
                     OrderConstants.ORDER_OUTBOX_WRITER, OrderConstants.ORDER_PROCESSED_EVENTS,
