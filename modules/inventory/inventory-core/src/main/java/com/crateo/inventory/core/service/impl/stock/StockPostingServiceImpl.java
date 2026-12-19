@@ -48,7 +48,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.EnumSet;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -114,7 +113,8 @@ public class StockPostingServiceImpl implements StockPostingService {
     public PostedMovements openStock(OpeningCommand command) {
         return commandIdempotency.call(OPERATION_POST_OPENING, command.idempotencyKey(), command,
                 PostedMovements.class, () -> {
-                    List<UUID> productIds = distinctProductIds(command.lines());
+                    Guards.requireDistinct(command.lines(), OpeningLine::productId, DETAIL_PRODUCT_REPEATED);
+                    List<UUID> productIds = command.lines().stream().map(OpeningLine::productId).toList();
                     requireActiveLocation(command.locationId());
                     Map<UUID, Product> products = lockProducts(productIds);
                     requireNoStockHistory(command.locationId(), productIds);
@@ -225,24 +225,6 @@ public class StockPostingServiceImpl implements StockPostingService {
             List<MovementDraft> drafts
     ) {
         return new PostedMovements(stockLedger.post(new PostingRequest(locationId, userId, idempotencyKey, drafts)));
-    }
-
-    /**
-     * Returns the IDs of {@code lines}' products, refusing a product on two lines. O(n).
-     *
-     * @param lines the lines
-     * @return the product IDs, in the order of the lines
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when a product is on two lines
-     */
-    private static List<UUID> distinctProductIds(List<OpeningLine> lines) {
-        Set<UUID> seen = new HashSet<>();
-        lines.forEach(line -> {
-            if (!seen.add(line.productId())) {
-                throw new CrateoException(CommonErrorCode.VALIDATION_FAILED, String.format(DETAIL_PRODUCT_REPEATED,
-                        line.productId()));
-            }
-        });
-        return lines.stream().map(OpeningLine::productId).toList();
     }
 
     /**

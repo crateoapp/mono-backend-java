@@ -9,7 +9,11 @@ import static com.crateo.platform.contracts.Constants.MSG_REQUIRED;
 
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.regex.Pattern;
 import org.apache.commons.lang3.StringUtils;
 import org.jspecify.annotations.Nullable;
@@ -107,6 +111,26 @@ public final class Guards {
     public static void requireMatches(String value, Pattern pattern, String name) {
         if (!pattern.matcher(value).matches()) {
             throw invalid(String.format(MSG_INVALID_FORMAT, name));
+        }
+    }
+
+    /**
+     * Checks that no two of {@code values} share a key. O(n) with a set.
+     *
+     * @param values        the values to check
+     * @param keyOf         reads the key of a value
+     * @param messageFormat the detail, with one {@code %s} for the first repeated key
+     * @param <T>           the value type
+     * @param <K>           the key type
+     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when a key is repeated
+     */
+    public static <T, K> void requireDistinct(Collection<T> values, Function<T, K> keyOf, String messageFormat) {
+        Set<K> seen = new HashSet<>();
+        for (T value : values) {
+            K key = keyOf.apply(value);
+            if (!seen.add(key)) {
+                throw invalid(String.format(messageFormat, key));
+            }
         }
     }
 

@@ -2,6 +2,7 @@ package com.crateo.inventory.core.model.transfer;
 
 import static com.crateo.inventory.api.InventoryApiConstants.FIELD_FROM_LOCATION_ID;
 import static com.crateo.inventory.api.InventoryApiConstants.FIELD_TO_LOCATION_ID;
+import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_PRODUCT_REPEATED;
 import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_LINES;
 import static com.crateo.inventory.core.constant.transfer.TransferConstants.DETAIL_SAME_LOCATION;
 import static com.crateo.inventory.core.constant.transfer.TransferConstants.FIELD_NOTE;
@@ -10,7 +11,6 @@ import static com.crateo.inventory.core.constant.transfer.TransferConstants.MAX_
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.idempotency.IdempotencyKeyConstants.FIELD_IDEMPOTENCY_KEY;
 
-import com.crateo.inventory.core.util.ProductLines;
 import com.crateo.platform.contracts.Guards;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
@@ -63,6 +63,6 @@ public record SendTransferCommand(
             Guards.requireMaxLength(note, MAX_NOTE_LENGTH, FIELD_NOTE);
         }
         Guards.requireBetween(lines.size(), 1, MAX_TRANSFER_LINES, FIELD_LINES);
-        ProductLines.requireDistinct(lines.stream().map(TransferLineCommand::productId).toList());
+        Guards.requireDistinct(lines, TransferLineCommand::productId, DETAIL_PRODUCT_REPEATED);
     }
 }
