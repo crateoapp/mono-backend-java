@@ -12,35 +12,18 @@ import static com.crateo.customer.core.constant.SupplierConstants.MAX_NOTES_LENG
 import static com.crateo.customer.core.constant.SupplierConstants.MAX_PHONE_LENGTH;
 import static com.crateo.customer.core.constant.SupplierConstants.MAX_SUPPLIER_NAME_LENGTH;
 import static com.crateo.customer.core.constant.SupplierConstants.TABLE_SUPPLIER;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
-import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
 import static com.crateo.platform.contracts.Constants.MAX_EMAIL_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ACTIVE;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_NAME;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_AT;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_UPDATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_UPDATED_BY;
 
 import com.crateo.customer.core.model.SupplierDetails;
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.MasterDataEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 import java.util.UUID;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -49,15 +32,7 @@ import org.jspecify.annotations.Nullable;
  */
 @Entity
 @Table(name = TABLE_SUPPLIER)
-public class Supplier extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class Supplier extends MasterDataEntity {
 
     @Column(name = COLUMN_NAME, nullable = false, length = MAX_SUPPLIER_NAME_LENGTH)
     private String name;
@@ -76,25 +51,6 @@ public class Supplier extends AssignedIdEntity {
 
     @Column(name = COLUMN_NOTES, length = MAX_NOTES_LENGTH)
     private @Nullable String notes;
-
-    @Column(name = COLUMN_ACTIVE, nullable = false)
-    private boolean active;
-
-    @Column(name = COLUMN_CREATED_BY, nullable = false, updatable = false)
-    private UUID createdBy;
-
-    @Column(name = COLUMN_CREATED_AT, nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(name = COLUMN_UPDATED_AT, nullable = false)
-    private Instant updatedAt;
-
-    @Column(name = COLUMN_UPDATED_BY)
-    private @Nullable UUID updatedBy;
-
-    @Version
-    @Column(name = COLUMN_VERSION, nullable = false)
-    private long version;
 
     /**
      * Required by JPA.
@@ -120,17 +76,8 @@ public class Supplier extends AssignedIdEntity {
             @NotNull UUID businessId,
             @NotNull SupplierDetails details
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNonNull(now, FIELD_NOW);
-        Guards.requireNonNull(createdBy, FIELD_CREATED_BY);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        super(id, now, createdBy, businessId);
         Guards.requireNonNull(details, FIELD_DETAILS);
-        this.id = id;
-        this.businessId = businessId;
-        this.active = true;
-        this.createdBy = createdBy;
-        this.createdAt = now;
-        this.updatedAt = now;
         this.name = details.name();
         copyDetails(details);
     }
@@ -146,29 +93,9 @@ public class Supplier extends AssignedIdEntity {
      */
     public void changeDetails(@NotNull SupplierDetails details, @NotNull UUID updatedBy, @NotNull Instant now) {
         Guards.requireNonNull(details, FIELD_DETAILS);
-        Guards.requireNonNull(updatedBy, FIELD_UPDATED_BY);
-        Guards.requireNonNull(now, FIELD_NOW);
+        touch(updatedBy, now);
         this.name = details.name();
         copyDetails(details);
-        this.updatedBy = updatedBy;
-        this.updatedAt = now;
-    }
-
-    /**
-     * Deactivates or reactivates the supplier; the version moves on when the change is flushed.
-     *
-     * @param active    whether new documents may name the supplier from now on
-     * @param updatedBy the user making the change
-     * @param now       the change time
-     * @throws com.crateo.platform.contracts.error.CrateoException with {@code COMMON_VALIDATION_FAILED} when
-     *                                                             {@code updatedBy} or {@code now} is null
-     */
-    public void changeActive(boolean active, @NotNull UUID updatedBy, @NotNull Instant now) {
-        Guards.requireNonNull(updatedBy, FIELD_UPDATED_BY);
-        Guards.requireNonNull(now, FIELD_NOW);
-        this.active = active;
-        this.updatedBy = updatedBy;
-        this.updatedAt = now;
     }
 
     /**
@@ -182,20 +109,6 @@ public class Supplier extends AssignedIdEntity {
         this.address = details.address();
         this.tin = details.tin();
         this.notes = details.notes();
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
-    }
-
-    /**
-     * Returns the business, the tenant.
-     *
-     * @return the {@code businessId}
-     */
-    public UUID getBusinessId() {
-        return businessId;
     }
 
     /**
@@ -250,59 +163,5 @@ public class Supplier extends AssignedIdEntity {
      */
     public @Nullable String getNotes() {
         return notes;
-    }
-
-    /**
-     * Returns whether new documents may name the supplier.
-     *
-     * @return {@code active}
-     */
-    public boolean isActive() {
-        return active;
-    }
-
-    /**
-     * Returns the user who created the supplier.
-     *
-     * @return the {@code createdBy}
-     */
-    public UUID getCreatedBy() {
-        return createdBy;
-    }
-
-    /**
-     * Returns when the supplier was created.
-     *
-     * @return the {@code createdAt}
-     */
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    /**
-     * Returns when the supplier was last changed.
-     *
-     * @return the {@code updatedAt}
-     */
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    /**
-     * Returns the user who last changed the supplier, {@code null} until then.
-     *
-     * @return the {@code updatedBy}
-     */
-    public @Nullable UUID getUpdatedBy() {
-        return updatedBy;
-    }
-
-    /**
-     * Returns the optimistic-lock version.
-     *
-     * @return the {@code version}
-     */
-    public long getVersion() {
-        return version;
     }
 }

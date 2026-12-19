@@ -8,21 +8,16 @@ import static com.crateo.inventory.core.constant.product.ProductConstants.COST_P
 import static com.crateo.inventory.core.constant.product.ProductConstants.COST_SCALE;
 import static com.crateo.inventory.core.constant.product.ProductConstants.FIELD_PRICE_CHANGE;
 import static com.crateo.inventory.core.constant.product.ProductConstants.TABLE_PRODUCT_PRICE_CHANGE;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_CREATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_AT;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_CREATED_BY;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.inventory.core.model.product.PriceChange;
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.TenantEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -30,8 +25,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -41,15 +34,7 @@ import org.jspecify.annotations.Nullable;
 @Entity
 @Immutable
 @Table(name = TABLE_PRODUCT_PRICE_CHANGE)
-public class ProductPriceChange extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class ProductPriceChange extends TenantEntity {
 
     @Column(name = COLUMN_PRODUCT_ID, nullable = false, updatable = false)
     private UUID productId;
@@ -93,24 +78,16 @@ public class ProductPriceChange extends AssignedIdEntity {
             @NotNull UUID businessId,
             @NotNull @Valid PriceChange change
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
+        super(id, businessId);
         Guards.requireNonNull(now, FIELD_NOW);
         Guards.requireNonNull(createdBy, FIELD_CREATED_BY);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
         Guards.requireNonNull(change, FIELD_PRICE_CHANGE);
-        this.id = id;
-        this.businessId = businessId;
         this.productId = change.productId();
         this.unitId = change.unitId();
         this.oldPrice = change.oldPrice();
         this.newPrice = change.newPrice();
         this.createdBy = createdBy;
         this.createdAt = now;
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
     }
 
     /**

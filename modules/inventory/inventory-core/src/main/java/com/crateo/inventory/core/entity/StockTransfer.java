@@ -11,25 +11,20 @@ import static com.crateo.inventory.core.constant.transfer.TransferConstants.COLU
 import static com.crateo.inventory.core.constant.transfer.TransferConstants.COLUMN_TO_LOCATION_ID;
 import static com.crateo.inventory.core.constant.transfer.TransferConstants.FIELD_RECEIVED_QTY;
 import static com.crateo.inventory.core.constant.transfer.TransferConstants.TABLE_STOCK_TRANSFER;
-import static com.crateo.platform.contracts.Constants.FIELD_BUSINESS_ID;
 import static com.crateo.platform.contracts.Constants.FIELD_USER_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_BUSINESS_ID;
-import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_STATUS;
 import static com.crateo.platform.core.persistence.PersistenceConstants.COLUMN_VERSION;
 import static com.crateo.platform.core.persistence.PersistenceConstants.ENUM_COLUMN_LENGTH;
-import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID;
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.inventory.core.enums.TransferStatus;
 import com.crateo.inventory.core.model.transfer.NewTransferLine;
 import com.crateo.inventory.core.model.transfer.SendTransferCommand;
 import com.crateo.platform.contracts.Guards;
-import com.crateo.platform.core.persistence.AssignedIdEntity;
+import com.crateo.platform.core.persistence.TenantEntity;
 import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -40,8 +35,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.hibernate.annotations.TenantId;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -51,15 +44,7 @@ import org.jspecify.annotations.Nullable;
  */
 @Entity
 @Table(name = TABLE_STOCK_TRANSFER)
-public class StockTransfer extends AssignedIdEntity {
-
-    @Id
-    @Column(name = COLUMN_ID, nullable = false, updatable = false)
-    private UUID id;
-
-    @TenantId
-    @Column(name = COLUMN_BUSINESS_ID, nullable = false, updatable = false)
-    private UUID businessId;
+public class StockTransfer extends TenantEntity {
 
     @Column(name = COLUMN_FROM_LOCATION_ID, nullable = false, updatable = false)
     private UUID fromLocationId;
@@ -115,12 +100,9 @@ public class StockTransfer extends AssignedIdEntity {
             @NotNull @Valid SendTransferCommand command,
             @NotNull Instant sentAt
     ) {
-        Guards.requireNonNull(id, FIELD_ID);
-        Guards.requireNonNull(businessId, FIELD_BUSINESS_ID);
+        super(id, businessId);
         Guards.requireNonNull(command, FIELD_REQUEST);
         Guards.requireNonNull(sentAt, FIELD_NOW);
-        this.id = id;
-        this.businessId = businessId;
         this.fromLocationId = command.fromLocationId();
         this.toLocationId = command.toLocationId();
         this.status = TransferStatus.SENT.name();
@@ -164,20 +146,6 @@ public class StockTransfer extends AssignedIdEntity {
         this.status = TransferStatus.RECEIVED.name();
         this.receivedBy = userId;
         this.receivedAt = at;
-    }
-
-    @Override
-    public @NonNull UUID getId() {
-        return id;
-    }
-
-    /**
-     * Returns the business.
-     *
-     * @return the {@code businessId}
-     */
-    public UUID getBusinessId() {
-        return businessId;
     }
 
     /**
