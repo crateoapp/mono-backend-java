@@ -20,7 +20,9 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NO
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.inventory.core.model.stock.MovementDraft;
+import com.crateo.inventory.core.model.stock.MovementSource;
 import com.crateo.inventory.core.model.stock.PostingRequest;
 import com.crateo.platform.contracts.id.Ids;
 import java.util.UUID;
@@ -56,6 +58,8 @@ class StockMovementTest {
         assertThat(movement.getType()).isEqualTo(MovementType.ADJUSTMENT);
         assertThat(movement.getReason()).isEqualTo(REASON);
         assertThat(movement.getReversesId()).isNull();
+        assertThat(movement.getSourceType()).isNull();
+        assertThat(movement.getSourceId()).isNull();
         assertThat(movement.getBalanceAfter()).isEqualTo(ON_HAND);
         assertThat(movement.getCreatedBy()).isEqualTo(request.userId());
         assertThat(movement.getCreatedAt()).isEqualTo(NOW);
@@ -73,6 +77,23 @@ class StockMovementTest {
 
         assertThat(movement.getType()).isEqualTo(MovementType.REVERSAL);
         assertThat(movement.getReversesId()).isEqualTo(reversedId);
+    }
+
+    /**
+     * Verifies a draft's source document is kept as its type and ID.
+     */
+    @Test
+    void keepsTheSourceDocument() {
+        UUID transferId = Ids.newId();
+        MovementDraft draft = new MovementDraft(PRODUCT_ID, MovementType.TRANSFER_OUT, -QTY, Ids.newId(), -QTY,
+                UNIT_COST, null, null, new MovementSource(SourceType.TRANSFER, transferId));
+        PostingRequest request = postingRequest(draft);
+
+        StockMovement movement = new StockMovement(ID, BUSINESS_ID, request, draft, ON_HAND, NOW);
+
+        assertThat(movement.getType()).isEqualTo(MovementType.TRANSFER_OUT);
+        assertThat(movement.getSourceType()).isEqualTo(SourceType.TRANSFER);
+        assertThat(movement.getSourceId()).isEqualTo(transferId);
     }
 
     /**

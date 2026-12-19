@@ -17,7 +17,9 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 
 import com.crateo.inventory.core.entity.StockMovement;
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.inventory.core.model.stock.MovementDraft;
+import com.crateo.inventory.core.model.stock.MovementSource;
 import com.crateo.inventory.core.model.stock.PostingRequest;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.page.CursorPageRequest;
@@ -89,6 +91,30 @@ class StockMovementRepoIntegrationTest {
         assertThat(found.getBalanceAfter()).isEqualTo(ON_HAND);
         assertThat(found.getCreatedBy()).isEqualTo(request.userId());
         assertThat(found.getCreatedAt()).isEqualTo(NOW);
+    }
+
+    /**
+     * Verifies a movement's source document reads back, and a movement without one reads back with none.
+     */
+    @Test
+    void saveRoundTripsTheSourceDocument() {
+        UUID transferId = Ids.newId();
+        MovementDraft sourced = new MovementDraft(productId, MovementType.TRANSFER_OUT, -QTY, Ids.newId(), -QTY,
+                UNIT_COST, null, null, new MovementSource(SourceType.TRANSFER, transferId));
+        StockMovement with = save(businessId, movement(businessId, postingRequest(locationId, sourced), sourced,
+                ON_HAND));
+        StockMovement without = saveAdjustment(QTY);
+
+        StockMovement foundWith = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> stockMovementRepo.findById(with.getId())).orElseThrow();
+        StockMovement foundWithout = moduleDatabase.inTransaction(TenantId.of(businessId),
+                () -> stockMovementRepo.findById(without.getId())).orElseThrow();
+
+        assertThat(foundWith.getType()).isEqualTo(MovementType.TRANSFER_OUT);
+        assertThat(foundWith.getSourceType()).isEqualTo(SourceType.TRANSFER);
+        assertThat(foundWith.getSourceId()).isEqualTo(transferId);
+        assertThat(foundWithout.getSourceType()).isNull();
+        assertThat(foundWithout.getSourceId()).isNull();
     }
 
     /**

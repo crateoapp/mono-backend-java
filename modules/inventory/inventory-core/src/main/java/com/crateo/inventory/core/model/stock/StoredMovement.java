@@ -2,6 +2,7 @@ package com.crateo.inventory.core.model.stock;
 
 import com.crateo.inventory.core.entity.StockMovement;
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -21,6 +22,8 @@ import org.jspecify.annotations.Nullable;
  * @param unitCost      the value of one base unit, in kobo
  * @param reason        why, or {@code null} when none was given
  * @param reversesId    the movement it reverses, or {@code null}
+ * @param sourceType    the kind of document it came from, or {@code null}
+ * @param sourceId      the document it came from, or {@code null}
  * @param balanceAfter  the on-hand at the location right after it
  * @param createdBy     the user who posted it
  * @param createdAt     when it was posted
@@ -36,6 +39,8 @@ public record StoredMovement(
         @NonNull BigDecimal unitCost,
         @Nullable String reason,
         @Nullable UUID reversesId,
+        @Nullable SourceType sourceType,
+        @Nullable UUID sourceId,
         long balanceAfter,
         @NonNull UUID createdBy,
         @NonNull Instant createdAt
@@ -50,7 +55,7 @@ public record StoredMovement(
     public static @NonNull StoredMovement from(@NonNull StockMovement movement) {
         return new StoredMovement(movement.getId(), movement.getLocationId(), movement.getProductId(),
                 movement.getType(), movement.getQtyBase(), movement.getEnteredUnitId(), movement.getEnteredQty(),
-                movement.getUnitCost(), movement.getReason(), movement.getReversesId(), movement.getBalanceAfter(),
-                movement.getCreatedBy(), movement.getCreatedAt());
+                movement.getUnitCost(), movement.getReason(), movement.getReversesId(), movement.getSourceType(),
+                movement.getSourceId(), movement.getBalanceAfter(), movement.getCreatedBy(), movement.getCreatedAt());
     }
 }

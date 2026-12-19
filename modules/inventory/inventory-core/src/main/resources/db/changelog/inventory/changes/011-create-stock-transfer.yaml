@@ -1,0 +1,40 @@
+# Creates stock_transfer: stock sent from one location to another (PRD M4 AC 5). A transfer is SENT (in transit)
+# until the destination receives it, then RECEIVED. The stock itself moves through stock_movement rows that point back
+# here through source_id.
+databaseChangeLog:
+  - changeSet:
+      id: inventory-011-create-stock-transfer
+      author: crateo
+      comment: >-
+        Rollback drops the table and every transfer in it; the movements they posted stay in stock_movement.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: stock_transfer
+      changes:
+        - sql:
+            sql: >-
+              CREATE TABLE stock_transfer (
+              id BINARY(16) NOT NULL COMMENT 'UUIDv7',
+              business_id BINARY(16) NOT NULL,
+              from_location_id BINARY(16) NOT NULL,
+              to_location_id BINARY(16) NOT NULL,
+              status VARCHAR(64) NOT NULL COMMENT 'TransferStatus name',
+              note VARCHAR(255) NULL COMMENT 'for the receiver',
+              sent_by BINARY(16) NOT NULL COMMENT 'AuthModule app_user id; no cross-schema foreign key',
+              sent_at DATETIME(6) NOT NULL,
+              received_by BINARY(16) NULL COMMENT 'AuthModule app_user id; no cross-schema foreign key',
+              received_at DATETIME(6) NULL,
+              version BIGINT NOT NULL,
+              PRIMARY KEY (id),
+              KEY ix_stock_transfer_from (business_id, from_location_id, id),
+              KEY ix_stock_transfer_to (business_id, to_location_id, id),
+              CONSTRAINT fk_stock_transfer_from FOREIGN KEY (from_location_id) REFERENCES location (id),
+              CONSTRAINT fk_stock_transfer_to FOREIGN KEY (to_location_id) REFERENCES location (id),
+              CONSTRAINT ck_stock_transfer_locations CHECK (from_location_id <> to_location_id)
+              ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci
+      rollback:
+        - dropTable:
+            tableName: stock_transfer

@@ -27,6 +27,25 @@ public final class InventoryApiConstants {
     public static final String TOPIC_STOCK_MOVEMENT_POSTED =
             Topics.name(INVENTORY_MODULE, "stock-movement-posted", STOCK_MOVEMENT_POSTED_VERSION);
 
+    /* ---------- Transfer events ---------- */
+    public static final String FIELD_TRANSFER_ID = "transferId";
+    public static final String FIELD_FROM_LOCATION_ID = "fromLocationId";
+    public static final String FIELD_TO_LOCATION_ID = "toLocationId";
+    public static final String FIELD_LINE_COUNT = "lineCount";
+    public static final String FIELD_LINES_WITH_LOSS = "linesWithLoss";
+    /** Aggregate type of transfer events; the transfer's ID is the aggregate ID. */
+    public static final String AGGREGATE_TRANSFER = "Transfer";
+    public static final String EVENT_TRANSFER_SENT = "TransferSent";
+    public static final int TRANSFER_SENT_VERSION = 1;
+    /** {@code crateo.inventory.transfer-sent.v1}. */
+    public static final String TOPIC_TRANSFER_SENT =
+            Topics.name(INVENTORY_MODULE, "transfer-sent", TRANSFER_SENT_VERSION);
+    public static final String EVENT_TRANSFER_RECEIVED = "TransferReceived";
+    public static final int TRANSFER_RECEIVED_VERSION = 1;
+    /** {@code crateo.inventory.transfer-received.v1}. */
+    public static final String TOPIC_TRANSFER_RECEIVED =
+            Topics.name(INVENTORY_MODULE, "transfer-received", TRANSFER_RECEIVED_VERSION);
+
     /** Fewest location IDs one {@code ActiveLocationsQuery} may ask about. */
     public static final int MIN_LOCATION_IDS = 1;
 

@@ -7,16 +7,15 @@ import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_MOV
 import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_NOT_REVERSIBLE;
 import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_STOCK_HISTORY_EXISTS;
 import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_PRODUCT_REPEATED;
-import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_QTY_TOO_LARGE;
-import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_UNIT_NOT_ACTIVE;
 import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_QTY;
-import static com.crateo.inventory.core.constant.stock.StockConstants.MAX_BASE_QTY;
 import static com.crateo.inventory.core.constant.stock.StockConstants.MIN_QTY;
 import static com.crateo.inventory.core.constant.stock.StockConstants.NO_STOCK;
 import static com.crateo.inventory.core.constant.stock.StockConstants.OPERATION_POST_ADJUSTMENT;
 import static com.crateo.inventory.core.constant.stock.StockConstants.OPERATION_POST_OPENING;
 import static com.crateo.inventory.core.constant.stock.StockConstants.OPERATION_POST_WRITE_OFF;
 import static com.crateo.inventory.core.constant.stock.StockConstants.OPERATION_REVERSE_MOVEMENT;
+import static com.crateo.inventory.core.util.StockQuantities.baseQtyOf;
+import static com.crateo.inventory.core.util.StockQuantities.requireUnit;
 
 import com.crateo.inventory.core.component.ProductLoader;
 import com.crateo.inventory.core.component.StockLedger;
@@ -289,35 +288,5 @@ public class StockPostingServiceImpl implements StockPostingService {
             throw new CrateoException(CommonErrorCode.CONFLICT, String.format(DETAIL_STOCK_HISTORY_EXISTS, productId,
                     locationId));
         });
-    }
-
-    /**
-     * Returns {@code product}'s unit {@code unitId}, if it is active.
-     *
-     * @param product the product
-     * @param unitId  the unit
-     * @return the unit
-     * @throws CrateoException with {@code COMMON_NOT_FOUND} when the product has no such active unit
-     */
-    private static ProductUnit requireUnit(Product product, UUID unitId) {
-        return product.findUnit(unitId).filter(ProductUnit::isActive).orElseThrow(() -> new CrateoException(
-                CommonErrorCode.NOT_FOUND, String.format(DETAIL_UNIT_NOT_ACTIVE, product.getId(), unitId)));
-    }
-
-    /**
-     * Converts {@code qty} of {@code unit} to base units.
-     *
-     * @param product the product, for the message
-     * @param unit    the unit
-     * @param qty     the signed quantity; never zero
-     * @return the signed quantity in base units
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when the result is beyond {@code MAX_BASE_QTY}
-     */
-    private static long baseQtyOf(Product product, ProductUnit unit, long qty) {
-        if (unit.getBaseQty() > MAX_BASE_QTY / Math.abs(qty)) {
-            throw new CrateoException(CommonErrorCode.VALIDATION_FAILED, String.format(DETAIL_QTY_TOO_LARGE,
-                    product.getId()));
-        }
-        return qty * unit.getBaseQty();
     }
 }

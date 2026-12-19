@@ -36,3 +36,12 @@ databaseChangeLog:
   - include:
       file: changes/009-create-stock-movement.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changes/010-add-stock-movement-source.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/011-create-stock-transfer.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: changes/012-create-stock-transfer-line.yaml
+      relativeToChangelogFile: true

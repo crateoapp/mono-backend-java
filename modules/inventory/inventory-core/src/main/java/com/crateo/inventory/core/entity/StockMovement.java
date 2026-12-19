@@ -12,6 +12,8 @@ import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_LOC
 import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_QTY_BASE;
 import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_REASON;
 import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_REVERSES_ID;
+import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_SOURCE_ID;
+import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_SOURCE_TYPE;
 import static com.crateo.inventory.core.constant.stock.StockConstants.COLUMN_UNIT_COST;
 import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_DRAFT;
 import static com.crateo.inventory.core.constant.stock.StockConstants.FIELD_ON_HAND;
@@ -30,6 +32,8 @@ import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_ID
 import static com.crateo.platform.core.persistence.PersistenceConstants.FIELD_NOW;
 
 import com.crateo.inventory.core.enums.MovementType;
+import com.crateo.inventory.core.enums.SourceType;
+import com.crateo.inventory.core.model.stock.MovementSource;
 import com.crateo.inventory.core.model.stock.MovementDraft;
 import com.crateo.inventory.core.model.stock.PostingRequest;
 import com.crateo.platform.contracts.Guards;
@@ -42,6 +46,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Objects;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.TenantId;
@@ -93,6 +98,12 @@ public class StockMovement extends AssignedIdEntity {
 
     @Column(name = COLUMN_REVERSES_ID, updatable = false)
     private @Nullable UUID reversesId;
+
+    @Column(name = COLUMN_SOURCE_TYPE, updatable = false, length = ENUM_COLUMN_LENGTH)
+    private @Nullable String sourceType;
+
+    @Column(name = COLUMN_SOURCE_ID, updatable = false)
+    private @Nullable UUID sourceId;
 
     @Column(name = COLUMN_BALANCE_AFTER, nullable = false, updatable = false)
     private long balanceAfter;
@@ -151,6 +162,9 @@ public class StockMovement extends AssignedIdEntity {
         this.type = draft.type().name();
         this.reason = draft.reason();
         this.reversesId = draft.reversesId();
+        MovementSource source = draft.source();
+        this.sourceType = Objects.isNull(source) ? null : source.type().name();
+        this.sourceId = Objects.isNull(source) ? null : source.id();
         this.balanceAfter = balanceAfter;
         this.idempotencyKey = request.idempotencyKey().value();
         this.createdBy = request.userId();
@@ -241,6 +255,24 @@ public class StockMovement extends AssignedIdEntity {
      */
     public @Nullable UUID getReversesId() {
         return reversesId;
+    }
+
+    /**
+     * Returns the kind of document the movement came from.
+     *
+     * @return the {@code sourceType} as a {@code SourceType}, or {@code null} when it came from none
+     */
+    public @Nullable SourceType getSourceType() {
+        return Objects.isNull(sourceType) ? null : SourceType.valueOf(sourceType);
+    }
+
+    /**
+     * Returns the document the movement came from.
+     *
+     * @return the {@code sourceId}, or {@code null} when it came from none
+     */
+    public @Nullable UUID getSourceId() {
+        return sourceId;
     }
 
     /**
