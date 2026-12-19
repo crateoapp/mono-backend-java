@@ -2,6 +2,7 @@ package com.crateo.inventory.core.util;
 
 import static com.crateo.inventory.core.InventoryTestFixtures.assertValidationFailure;
 import static com.crateo.inventory.core.constant.stock.StockConstants.DETAIL_PRODUCT_REPEATED;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.crateo.platform.contracts.id.Ids;
 import java.util.List;
@@ -18,8 +19,9 @@ class ProductLinesTest {
      */
     @Test
     void acceptsDistinctProducts() {
-        ProductLines.requireDistinct(List.of());
-        ProductLines.requireDistinct(List.of(Ids.newId(), Ids.newId()));
+        assertThatCode(() -> ProductLines.requireDistinct(List.of())).doesNotThrowAnyException();
+        assertThatCode(() -> ProductLines.requireDistinct(List.of(Ids.newId(), Ids.newId())))
+                .doesNotThrowAnyException();
     }
 
     /**
