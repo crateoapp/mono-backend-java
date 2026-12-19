@@ -6,7 +6,6 @@ import com.crateo.platform.contracts.error.CrateoException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 
@@ -34,7 +33,6 @@ public interface BusinessLogoService {
      *                                      {@code STORAGE_FILE_TYPE_NOT_ALLOWED} or {@code STORAGE_FILE_INVALID}
      *                                      when StorageModule refuses the image
      */
-    @NonNull
     StoredBusinessSettings replaceLogo(@NotNull @Valid BusinessLogoEdit edit, @NotNull byte[] content);
 
     /**
@@ -48,7 +46,6 @@ public interface BusinessLogoService {
      *                                      {@code edit.version()}; with {@code COMMON_NOT_FOUND} when it does not
      *                                      exist
      */
-    @NonNull
     StoredBusinessSettings removeLogo(@NotNull @Valid BusinessLogoEdit edit);
 
     /**

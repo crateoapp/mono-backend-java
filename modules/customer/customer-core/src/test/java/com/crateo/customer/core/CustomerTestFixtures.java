@@ -7,7 +7,9 @@ import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.core.dto.request.AddressReq;
 import com.crateo.customer.core.dto.request.BusinessSettingsReq;
 import com.crateo.customer.core.model.BusinessAddress;
+import com.crateo.customer.core.entity.Supplier;
 import com.crateo.customer.core.model.BusinessSettings;
+import com.crateo.customer.core.model.SupplierDetails;
 import com.crateo.platform.contracts.error.CommonErrorCode;
 import com.crateo.platform.contracts.error.CrateoException;
 import com.crateo.platform.contracts.id.Ids;
@@ -15,6 +17,7 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.UUID;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 
 /**
@@ -41,6 +44,11 @@ public final class CustomerTestFixtures {
     public static final BusinessSettings SETTINGS =
             new BusinessSettings(BUSINESS_NAME, LEGAL_NAME, TIN, true, INVOICE_PREFIX, ADDRESS);
     public static final String LOGO_URL = "http://localhost:9090/crateo-files/public/logo";
+    public static final String SUPPLIER_NAME = "Dangote Foods";
+    public static final String SUPPLIER_PHONE = "0803 123 4567";
+    public static final String SUPPLIER_EMAIL = "sales@dangote.example";
+    public static final String SUPPLIER_ADDRESS = "5 Marina Road, Lagos";
+    public static final String SUPPLIER_NOTES = "Delivers on Tuesdays";
 
     /**
      * Not instantiable.
@@ -86,5 +94,26 @@ public final class CustomerTestFixtures {
         Throwable thrown = catchThrowable(call);
         assertThat(thrown).isInstanceOf(CrateoException.class).hasMessage(detail);
         assertThat(((CrateoException) thrown).errorCode()).isEqualTo(CommonErrorCode.VALIDATION_FAILED);
+    }
+
+    /**
+     * Builds details with every value set: {@code SUPPLIER_NAME}, {@code SUPPLIER_PHONE}, {@code SUPPLIER_EMAIL},
+     * {@code SUPPLIER_ADDRESS}, {@code TIN} and {@code SUPPLIER_NOTES}.
+     *
+     * @return the details
+     */
+    public static SupplierDetails supplierDetails() {
+        return new SupplierDetails(SUPPLIER_NAME, SUPPLIER_PHONE, SUPPLIER_EMAIL, SUPPLIER_ADDRESS, TIN,
+                SUPPLIER_NOTES);
+    }
+
+    /**
+     * Builds an active supplier of {@code businessId} with {@code supplierDetails()}, created at {@code NOW}.
+     *
+     * @param businessId the business, the tenant
+     * @return the supplier
+     */
+    public static Supplier supplier(UUID businessId) {
+        return new Supplier(Ids.newId(), NOW, Ids.newId(), businessId, supplierDetails());
     }
 }

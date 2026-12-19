@@ -4,6 +4,7 @@ import static com.crateo.customer.api.CustomerApiConstants.CUSTOMER_MODULE;
 import static com.crateo.customer.core.constant.CustomerConstants.CUSTOMER_CORE_PACKAGE;
 
 import com.crateo.customer.core.entity.Business;
+import com.crateo.customer.core.entity.Supplier;
 import com.crateo.platform.test.persistence.ModuleDatabase;
 import java.util.List;
 
@@ -12,7 +13,7 @@ import java.util.List;
  */
 final class CustomerDatabase {
 
-    private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(Business.class);
+    private static final List<Class<?>> ENTITIES_CHILDREN_FIRST = List.of(Supplier.class, Business.class);
 
     private static final ModuleDatabase INSTANCE =
             ModuleDatabase.start(CUSTOMER_MODULE, CUSTOMER_CORE_PACKAGE, ENTITIES_CHILDREN_FIRST);

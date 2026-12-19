@@ -31,6 +31,15 @@ public final class CustomerApiConstants {
     public static final String FIELD_CITY = "city";
     public static final String FIELD_COUNTRY_CODE = "countryCode";
 
+    /* ---------- Supplier lookup ---------- */
+    public static final String FIELD_ID = "id";
+    /** Fewest supplier IDs one {@code findSuppliers} call may ask about. */
+    public static final int MIN_SUPPLIER_IDS = 1;
+    /** Most supplier IDs one {@code findSuppliers} call may ask about; it looks IDs up rather than listing. */
+    public static final int MAX_SUPPLIER_IDS = 100;
+    public static final String FIELD_SUPPLIER_IDS = "supplierIds";
+    public static final String FIELD_SUPPLIERS = "suppliers";
+
     /* ---------- Events ---------- */
     /** Aggregate type of every business event; the business ID is the aggregate ID and the Kafka key. */
     public static final String AGGREGATE_BUSINESS = "Business";

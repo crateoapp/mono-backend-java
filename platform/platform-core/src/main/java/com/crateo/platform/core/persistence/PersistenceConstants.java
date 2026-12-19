@@ -94,6 +94,14 @@ public final class PersistenceConstants {
     /** What a conditional update returns when its condition no longer held, e.g. another caller changed the row. */
     public static final int NO_ROWS_CHANGED = 0;
 
+    /* ---------- LIKE patterns ---------- */
+    /** Escape character of {@code LIKE} patterns built by {@code LikePatterns}; a query names it {@code ESCAPE '!'}. */
+    public static final String LIKE_ESCAPE = "!";
+    /** {@code LIKE} wildcard for any run of characters. */
+    public static final String LIKE_ANY_STRING = "%";
+    /** {@code LIKE} wildcard for any one character. */
+    public static final String LIKE_ANY_CHAR = "_";
+
     /* ---------- Messages (String.format) ---------- */
     public static final String MSG_MISSING_MODULE_DB = "No database settings for module %s: add %s.modules.%s";
     public static final String MSG_NO_MODULE_TRANSACTION =
@@ -110,6 +118,7 @@ public final class PersistenceConstants {
     public static final String FIELD_RANGE = "range";
     public static final String FIELD_ATTRIBUTE = "attribute";
     public static final String FIELD_ERROR = "error";
+    public static final String FIELD_TEXT = "text";
 
     /**
      * Not instantiable.

@@ -11,7 +11,6 @@ import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.validation.annotation.Validated;
 
@@ -37,7 +36,6 @@ public interface BusinessService {
      *                                      a different command
      * @throws IllegalStateException        when no tenant scope is active
      */
-    @NonNull
     BusinessResult create(@NotNull @Valid CreateBusinessCommand command);
 
     /**
@@ -49,7 +47,6 @@ public interface BusinessService {
      * @throws ConstraintViolationException when {@code query} is null or invalid
      * @throws CrateoException              with {@code COMMON_NOT_FOUND} when no such business exists
      */
-    @NonNull
     BusinessResult get(@NotNull @Valid BusinessQuery query);
 
     /**
@@ -61,7 +58,6 @@ public interface BusinessService {
      * @throws ConstraintViolationException when {@code businessId} is null
      * @throws CrateoException              with {@code COMMON_NOT_FOUND} when no such business exists
      */
-    @NonNull
     StoredBusinessSettings getSettings(@NotNull UUID businessId);
 
     /**
@@ -76,7 +72,6 @@ public interface BusinessService {
      * @throws CrateoException              with {@code COMMON_CONFLICT} when the settings changed since
      *                                      {@code change.version()}, or the business does not exist
      */
-    @NonNull
     StoredBusinessSettings updateSettings(@NotNull @Valid BusinessSettingsChange change);
 
     /**

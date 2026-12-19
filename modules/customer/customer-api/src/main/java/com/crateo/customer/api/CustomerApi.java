@@ -2,7 +2,9 @@ package com.crateo.customer.api;
 
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
+import com.crateo.customer.api.dto.query.SuppliersQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.api.dto.result.SuppliersResult;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
@@ -44,4 +46,17 @@ public interface CustomerApi {
      */
     @NonNull
     BusinessResult createBusiness(@NotNull @Valid CreateBusinessCommand command);
+
+    /**
+     * Returns which of {@code query.supplierIds()} are suppliers of business {@code query.businessId()}, active or
+     * not, with their names. Changes nothing.
+     *
+     * @param query the business and the IDs to look up
+     * @return the matching suppliers, possibly none
+     * @throws ConstraintViolationException when {@code query} is null or invalid
+     * @throws IllegalStateException when the caller holds a {@code TenantContext} scope for another business, or
+     *                               the system scope
+     */
+    @NonNull
+    SuppliersResult findSuppliers(@NotNull @Valid SuppliersQuery query);
 }
