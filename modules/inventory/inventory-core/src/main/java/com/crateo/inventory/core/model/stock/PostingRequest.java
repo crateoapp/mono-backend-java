@@ -14,10 +14,8 @@ import com.crateo.platform.contracts.idempotency.IdempotencyKey;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -47,25 +45,9 @@ public record PostingRequest(
         Guards.requireNonNull(idempotencyKey, FIELD_IDEMPOTENCY_KEY);
         Guards.requireNonNull(drafts, FIELD_DRAFTS);
         Guards.requireAtLeast(drafts.size(), 1, FIELD_DRAFTS);
-        requireOneDraftPerProduct(drafts);
+        Guards.requireDistinct(drafts, MovementDraft::productId, DETAIL_PRODUCT_REPEATED);
         if (drafts.stream().filter(draft -> Objects.nonNull(draft.reversesId())).count() > 1) {
             throw new CrateoException(CommonErrorCode.VALIDATION_FAILED, DETAIL_ONE_REVERSAL_ONLY);
-        }
-    }
-
-    /**
-     * Checks that no two of {@code drafts} are for one product. O(n) with a set.
-     *
-     * @param drafts the drafts
-     * @throws CrateoException with {@code COMMON_VALIDATION_FAILED} when two are for one product
-     */
-    private static void requireOneDraftPerProduct(List<MovementDraft> drafts) {
-        Set<UUID> seen = new HashSet<>();
-        for (MovementDraft draft : drafts) {
-            if (!seen.add(draft.productId())) {
-                throw new CrateoException(CommonErrorCode.VALIDATION_FAILED, String.format(DETAIL_PRODUCT_REPEATED,
-                        draft.productId()));
-            }
         }
     }
 }

@@ -26,6 +26,7 @@ import com.crateo.inventory.core.model.transfer.NewTransferLine;
 import com.crateo.inventory.core.model.transfer.SendTransferCommand;
 import com.crateo.platform.contracts.id.Ids;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -99,7 +100,9 @@ class StockTransferTest {
     void linesCannotBeChangedFromOutside() {
         StockTransfer transfer = transfer(BUSINESS_ID, FROM_ID, TO_ID, line);
 
-        assertThatThrownBy(() -> transfer.getLines().clear()).isInstanceOf(UnsupportedOperationException.class);
+        List<StockTransferLine> lines = transfer.getLines();
+
+        assertThatThrownBy(lines::clear).isInstanceOf(UnsupportedOperationException.class);
         assertThat(transfer.getLines()).hasSize(1);
     }
 
@@ -107,7 +110,6 @@ class StockTransferTest {
      * Verifies a line with a {@code null} ID or line is rejected naming it.
      */
     @Test
-    @SuppressWarnings("DataFlowIssue")
     void rejectsAMissingLineValue() {
         StockTransfer transfer = new StockTransfer(ID, BUSINESS_ID, sendCommand(FROM_ID, TO_ID, line), NOW);
 

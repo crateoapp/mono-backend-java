@@ -10,6 +10,7 @@ import static com.crateo.platform.contracts.CrateoAssertions.assertValidationFai
 import static com.crateo.platform.contracts.event.EventConstants.KEBAB_CASE;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
@@ -30,6 +31,9 @@ class GuardsTest {
     private static final String TOO_LONG = "abcd";
     private static final String KEBAB = "invoice-issued";
     private static final String NOT_KEBAB = "Invoice_Issued";
+    private static final String REPEATED_FORMAT = "%s is repeated";
+    private static final String FIRST_REPEATED = "a";
+    private static final String SECOND_REPEATED = "b";
 
     /**
      * Verifies {@code requireNonNull} accepts a non-null value.
@@ -145,5 +149,35 @@ class GuardsTest {
     void requireMatchesRejectsMismatch() {
         assertValidationFailure(() -> Guards.requireMatches(NOT_KEBAB, KEBAB_CASE, FIELD_VALUE),
                 String.format(MSG_INVALID_FORMAT, FIELD_VALUE));
+    }
+
+    /**
+     * Verifies {@code requireDistinct} accepts an empty collection and one whose keys are all different.
+     */
+    @Test
+    void requireDistinctAcceptsDistinctKeys() {
+        assertThatNoException().isThrownBy(() -> Guards.requireDistinct(List.<String>of(), String::length,
+                REPEATED_FORMAT));
+        assertThatNoException().isThrownBy(() -> Guards.requireDistinct(List.of(FIRST_REPEATED, SECOND_REPEATED),
+                value -> value, REPEATED_FORMAT));
+    }
+
+    /**
+     * Verifies {@code requireDistinct} rejects a repeated key and names it in the message.
+     */
+    @Test
+    void requireDistinctRejectsRepeatedKey() {
+        assertValidationFailure(() -> Guards.requireDistinct(List.of(FIRST_REPEATED, SECOND_REPEATED, FIRST_REPEATED),
+                value -> value, REPEATED_FORMAT), String.format(REPEATED_FORMAT, FIRST_REPEATED));
+    }
+
+    /**
+     * Verifies {@code requireDistinct} compares the extracted keys, not the values, and reports the first repeat.
+     */
+    @Test
+    void requireDistinctComparesKeysAndReportsFirstRepeat() {
+        List<String> values = List.of("ax", "by", "az", "bw");
+        assertValidationFailure(() -> Guards.requireDistinct(values, value -> value.substring(0, 1), REPEATED_FORMAT),
+                String.format(REPEATED_FORMAT, FIRST_REPEATED));
     }
 }

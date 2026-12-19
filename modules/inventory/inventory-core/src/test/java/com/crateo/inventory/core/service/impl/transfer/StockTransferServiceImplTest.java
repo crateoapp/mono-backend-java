@@ -37,6 +37,7 @@ import com.crateo.inventory.core.component.StockLedger;
 import com.crateo.inventory.core.entity.Product;
 import com.crateo.inventory.core.entity.ProductUnit;
 import com.crateo.inventory.core.entity.StockTransfer;
+import com.crateo.inventory.core.entity.StockTransferLine;
 import com.crateo.inventory.core.enums.MovementType;
 import com.crateo.inventory.core.enums.SourceType;
 import com.crateo.inventory.core.enums.TransferStatus;
@@ -114,32 +115,24 @@ class StockTransferServiceImplTest {
         StoredTransferDetail result = send(command);
 
         StockTransfer saved = savedTransfer();
-        assertThat(saved.getFromLocationId()).isEqualTo(FROM_ID);
-        assertThat(saved.getToLocationId()).isEqualTo(TO_ID);
-        assertThat(saved.getStatus()).isEqualTo(TransferStatus.SENT);
-        assertThat(saved.getSentAt()).isEqualTo(NOW);
-        assertThat(saved.getLines()).singleElement().satisfies(line -> {
-            assertThat(line.getProductId()).isEqualTo(product.getId());
-            assertThat(line.getEnteredUnitId()).isEqualTo(packUnit.getId());
-            assertThat(line.getEnteredQty()).isEqualTo(PACKS_SENT);
-            assertThat(line.getQtyBaseSent()).isEqualTo(PACKS_SENT * PACK_QTY);
-            assertThat(line.getUnitCost()).isEqualTo(product.getAvgCost());
-        });
+        assertThat(saved).extracting(StockTransfer::getFromLocationId, StockTransfer::getToLocationId,
+                StockTransfer::getStatus, StockTransfer::getSentAt)
+                .containsExactly(FROM_ID, TO_ID, TransferStatus.SENT, NOW);
+        assertThat(saved.getLines()).singleElement().satisfies(line -> assertThat(line).extracting(
+                StockTransferLine::getProductId, StockTransferLine::getEnteredUnitId,
+                StockTransferLine::getEnteredQty, StockTransferLine::getQtyBaseSent, StockTransferLine::getUnitCost)
+                .containsExactly(product.getId(), packUnit.getId(), PACKS_SENT, PACKS_SENT * PACK_QTY,
+                        product.getAvgCost()));
         PostingRequest request = postedRequests(1).getFirst();
-        assertThat(request.locationId()).isEqualTo(FROM_ID);
-        assertThat(request.userId()).isEqualTo(USER_ID);
-        assertThat(request.idempotencyKey()).isEqualTo(KEY);
-        assertThat(request.drafts()).singleElement().satisfies(draft -> {
-            assertThat(draft.productId()).isEqualTo(product.getId());
-            assertThat(draft.type()).isEqualTo(MovementType.TRANSFER_OUT);
-            assertThat(draft.qtyBase()).isEqualTo(-PACKS_SENT * PACK_QTY);
-            assertThat(draft.enteredUnitId()).isEqualTo(packUnit.getId());
-            assertThat(draft.enteredQty()).isEqualTo(-PACKS_SENT);
-            assertThat(draft.unitCost()).isEqualTo(product.getAvgCost());
-            assertThat(draft.reason()).isNull();
-            assertThat(draft.reversesId()).isNull();
-            assertThat(draft.source()).isEqualTo(new MovementSource(SourceType.TRANSFER, saved.getId()));
-        });
+        assertThat(request).extracting(PostingRequest::locationId, PostingRequest::userId,
+                PostingRequest::idempotencyKey).containsExactly(FROM_ID, USER_ID, KEY);
+        assertThat(request.drafts()).singleElement().satisfies(draft -> assertThat(draft).extracting(
+                MovementDraft::productId, MovementDraft::type, MovementDraft::qtyBase, MovementDraft::enteredUnitId,
+                MovementDraft::enteredQty, MovementDraft::unitCost, MovementDraft::reason, MovementDraft::reversesId,
+                MovementDraft::source)
+                .containsExactly(product.getId(), MovementType.TRANSFER_OUT, -PACKS_SENT * PACK_QTY,
+                        packUnit.getId(), -PACKS_SENT, product.getAvgCost(), null, null,
+                        new MovementSource(SourceType.TRANSFER, saved.getId())));
         verify(outboxWriter).write(new TransferSent(BUSINESS_ID, saved.getId(), FROM_ID, TO_ID, 1),
                 saved.getVersion());
         assertThat(result).isEqualTo(StoredTransferDetail.from(saved));

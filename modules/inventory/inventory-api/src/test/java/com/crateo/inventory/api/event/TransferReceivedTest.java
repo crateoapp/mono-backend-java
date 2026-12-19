@@ -51,14 +51,13 @@ class TransferReceivedTest {
      */
     @Test
     void acceptsTheSmallestCount() {
-        assertThat(new TransferReceived(BUSINESS_ID, TRANSFER_ID, FROM_ID, TO_ID, 0).linesWithLoss()).isEqualTo(0);
+        assertThat(new TransferReceived(BUSINESS_ID, TRANSFER_ID, FROM_ID, TO_ID, 0).linesWithLoss()).isZero();
     }
 
     /**
      * Verifies a {@code null} ID, or a count below the smallest, is rejected naming it.
      */
     @Test
-    @SuppressWarnings("DataFlowIssue")
     void rejectsInvalidValues() {
         assertValidationFailure(() -> new TransferReceived(null, TRANSFER_ID, FROM_ID, TO_ID, VALID_COUNT),
                 String.format(MSG_REQUIRED, FIELD_BUSINESS_ID));
