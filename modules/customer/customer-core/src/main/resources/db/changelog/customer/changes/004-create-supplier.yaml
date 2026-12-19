@@ -1,0 +1,110 @@
+# Creates supplier: the businesses a distributor buys from (PRD M5 AC1). Purchase orders and receipts will reference
+# one by id, with no cross-schema foreign key. Only name is required; small suppliers often give just a phone number.
+databaseChangeLog:
+  - changeSet:
+      id: customer-004-create-supplier
+      author: crateo
+      comment: >-
+        Rollback drops the table and every supplier in it; they cannot be restored from the rollback.
+      preConditions:
+        - onFail: MARK_RAN
+        - onError: HALT
+        - not:
+            - tableExists:
+                tableName: supplier
+      changes:
+        - createTable:
+            tableName: supplier
+            columns:
+              - column:
+                  name: id
+                  type: BINARY(16)
+                  remarks: UUIDv7
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: business_id
+                  type: BINARY(16)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: name
+                  type: VARCHAR(200)
+                  remarks: unique per business, ignoring case and accents (column collation utf8mb4_0900_ai_ci)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: phone
+                  type: VARCHAR(20)
+              - column:
+                  name: email
+                  type: VARCHAR(254)
+              - column:
+                  name: address
+                  type: VARCHAR(300)
+              - column:
+                  name: tin
+                  type: VARCHAR(20)
+                  remarks: tax identification number, stored as given
+              - column:
+                  name: notes
+                  type: VARCHAR(1000)
+              - column:
+                  name: active
+                  type: BOOLEAN
+                  defaultValueBoolean: true
+                  remarks: false once deactivated; new purchase orders cannot name it, existing ones keep it
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_by
+                  type: BINARY(16)
+                  remarks: the user who created the supplier (AuthModule app_user id; no cross-schema foreign key)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: DATETIME(6)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_by
+                  type: BINARY(16)
+                  remarks: the user who last changed the supplier (AuthModule app_user id; no cross-schema foreign key)
+              - column:
+                  name: version
+                  type: BIGINT
+                  defaultValueNumeric: 0
+                  remarks: optimistic lock
+                  constraints:
+                    nullable: false
+        # Pins the name's collation whatever the schema was created with, so the unique index below ignores case and
+        # accents ("Dangote Foods" = "dangote foods", "Café" = "Cafe"); the table is new and empty.
+        - sql:
+            sql: >-
+              ALTER TABLE supplier
+              MODIFY COLUMN name VARCHAR(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL
+              COMMENT 'unique per business, ignoring case and accents (column collation utf8mb4_0900_ai_ci)'
+        # Serves the duplicate check and the name-prefix search: business_id leads it.
+        - addUniqueConstraint:
+            tableName: supplier
+            constraintName: ux_supplier_business_name
+            columnNames: business_id, name
+        # Serves the cursor pages, which read a business's suppliers in id order.
+        - createIndex:
+            tableName: supplier
+            indexName: ix_supplier_business_id
+            columns:
+              - column:
+                  name: business_id
+              - column:
+                  name: id
+      rollback:
+        - dropTable:
+            tableName: supplier

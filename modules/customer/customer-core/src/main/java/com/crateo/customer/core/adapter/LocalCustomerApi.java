@@ -6,8 +6,11 @@ import static com.crateo.platform.core.CoreConstants.MODE_LOCAL;
 import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
+import com.crateo.customer.api.dto.query.SuppliersQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.api.dto.result.SuppliersResult;
 import com.crateo.customer.core.service.BusinessService;
+import com.crateo.customer.core.service.SupplierService;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -27,14 +30,17 @@ import org.springframework.validation.annotation.Validated;
 public class LocalCustomerApi implements CustomerApi {
 
     private final BusinessService businessService;
+    private final SupplierService supplierService;
 
     /**
      * Creates the adapter.
      *
      * @param businessService creates and reads businesses
+     * @param supplierService looks suppliers up
      */
-    public LocalCustomerApi(BusinessService businessService) {
+    public LocalCustomerApi(BusinessService businessService, SupplierService supplierService) {
         this.businessService = businessService;
+        this.supplierService = supplierService;
     }
 
     @Override
@@ -45,5 +51,10 @@ public class LocalCustomerApi implements CustomerApi {
     @Override
     public BusinessResult createBusiness(CreateBusinessCommand command) {
         return TenantContext.callAs(TenantId.of(command.businessId()), () -> businessService.create(command));
+    }
+
+    @Override
+    public SuppliersResult findSuppliers(SuppliersQuery query) {
+        return TenantContext.callAs(TenantId.of(query.businessId()), () -> supplierService.find(query));
     }
 }

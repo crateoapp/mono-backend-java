@@ -1,6 +1,7 @@
 package com.crateo.customer.core.adapter;
 
 import static com.crateo.customer.core.CustomerTestFixtures.BUSINESS_NAME;
+import static com.crateo.customer.core.CustomerTestFixtures.SUPPLIER_NAME;
 import static com.crateo.customer.core.CustomerTestFixtures.createBusinessCommand;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,12 +11,18 @@ import static org.mockito.Mockito.when;
 
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.api.dto.query.BusinessQuery;
+import com.crateo.customer.api.dto.query.SuppliersQuery;
 import com.crateo.customer.api.dto.result.BusinessResult;
+import com.crateo.customer.api.dto.result.SupplierSummary;
+import com.crateo.customer.api.dto.result.SuppliersResult;
 import com.crateo.customer.core.service.BusinessService;
+import com.crateo.customer.core.service.SupplierService;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.contracts.tenant.TenantId;
 import com.crateo.platform.core.tenant.TenantContext;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +33,8 @@ import org.junit.jupiter.api.Test;
 class LocalCustomerApiTest {
 
     private final BusinessService businessService = mock(BusinessService.class);
-    private final LocalCustomerApi localCustomerApi = new LocalCustomerApi(businessService);
+    private final SupplierService supplierService = mock(SupplierService.class);
+    private final LocalCustomerApi localCustomerApi = new LocalCustomerApi(businessService, supplierService);
 
     /**
      * Verifies no test leaves a tenant scope on the thread.
@@ -153,5 +161,38 @@ class LocalCustomerApiTest {
         assertThatThrownBy(() -> TenantContext.runAsSystem(() -> localCustomerApi.getBusiness(query)))
                 .isInstanceOf(IllegalStateException.class);
         verifyNoInteractions(businessService);
+    }
+
+    /**
+     * Verifies {@code findSuppliers} hands the query to the service inside the business's tenant scope and returns
+     * the service's result.
+     */
+    @Test
+    void findsSuppliersInTheBusinessScope() {
+        SuppliersQuery query = new SuppliersQuery(Ids.newId(), Set.of(Ids.newId()));
+        SuppliersResult found = new SuppliersResult(List.of(new SupplierSummary(Ids.newId(), SUPPLIER_NAME, true)));
+        Optional<TenantId> expectedScope = Optional.of(TenantId.of(query.businessId()));
+        when(supplierService.find(query)).thenAnswer(invocation -> {
+            assertThat(TenantContext.currentIfPresent()).isEqualTo(expectedScope);
+            return found;
+        });
+
+        SuppliersResult result = localCustomerApi.findSuppliers(query);
+
+        assertThat(result).isSameAs(found);
+    }
+
+    /**
+     * Verifies {@code findSuppliers} by a caller holding another business's scope is refused before the service
+     * runs.
+     */
+    @Test
+    void findSuppliersRefusesAnotherTenantScope() {
+        SuppliersQuery query = new SuppliersQuery(Ids.newId(), Set.of(Ids.newId()));
+        TenantId otherBusiness = TenantId.of(Ids.newId());
+
+        assertThatThrownBy(() -> TenantContext.runAs(otherBusiness, () -> localCustomerApi.findSuppliers(query)))
+                .isInstanceOf(IllegalStateException.class);
+        verifyNoInteractions(supplierService);
     }
 }

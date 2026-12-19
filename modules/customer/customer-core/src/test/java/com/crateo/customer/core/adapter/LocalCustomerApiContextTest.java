@@ -13,10 +13,13 @@ import com.crateo.customer.api.CustomerApi;
 import com.crateo.customer.api.dto.command.CreateBusinessCommand;
 import com.crateo.customer.core.model.BusinessLogoEdit;
 import com.crateo.customer.core.repo.BusinessRepo;
+import com.crateo.customer.core.repo.SupplierRepo;
 import com.crateo.customer.core.service.BusinessLogoService;
 import com.crateo.customer.core.service.BusinessService;
+import com.crateo.customer.core.service.SupplierService;
 import com.crateo.customer.core.service.impl.BusinessLogoServiceImpl;
 import com.crateo.customer.core.service.impl.BusinessServiceImpl;
+import com.crateo.customer.core.service.impl.SupplierServiceImpl;
 import com.crateo.platform.contracts.id.Ids;
 import com.crateo.platform.core.idempotency.CommandIdempotency;
 import com.crateo.platform.core.outbox.OutboxWriter;
@@ -32,7 +35,8 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
 
 /**
- * Tests {@code LocalCustomerApi}, {@code BusinessServiceImpl} and {@code BusinessLogoServiceImpl} as Spring builds
+ * Tests {@code LocalCustomerApi}, {@code BusinessServiceImpl}, {@code BusinessLogoServiceImpl} and
+ * {@code SupplierServiceImpl} as Spring builds
  * them: the adapter is registered only in {@code local} mode, every bean checks its arguments through method
  * validation, and the Jakarta constraints on
  * {@code CreateBusinessCommand.name} agree with its constructor checks.
@@ -47,7 +51,8 @@ class LocalCustomerApiContextTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
             .withUserConfiguration(LocalCustomerApi.class)
-            .withBean(BusinessService.class, () -> mock(BusinessService.class));
+            .withBean(BusinessService.class, () -> mock(BusinessService.class))
+            .withBean(SupplierService.class, () -> mock(SupplierService.class));
 
     /**
      * Verifies the adapter is the {@code CustomerApi} when no mode is set, and is a CGLIB proxy, which
@@ -217,6 +222,47 @@ class LocalCustomerApiContextTest {
                 .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
                 .withBean(BusinessLogoServiceImpl.class, () -> new BusinessLogoServiceImpl(mock(StorageApi.class),
                         mock(BusinessService.class)));
+    }
+
+    /**
+     * Verifies {@code findSuppliers} rejects a {@code null} query through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void findSuppliersRejectsNullQuery() {
+        runner.run(context -> {
+            CustomerApi customerApi = context.getBean(CustomerApi.class);
+            assertThatThrownBy(() -> customerApi.findSuppliers(null)).isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Verifies every {@code SupplierServiceImpl} method rejects a {@code null} argument through method validation.
+     */
+    @Test
+    @SuppressWarnings("DataFlowIssue")
+    void supplierServiceRejectsNullArguments() {
+        supplierServiceRunner().run(context -> {
+            SupplierService supplierService = context.getBean(SupplierService.class);
+            assertThatThrownBy(() -> supplierService.create(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> supplierService.get(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> supplierService.list(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> supplierService.update(null)).isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> supplierService.changeStatus(null))
+                    .isInstanceOf(ConstraintViolationException.class);
+            assertThatThrownBy(() -> supplierService.find(null)).isInstanceOf(ConstraintViolationException.class);
+        });
+    }
+
+    /**
+     * Builds a context holding only a validated {@code SupplierServiceImpl} over a mock.
+     *
+     * @return the runner
+     */
+    private static ApplicationContextRunner supplierServiceRunner() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+                .withBean(SupplierServiceImpl.class, () -> new SupplierServiceImpl(CLOCK, mock(SupplierRepo.class)));
     }
 
     /**
